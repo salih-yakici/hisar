@@ -291,13 +291,17 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   hoş görülür, adıyla yazılır); imaj ortamında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` yoktur. Açıldıktan sonra her
   `update.sh` denetimi kendiliğinden koşar (GD; kod çalıştırma açıksa `make sandbox-check` de); geçmezse uyarı verir,
   `.env`'ye dokunmaz.
-- **Kalıcı çalışma alanı** (ADR-053, M1 adım 5): konuşmanın claim'i `w-<konuşma>`, `/workspace` `local-path` diski.
-  Çalıştırma bitince sınırın altındaysa askıya alınır (pod yok, disk kalır), sonraki çalıştırmada sürdürülür; süre
-  (`sandbox_workspace_ttl_min`) dolunca denetleyici disk dahil siler. Kurum başına disk sayısı
-  `sandbox_workspaces_per_tenant`. `local-path` boyutu uygulamaz: sınır çalıştırma sonunda ölçülür (M1 §6).
-- **Dosyalar**: `sandbox` kovası — `attachments/<kiracı>/` ham ek (24 sa), `generated/<kiracı>/` üretilen dosya
-  (7 gün); ingest-worker'ın `sandbox.sweep_objects` işi (sandbox modülünün `workflows/objects.py`'si) nesne yaşına
-  göre siler (silme yetkisi yalnızca orada), kayıtları runs-worker siler. Politikalar `infra/objectstore/sandbox-*.json`.
+- **Tek kullanımlık alan** (CAK; ADR-053 eki): kod oturumu `s-<24 hex>`, koşu bitince silinir; ömrü 90 sn, koşu
+  yaşadıkça 15 sn'de bir yenilenir (toplam en çok `max_code_life_s` 3.000 sn). Süreç çökerse alan 90 sn içinde
+  kendiliğinden düşer. Diskli alan yok; sohbetin dosyaları nesne deposunda arşivdir (aşağıda). Açık alan sınırı:
+  kurumda `sandbox_concurrency`, platformda `max_open_sessions` 72; bir kurum en çok yarısını (36) alır. Dolan sınır
+  sandbox-service günlüğünde `sandbox.full` (`scope`: `tenant` | `platform`).
+- **Kod sırası**: aynı anda açılan ya da komut çalıştıran alan kurumda `sandbox_active_per_tenant`, platformda
+  `sandbox_active_total`; Redis'te `gate:code`, `gate:total`, `gate:files` anahtarları (süreç çökerse 60 sn'de düşer).
+- **Dosyalar**: `sandbox` kovası — `attachments/<kurum>/` ham ek (24 sa), `generated/<kurum>/` üretilen dosya (7 gün),
+  `workspaces/<kurum>/<konuşma>.tgz` sohbetin dosyaları (son yazımdan sonra `sandbox_workspace_ttl_min`, en çok 24 sa).
+  Yetkiler: › Nesne deposu. ingest-worker'ın `sandbox.sweep_objects` işi (sandbox modülünün `workflows/objects.py`'si)
+  süresi dolanı nesne yaşına göre siler; üretilen dosyanın kayıtlarını runs-worker siler.
 - **Öncelik**: `hisar-sandbox-system` (denetleyici, sandbox-service, vekil) > `hisar-sandbox-workload` (sandbox
   pod'ları, başkasını yerinden etmez). Denetleyicinin yayın manifesti istek taşımadığından öncelik + bellek isteği
   `make sandbox-cluster-up`'ta patch'le verilir.
@@ -307,12 +311,24 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   bellek, süre, paketler, başka kurumdan `sandboxd`, sandbox-service'in kurum dışı yazması, yetkili pod, Prometheus
   hesabının yetkisi; `kubectl` 180 sn'de dönmezse komutu `SAPMA` satırında yazar, denetim durur, deneme alanları
   yine silinir, DKD; red beklenen deneme yalnızca reddin kendi izi görülünce geçer, komutun hata vermesi yetmez), ağ
-  (`k8s_network_check.py`, agent-service'in içinden; internet gerektirir) ve kalıcı alan
-  (`k8s_workspace_check.py` + claim silinince disk). Sunucu kurulumunda gVisor ile koşulur, çıktı gözden geçirilir.
+  (`k8s_network_check.py`, agent-service'in içinden; internet gerektirir) ve sohbet dosyası arşivi
+  (`k8s_workspace_check.py`: gerçek `tar` ile gidiş dönüş, bozuk ve şişen arşiv, FIFO, alan dışı
+  yol). Sunucu kurulumunda gVisor ile koşulur, çıktı gözden geçirilir.
+- **Yük ve çökme denemesi** (CAK): `make sandbox-load-check` (yerelde 5 dakika, sakin saatte; `n=3` küçük deneme).
+  agent-service'in içinde, canlı uygulamanın kod sırası ve oturum sınıflarıyla ama modelsiz: 30 iş × 3 koşu, 36 alan
+  doluyken süreç ölümü ve yeni mesaj (≤ 120 sn), oturum yalıtımı, bozuk açılış. Çöken süreç agent-service değil, aynı
+  kodla koşan ayrı süreçtir. Kendi deneme kurumunu açar ve siler; nesne deposuna yazmaz, sıra anahtarları koşuya
+  özgüdür, ama açtığı alanlar platformun 72'sinden sayılır. `ölçüm` satırları kayıttır, `SAPMA` varsa çıkış 1.
+- **Sessiz bağlantı denemesi** (CAK, docs/17 › Zaman aşımı): WAF'ın dışındaki bir makineden, kod çalıştırması açık bir
+  asistanla bir kez: `python3 infra/scripts/silent_stream_check.py https://<API adı> assistant:<asistan>` (yaklaşık
+  5 dakika; API anahtarını sorar, basmaz). Veri gelmeyen bağlantı 4 dakikadan önce kesiliyorsa kaçıncı saniyede
+  kesildiğini yazar.
 - **İzleme**: Prometheus kümeyi API sunucusu üzerinden kazır (`sandbox-pods`: sandbox-service ve denetleyici,
   `prometheus.io/scrape` duyurusuyla; `sandbox-kubelet`: cAdvisor — sandbox pod'larının CPU / bellek / OOM'u). Hesap
   salt okunur: `nodes/metrics` (`nodes/proxy` değil) ve yalnızca yönetici namespace'lerinde `pods/proxy`. Belirteç +
-  CA `sandboxk8sscrape` volume'unda (Prometheus'a salt okunur). Kümede `ServiceDown` aynı kuralla.
+  CA `sandboxk8sscrape` volume'unda (Prometheus'a salt okunur). Kümede `ServiceDown` aynı kuralla. Kümedeki süreçlerin
+  günlüğü Loki'ye gelmez: açılamayan alanın nedeni (`sandbox.open_failed`, `reason`) `docker compose exec -T sandbox-k8s
+  kubectl -n hisar-sandbox logs -l app=sandbox-service --tail=-1 --since=1h` ile okunur; sayısı Sandbox panosunda.
 - **Yerel**: macOS'ta gVisor yok → `RuntimeClass` boş, runc + aynı kısıtlar; sağlık ucunda `isolation: runc-dev`,
   logda `sandbox.weak_isolation`. Tam yığın + küme için Docker Desktop'a en az 12 GB (M1 §7).
 - **Sunucuda gVisor** (ANAYASA §15 madde 27, ADR-065 eki): `sudo make sandbox-init` gVisor'ın sabit sürümünü (çok
@@ -775,6 +791,16 @@ Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yük
   değişmeden** 1 ile durur. Gece penceresini bekleyen toplu ses işi ya da dayanıklı uykudaki webhook yeniden denemesi
   boşaltmayı uzatır: operatör pencere dışında yeniden dener (`update.sh --resume-drain-state`). Boşaltma sırasında
   biten işlerin sonuçları pencere içindeki yedektedir.
+- **CAK güncellemesi** pencere ya da boşaltma istemez (iş akışı ve kuyruk adları aynı, göç yok; olay iş akışının eski
+  kayıtlı çıktısı yeni kodda okunur). `limits.toml` anahtarları değiştiği için bütün uygulama servisleri birlikte
+  kurulur; `backend/` ve `limits.toml` değişikliğinde `update.sh` bunu kendisi yapar (`make up-app`). `make up-app` önce
+  Compose servislerini, birkaç dakika sonra kümedeki sandbox-service'i yeniler. Arada yeni agent-service eski
+  sandbox-service ile çalışır: kod çalışır, ama o aralıkta sohbetin dosyaları saklanmaz ve geri gelmez (depodaki kayıt
+  korunur). Pencere bu aralığı kapatmaz: Traefik de `make up-app`'in ilk adımında açılır. Ters sıra yalnızca geri
+  dönüşte olur (eski agent-service + yeni sandbox-service): kod oturumu yenilenmediği için 90 sn'de düşer.
+  Kurumun hazır havuzu ilk kod çalıştırmada yeni şablonla kurulur, ilk açılış yavaştır. Diskli eski alanlar (`w-`)
+  taşınmaz: açık alan sayılmaz, ama podu çalışıyorsa süresi dolana kadar kurumun pod kotasında yer tutar; süresi
+  dolunca denetleyici diskiyle siler.
 - **Süre:** derleme pencere dışında; pencere = durdurma + yedek + göç + açılış (boşaltma varsa önce o).
 - **Kullanıcıya etkisi:** `dc stop traefik` dış girişin hepsini kapatır: portal, ops konsolu, Keycloak giriş
   sayfaları, genel `/v1` API ve gömülü sohbet pencere boyunca erişilemez.
@@ -899,7 +925,7 @@ Grafana açılışta **Genel durum**'u gösterir. Erişim SSH tüneliyle (`ssh -
 | Genel durum | Her servis ayakta mı (metrik ucu olanlar `up`, olmayanlar — LiteLLM, Keycloak, runs-worker, nesne deposu — konteyner çalışıyor mu), vLLM model başına, GPU, izleme; son 1 saatin 5xx, p95, asistan hatası, hata logu, yeniden başlayan konteyner; etkin alarmlar |
 | Sistem | İstek, 5xx, gecikme, en yavaş rotalar, konteyner bellek/CPU, Postgres, Redis |
 | Ürün | Asistan koşuları (kanal, sonuç, hata kategorisi, p95, yeniden deneme / yedek / boş cevap), otonom görevler (koşu, onaysız yazma, iniş, duraklama, bütçe), DBOS kuyrukları, arama ve koruma, dış API (/v1) |
-| Sandbox | sandbox-service, denetleyici, açık sandbox, OOM, açılış süresi p95, hazır havuz, kod çalıştırma olayları, kurum pod'larının bellek/CPU'su |
+| Sandbox | sandbox-service, denetleyici, açık sandbox, OOM, açılış süresi p95, hazır havuz, açma isteğinin sonucu, kod sırası (sonuç, beklenen yer, bekleme p95), alan ve sohbet dosyası olayları, kurum pod'larının bellek/CPU'su |
 | Loglar | Servis, seviye, request_id ile arama; olaya göre hata/uyarı; Keycloak olayları |
 | GPU / vLLM | Model durumu, kuyruk, KV cache, TTFT, önek önbelleği isabet oranı (`vllm:prefix_cache_hits_total` / `vllm:prefix_cache_queries_total`, model başına; ad sunucunun `/metrics`'inde doğrulanır), üretim hızı, GPU kullanım/sıcaklık/bellek, makine |
 
@@ -1154,6 +1180,26 @@ eski sürüm olarak kalmaz; yedek bütün kovaları dolaştığından resim yede
   değiştirmek için ortam değişkeni ve `make up-app`. Kova ayarları `IMAGES_STORE_USER` (portal-api `portal-images`,
   agent-service ve runs-worker `agent-images`), `CONVERSATIONS_BUCKET` (`conversations`). agent-service ve
   runs-worker'da sır yoksa portal resmi modele yalnızca adıyla gider (docs/07 › Resim girdisi).
+
+**Sohbetin çalışma dosyaları (CAK).** `sandbox` kovasında `workspaces/<kurum>/<konuşma>.tgz`. Politikalar
+`infra/objectstore/sandbox-*.json`: `agent-files` (agent-service, runs-worker) bu öneki okur ve yazar, silemez,
+listeleyemez; `portal-files` (portal-api) yalnızca siler, okuyamaz; süpürücü (ingest-worker) listeler ve siler. Sohbet
+silinince portal hemen siler (olmazsa `conversations.workspace_delete_failed`, kalan nesneyi süpürücü toplar); çıkarılan
+kişininki en çok 24 saatte süpürücüyle gider. Yedekte `BACKUP_KEEP` süresince kalır.
+
+- **Kurulum:** politika dosyaları `make up`'ta uygulanır: `objectstore-init` tek seferlik konteynerdir, her `make up`
+  onu yeniden başlatır. `update.sh` `make up`'ı her güncellemede, uygulama servislerinden önce koşar; elle adım yok.
+- **Kurum silinirken** süpürücü bu öneki toplamaz (yalnızca dizindeki kurumları gezer). Operatör elle siler; önek kurum
+  kimliğiyle başladığından başka kurumun nesnesine dokunmaz. Kimlik elle yazılır, önce listelenir:
+
+  ```bash
+  cd infra && docker compose --profile ops run --rm backup-objectstore \
+    'rc alias set k http://objectstore:9000 "$OBJECTSTORE_ROOT_USER" "$OBJECTSTORE_ROOT_PASSWORD" >/dev/null &&
+     rc ls --recursive k/sandbox/workspaces/KURUM-UUID/'
+  # liste doğruysa aynı komut, son satırı: rc rm --recursive --force k/sandbox/workspaces/KURUM-UUID/
+  ```
+- **CAK'tan önceki sürüme dönerken** `sandbox/workspaces/` önekinin tamamı aynı yolla silinir: eski süpürücü bu öneki
+  tanımaz, nesneler süresiz kalır.
 
 **Kullanıcı başına OAuth (ADR-072).** portal-api `egress` ağına da bağlıdır ve yetki sunucusu çağrılarını (keşif,
 DCR, kod değişimi) yalnızca `EGRESS_PROXY` (mcp-egress) üzerinden yapar; ortamdaki vekile güvenilmez. Redis'te
