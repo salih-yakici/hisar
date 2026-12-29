@@ -4,6 +4,9 @@ import hashlib
 import json
 import shutil
 
+import pytest
+
+from apps.portal_api.api.conversations import chat_io
 from hisar_core.errors import AppError
 from hisar_core.gateway_errors import block_error
 from hisar_core.identity import Role
@@ -237,14 +240,14 @@ async def test_widget_stream_sends_deltas_and_embed_safe_done(client, idp, world
     assert (r.status_code, r.json()["error"]["code"]) == (403, "embed_disabled")
 
 
-async def test_widget_stream_passes_the_turn(client, idp, world, gateway, assistants, monkeypatch):
-    """Dış sözleşme (CAK): sıra olayı yalnız `{type, position}`; 0 (sıra geldi) pencereye iletilir."""
+async def test_widget_stream_passes_the_turn_without_its_reason(client, idp, world, gateway, assistants, monkeypatch):
+    """Dış sözleşme (CAK): sıra olayı yalnız `{type, position}`; 0 (sıra geldi) pencereye iletilir, `reason` çıkmaz."""
     _, a, key = await _ready(client, idp, world, gateway)
     auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
 
     async def queued(*_args, **_kwargs):
-        yield ChatQueued(2)
-        yield ChatQueued(0)
+        yield ChatQueued(2, "code")
+        yield ChatQueued(0, "code")
         yield ChatAnswer("Tamam.", (), ())
 
     monkeypatch.setattr(assistants, "stream", queued)
@@ -264,6 +267,30 @@ async def test_widget_stream_respects_assistant_switch(client, idp, world, gatew
     events = [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")]
     assert [e["type"] for e in events] == ["delta", "done"] and assistants.streams == 1      # iç akış (CAK)
     assert events[0]["text"] == events[1]["answer"]
+
+
+@pytest.mark.parametrize("silent_s", [0, 0.2])
+async def test_widget_silent_stream_sends_comments_and_reports_late_errors(client, idp, world, gateway, assistants,
+                                                                           monkeypatch, silent_s):
+    """Dış sözleşme (CAK): hemen gelen hata HTTP yanıtıdır; sessizlik süresini aşan beklemede yanıt yorum satırıyla
+    başlar, sonraki hata `error` olayıdır (iç mesaj çıkmaz)."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+
+    async def fails(*_args, **_kwargs):
+        await asyncio.sleep(silent_s)
+        raise AppError("model_timeout", 504, "iç mesaj")
+        yield
+
+    monkeypatch.setattr(chat_io, "SILENCE_S", 0.05)
+    monkeypatch.setattr(assistants, "stream", fails)
+    r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "x"}]}, headers=auth)
+    if not silent_s:
+        assert (r.status_code, r.json()["error"]["code"]) == (504, "model_timeout")
+        return
+    *comments, last = r.text.removesuffix("\n\n").split("\n\n")
+    assert r.status_code == 200 and comments and set(comments) == {": bekliyor"}
+    assert json.loads(last[6:]) == {"type": "error", "code": "model_timeout"}
 
 
 async def test_widget_switched_off_stream_shows_only_the_turn(client, idp, world, gateway, assistants, monkeypatch):

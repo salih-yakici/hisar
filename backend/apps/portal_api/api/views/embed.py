@@ -12,7 +12,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Response
 from fastapi.responses import HTMLResponse, StreamingResponse
 
-from apps.portal_api.api.conversations.chat_io import pending_out
+from apps.portal_api.api.conversations.chat_io import SILENCE, paced, pending_out
 from apps.portal_api.api.conversations.schemas import ChatIn
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.studio.schemas import EmbedSettingsIn, EmbedSettingsOut
@@ -204,13 +204,12 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
     """Akışlı pencere sohbeti (SSE, ADR-022): delta / step / status / done / error. `done` iç kimlik taşımaz."""
     events = await svc.chat_stream(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages],
                                    _action(body))
-    first = await anext(events)
+    beats = await paced(events)                          # ilk olaydan önceki hata HTTP yanıtı; sessizlikte yorum satırı
 
     async def stream():
-        yield _encode_event(first)
         try:
-            async for event in events:
-                yield _encode_event(event)
+            async for event in beats:
+                yield SILENCE if event is None else _encode_event(event)
         except AppError as exc:
             yield f"data: {json.dumps(_error_frame(exc), ensure_ascii=False)}\n\n".encode()
 
