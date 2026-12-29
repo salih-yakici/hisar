@@ -54,7 +54,7 @@ export const PRESET_AVATARS: string[] = presets.icons.flatMap((icon) => presets.
 const BUILTIN: Record<string, string> = presets.builtin
 
 /** Avatar yoksa addan / kimlikten türetilen sabit hazır avatar (her asistanın baştan bir yüzü olur). */
-function defaultAvatar(seed: string): string {
+export function defaultAvatar(seed: string): string {
   return BUILTIN[seed] ?? PRESET_AVATARS[hashSeed(seed) % PRESET_AVATARS.length]
 }
 

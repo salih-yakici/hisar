@@ -679,7 +679,9 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   Sohbet ekranında dar ekranda sayaç alt çubuğun üstünde kendi satırında, Gönder yalnız simge (ad ekran okuyucuda).
   İçerik denetimi (kurum yöneticisi için): 6.000 karakteri aşan iletide anlam denetimi iletinin başından ve sonundan
   toplam 6.000 karaktere bakar; kural denetimi (kişisel veri maskesi, yasak ifade) iletinin tamamına uygulanır.
-- Genel asistan ayarı Ayarlar › Asistanlar'da (GY, ADR-037 eki; react-hook-form + zod): aç/kapat, kurum talimatı ve
+- Genel asistan ayarı Ayarlar › Asistanlar'da (GY, ADR-037 eki; react-hook-form + zod): aç/kapat, **ad ve simge**
+  (IKK; 40 hazır simgeden biri, "Simgeyi değiştir" diyaloğunda; boş ad "Genel asistan" yazar; yalnız değişen gönderilir),
+  **Talimat** (kimlik, görev ve üslup burada; ad değişince eski adın talimatta kalabileceği hatırlatılır) ve
   genel sohbet yetenekleri — **Kod çalıştırma**, **Dosya ekleme**, **Belge araması**, **Kişisel bellek**, **Planlama** (varsayılan
   açık; çok adımlı işte gerektiğinde plan çıkarıp adım adım yürütür, kapalıyken genel asistan plan yapmaz),
   **İnternette arama** (varsayılan kapalı), **Grafik** ve **Sunum** (GY 9c, varsayılan açık), **Sesli görüşme**
@@ -821,7 +823,7 @@ tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar s
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
 Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları; Genel asistan tam genişlikte, altta), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
-owner/admin), **Kurum** (Saat dilimi ve Sohbette resim — `platform.settings.manage`, aşağıda; Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
+owner/admin), **Kurum** (Kurum logosu — IKK, PNG / JPEG / WebP, seçilince hemen yüklenir, sınırı `tenant_logo_max_bytes`; Saat dilimi ve Sohbette resim — üçü de `platform.settings.manage`, aşağıda; Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
 (Araçlar, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
 seçici; bölüm URL'de (`?section=`). Üstte **arama** (Ctrl/⌘+K ile odak, `aria-keyshortcuts`; `?q=`): ayar dizini `app/settings-index.ts` (ad,
@@ -1093,8 +1095,8 @@ seçili bağlantının önerdiğinde "Önerilen" rozeti; silinmiş skill seçili
 penceresi skill güncellemelerini listeler ("Skill güncellendi: X v1 → v2"); sohbet adımında "Skill yüklendi: X".
 
 **Kurum talimatı (H1):** Ayarlar › Asistanlar'da, Genel asistan kartının yanında "Kurum talimatı" kartı (owner/admin):
-kurumun bütün asistanlarına uygulanan dil / hitap / üslup kuralları. Genel asistanın kendi talimat alanı
-"Genel asistana talimat" adını alır. **Adımlar:** bağlı sistem adımında girdiler (ör. JQL) tanım listesi olarak,
+kurumun bütün asistanlarına uygulanan dil / hitap / üslup kuralları. Genel asistanın kendi talimatı
+kendi kartındaki "Talimat" alanındadır. **Adımlar:** bağlı sistem adımında girdiler (ör. JQL) tanım listesi olarak,
 sonuç özeti ("4 kayıt" / "sonuç boş"); boş sonuç adımlar kapalıyken de küçük notla görünür.
 
 **Onay kartı (ADR-040):** asistan yazma aracını çağırınca cevabın altında kart: "Onayın gerekiyor · <sistem> ›

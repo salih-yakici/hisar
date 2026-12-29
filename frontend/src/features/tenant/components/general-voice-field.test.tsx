@@ -208,7 +208,7 @@ describe("Genel sohbet › görüşme sesi", () => {
     const fetch = stubApi(full({ [SETTINGS]: saved }))
     await renderRoute(PAGE, MANAGER)
     const form = await panel()
-    await userEvent.type(form.getByRole("textbox", { name: /Genel asistana talimat/ }), "Resmi yaz.")
+    await userEvent.type(form.getByRole("textbox", { name: "Talimat" }), "Resmi yaz.")
     await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
     expect(await screen.findAllByText("Genel asistan ayarı kaydedildi.")).not.toHaveLength(0)
     expect(putBody(fetch)).toMatchObject({ instructions: "Resmi yaz.", voice_call: false })

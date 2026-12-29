@@ -4,14 +4,12 @@ import { ChevronRightIcon, SearchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 import {
-  AREA_LABELS,
   SETTINGS,
   SETTINGS_SECTIONS,
   searchSettings,
   visibleSections,
   visibleTo,
   type SettingEntry,
-  type SettingsArea,
   type SettingsSection,
 } from "@/app/settings-index"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -32,8 +30,10 @@ import { GeneralAssistantSettings } from "@/features/tenant/components/general-a
 import { ImageInputSwitch } from "@/features/tenant/components/image-input-switch"
 import { PublishRulesSettings } from "@/features/tenant/components/publish-rules-settings"
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
+import { TenantLogoSettings } from "@/features/tenant/components/tenant-logo-settings"
 import { TimezoneSettings } from "@/features/tenant/components/timezone-settings"
 import { getRouteApi } from "@tanstack/react-router"
+import { SearchResults } from "./search-results"
 import { MyMemorySection } from "./my-memory-section"
 import { useFocusShortcut } from "./use-focus-shortcut"
 
@@ -270,6 +270,9 @@ function Section({
       <>
         {allowed("platform.settings.manage") && (
           <>
+            <Anchor id="tenant-logo">
+              <TenantLogoSettings />
+            </Anchor>
             <Anchor id="tenant-timezone">
               <TimezoneSettings />
             </Anchor>
@@ -333,68 +336,5 @@ function SettingLink({ entry }: { entry: SettingEntry }) {
       </span>
       <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </Link>
-  )
-}
-function SearchResults({
-  query,
-  results,
-  onOpen,
-}: {
-  query: string
-  results: SettingEntry[]
-  onOpen: (e: SettingEntry) => void
-}) {
-  const { t } = useTranslation()
-  if (results.length === 0)
-    return (
-      <EmptyState
-        description={t(
-          "“{{query}}” için ayar bulunamadı. Başka bir sözcük dene: KVKK, SSO, tarayıcı, görev, anahtar.",
-          {
-            query,
-          }
-        )}
-      />
-    )
-  const label = (id: SettingsArea) =>
-    id === "guard" ? AREA_LABELS.guard : (SETTINGS_SECTIONS.find((s) => s.id === id)?.label ?? id)
-  return (
-    <ul className="flex max-w-3xl flex-col divide-y rounded-xl border bg-card" aria-label={t("Arama sonuçları")}>
-      {results.map((e) => (
-        <li key={e.id}>
-          {e.to ? (
-            <Link
-              to={e.to}
-              hash={e.to === "/guardrails" ? e.id : undefined}
-              className="flex items-center justify-between gap-3 p-4 outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <ResultText entry={e} section={t(label(e.section))} />
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onOpen(e)}
-              className="flex w-full items-center justify-between gap-3 p-4 text-left outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <ResultText entry={e} section={t(label(e.section))} />
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
-  )
-}
-function ResultText({ entry, section }: { entry: SettingEntry; section: string }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm font-medium">{t(entry.title)}</span>
-        <span className="text-xs text-muted-foreground">
-          {section} · {t(entry.description)}
-        </span>
-      </span>
-      <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-    </>
   )
 }

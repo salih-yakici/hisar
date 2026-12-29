@@ -47,9 +47,17 @@ export function generalCapabilities(data: GeneralAssistant): GeneralCapabilities
   }
 }
 
+export const GENERAL_NAME_MAX = 40
+
 /** Genel asistan ayarı formu (ADR-037, GY) — backend GeneralAssistantIn ve GeneralAssistantCollectionsIn ile hizalı. */
 export const generalAssistantSchema = z.object({
   enabled: z.boolean(),
+  // Kurumun verdiği ad (IKK): boş = "Genel asistan"
+  name: z
+    .string()
+    .trim()
+    .max(GENERAL_NAME_MAX, limitError(k("En fazla {{max}} karakter."), GENERAL_NAME_MAX)),
+  avatar: z.string().nullable(), // hazır simge (`preset:…`); null = yerleşik simge
   instructions: z
     .string()
     .trim()
@@ -74,15 +82,18 @@ export const generalAssistantSchema = z.object({
 export type GeneralAssistantFormValues = z.output<typeof generalAssistantSchema>
 
 /** PUT gövdesi. `sendReasoning`: düşünme seçimi ekranda mı (modelin yeteneği var); değilse anahtar gitmez, kayıtlı
- * değer değişmez. Gidince boş seçim `null` (boşaltır, sunucu varsayılanı; RE). `savedVoice`: kayıtlı görüşme sesi;
- * ses yalnızca kullanıcı değiştirdiyse gider (GSS: kayıtlı ses sonradan uygunsuz olsa da öteki alanlar kaydedilir). */
+ * değer değişmez. Gidince boş seçim `null` (boşaltır, sunucu varsayılanı; RE). `saved`: kayıtlı ayar; ad, simge ve
+ * görüşme sesi yalnızca kullanıcı değiştirdiyse gider (GSS: kayıtlı ses sonradan uygunsuz olsa da öteki alanlar
+ * kaydedilir). Boş ad `null` gider (IKK). */
 export function toGeneralAssistantBody(
   v: GeneralAssistantFormValues,
   sendReasoning: boolean,
-  savedVoice: string | null = null
+  saved: Pick<GeneralAssistant, "name" | "avatar" | "voice">
 ): GeneralAssistantInput {
   return {
     enabled: v.enabled,
+    ...((v.name || null) !== (saved.name ?? null) && { name: v.name || null }),
+    ...(v.avatar !== (saved.avatar ?? null) && { avatar: v.avatar }),
     instructions: v.instructions,
     code_exec: v.code_exec,
     file_upload: v.file_upload,
@@ -95,7 +106,7 @@ export function toGeneralAssistantBody(
     voice_call: v.voice_call,
     ...(sendReasoning && { reasoning_effort: v.reasoning_effort || null }),
     // Değişmediyse anahtar gitmez, kayıtlı değer aynen kalır; ekrandan boşaltma yok (Duru seçimi "duru" yazar)
-    ...(v.voice !== null && v.voice !== savedVoice && { voice: v.voice }),
+    ...(v.voice !== null && v.voice !== (saved.voice ?? null) && { voice: v.voice }),
   }
 }
 

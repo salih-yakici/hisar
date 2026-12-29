@@ -33,11 +33,12 @@ import {
 import type { GeneralAssistant } from "../types"
 import { GeneralCapabilitySwitches } from "./general-capability-switches"
 import { GeneralCollections } from "./general-collections"
+import { GeneralIdentityFields } from "./general-identity-fields"
 import { GeneralReasoningField } from "./general-reasoning-field"
 import { useGeneralReasoningSpec } from "@/lib/models/hooks"
 import { REASONING_UNSUPPORTED } from "@/lib/models/reasoning"
 
-const FIELDS = ["instructions", "collection_ids", "reasoning_effort", "voice"] as const
+const FIELDS = ["name", "avatar", "instructions", "collection_ids", "reasoning_effort", "voice"] as const
 /** Sunucunun ayırt etmeyen ses reddi (GSS Kabul 3): hangi sebeple olduğu söylenmez. */
 const VOICE_UNSUPPORTED = k("Bu ses genel sohbette kullanılamaz. Listeden başka bir ses seç.")
 const VOICE_HIDDEN = k("Seçilen görüşme sesi genel sohbette kullanılamaz. Sesli görüşmeyi açıp başka bir ses seç.")
@@ -45,7 +46,8 @@ const SAME_SET = (a: readonly string[], b: readonly (string | undefined)[]) =>
   a.length === b.length && a.every((id) => b.includes(id))
 
 /**
- * Yerleşik genel asistan (ADR-037, GY): Sohbet ekranındaki asistan. Kurum açar / kapatır, talimat ekler ve yetenekleri
+ * Yerleşik genel asistan (ADR-037, GY): Sohbet ekranındaki asistan. Kurum açar / kapatır, adını, simgesini ve
+ * talimatını yazar (IKK), yetenekleri
  * tek tek açar (kod, dosya, belge, bellek, planlama, internet, grafik, sunum, sesli görüşme ve sesi); belge araması için
  * koleksiyon bağlar.
  * Talimat platformun temel talimatının ardına eklenir. `canEdit` (`studio.assistants.manage`) yoksa ayar salt okunur,
@@ -105,6 +107,8 @@ function GeneralAssistantForm({
     resolver: zodResolver(generalAssistantSchema),
     defaultValues: {
       enabled: data.enabled,
+      name: data.name ?? "",
+      avatar: data.avatar ?? null,
       instructions: data.instructions,
       ...generalCapabilities(data),
       reasoning_effort: data.reasoning_effort ?? "",
@@ -114,6 +118,7 @@ function GeneralAssistantForm({
   })
   const { errors, isDirty } = form.formState
   const enabled = useWatch({ control: form.control, name: "enabled" })
+  const renamed = useWatch({ control: form.control, name: "name" }).trim() !== (data.name ?? "")
   const reasoning = useGeneralReasoningSpec()
   const pending = save.isPending || saveLinks.isPending
   const locked = !canEdit || pending
@@ -133,12 +138,14 @@ function GeneralAssistantForm({
       )
     }
     const saveSettings = () =>
-      save.mutate(toGeneralAssistantBody(values, !!reasoning, data.voice ?? null), {
+      save.mutate(toGeneralAssistantBody(values, !!reasoning, data), {
         onSuccess: (saved) => {
           const reasoningEffort = saved.reasoning_effort ?? ""
           form.reset({
             ...values,
             enabled: saved.enabled,
+            name: saved.name ?? "",
+            avatar: saved.avatar ?? null,
             instructions: saved.instructions,
             reasoning_effort: reasoningEffort,
             voice: saved.voice ?? null,
@@ -201,33 +208,46 @@ function GeneralAssistantForm({
         </p>
       )}
 
+      <GeneralIdentityFields form={form} disabled={locked || !enabled} />
+
       <FormField
         id="general-assistant-instructions"
-        label={t("Genel asistana talimat (isteğe bağlı)")}
+        label={t("Talimat")}
         error={errors.instructions?.message}
-        help={t("Platformun temel kurallarına eklenir, onların yerine geçmez.")}
+        help={t("Asistanın kimliği, görevi ve üslubu burada yazar.")}
       >
         {(aria) => (
-          // Controller: devre dışı alanın değeri de formda kalır (register'da disabled alan undefined döner)
-          <Controller
-            control={form.control}
-            name="instructions"
-            render={({ field }) => (
-              <Textarea
-                id="general-assistant-instructions"
-                rows={3}
-                maxLength={INSTRUCTIONS_MAX}
-                disabled={locked || !enabled}
-                placeholder={t("ör. Resmi bir dil kullan; müşteri adı ve fiyat bilgisi isteme.")}
-                {...aria}
-                name={field.name}
-                ref={field.ref}
-                value={field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
-              />
+          <>
+            {renamed && (
+              <p
+                id="general-assistant-renamed"
+                className="rounded-lg border border-primary/25 bg-accent-soft px-3 py-2.5 text-label"
+              >
+                {t("Asistan adını talimattan öğrenir. Talimatta eski adı geçiyorsa orada da değiştir.")}
+              </p>
             )}
-          />
+            {/* Controller: devre dışı alanın değeri de formda kalır (register'da disabled alan undefined döner) */}
+            <Controller
+              control={form.control}
+              name="instructions"
+              render={({ field }) => (
+                <Textarea
+                  id="general-assistant-instructions"
+                  rows={3}
+                  maxLength={INSTRUCTIONS_MAX}
+                  disabled={locked || !enabled}
+                  placeholder={t("ör. Resmi bir dil kullan; müşteri adı ve fiyat bilgisi isteme.")}
+                  {...aria}
+                  aria-describedby={cn(aria["aria-describedby"], renamed && "general-assistant-renamed")}
+                  name={field.name}
+                  ref={field.ref}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+              )}
+            />
+          </>
         )}
       </FormField>
 

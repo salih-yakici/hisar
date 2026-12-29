@@ -73,7 +73,7 @@ export const SETTINGS: SettingEntry[] = [
     section: "assistants",
     title: k("Genel asistan"),
     description: k("Sohbetteki varsayılan asistan."),
-    keywords: ["general assistant", "sohbet", "chat", "varsayılan", "default"],
+    keywords: ["general assistant", "sohbet", "chat", "varsayılan", "default", "ad", "name", "simge", "icon", "avatar"],
   },
   {
     id: "full-autonomy",
@@ -108,6 +108,14 @@ export const SETTINGS: SettingEntry[] = [
     title: k("İnternet erişimi"),
     description: k("Kod çalıştırma ve web tarayıcısının çıkabileceği alan adları; izin ya da engel listesi."),
     keywords: ["internet", "alan adı", "domain", "allowlist", "izin listesi", "engel", "block", "tarayıcı", "browser"],
+  },
+  {
+    id: "tenant-logo",
+    perm: "platform.settings.manage",
+    section: "org",
+    title: k("Kurum logosu"),
+    description: k("Menünün üstünde, kurum adının yanında görünür."),
+    keywords: ["logo", "marka", "brand", "görsel", "image", "menü", "menu"],
   },
   {
     id: "tenant-timezone",
