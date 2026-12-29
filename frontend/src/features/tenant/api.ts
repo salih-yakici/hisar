@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
 
-import { api } from "@/lib/api-client"
+import { api, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 import type { PendingApproval } from "@/lib/change-request"
 import type {
@@ -15,6 +15,7 @@ import type {
   QuestionInsights,
   Sso,
   SsoInput,
+  TenantLogo,
   TenantTimezone,
 } from "./types"
 
@@ -55,6 +56,16 @@ export const generalAssistantQueryOptions = queryOptions({
 
 export const saveGeneralAssistant = (body: GeneralAssistantInput) =>
   api.put<GeneralAssistant>("/tenants/me/general-assistant", body)
+
+/** İlk kurulum (IKK): ad, kimlik ve simge tek yazımda; kurulum zaten bittiyse 409 `general_setup_done`. */
+export const setUpGeneralAssistant = (body: components["schemas"]["GeneralAssistantSetupIn"]) =>
+  api.post<GeneralAssistant>("/tenants/me/general-assistant/setup", body)
+
+/** Kurum logosu (IKK, `platform.settings.manage`): PNG, JPEG ya da WebP; yanıtta yeni sürüm. */
+export const uploadTenantLogo = (vars: { file: File; onProgress?: (fraction: number) => void }) =>
+  apiUpload<TenantLogo>("/tenants/me/logo", vars.file, { method: "PUT", onProgress: vars.onProgress })
+
+export const removeTenantLogo = () => api.delete<void>("/tenants/me/logo")
 
 /** Genel sohbete bağlı koleksiyonlar (GY): yalnızca `studio.assistants.manage` görür ve değiştirir. */
 export const generalAssistantCollectionsQueryOptions = queryOptions({

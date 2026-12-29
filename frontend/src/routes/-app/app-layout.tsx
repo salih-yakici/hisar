@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react"
-import { Outlet, useNavigate } from "@tanstack/react-router"
+import { Navigate, Outlet, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { AppShell } from "@/app/app-shell"
 import { NAV_GROUPS } from "@/app/navigation"
@@ -10,6 +10,7 @@ import { useMe } from "@/features/auth/hooks/use-me"
 import { sessionOwnerOf } from "@/features/auth/session-owner"
 import type { Task, TaskApproval } from "@/features/tasks/api"
 import { useTaskApprovals, useTasks } from "@/features/tasks/hooks"
+import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useBrowserNotifications } from "@/lib/browser-notifications"
 import type { ChangeRequest } from "@/lib/change-request"
 import { toolText } from "@/lib/tool-labels"
@@ -36,6 +37,8 @@ export function AppLayout() {
   // Projeler girişi kurumda açıkken; kurum yüklenmeden yok (açılıp kaybolmaz). Yaptırım sunucuda
   const groups = useProjectsEnabled() ? NAV_GROUPS : NAV_WITHOUT_PROJECTS
   const logoUrl = useTenantLogoUrl() // görseli sohbet izni olan okur (sunucu); izinsiz rolde Fabreon işareti
+  // Durum yönlendirmeden sonra geldiyse (`setupPending` kısa bekler) kilit burada tamamlanır (IKK)
+  if (useTenant().data?.setup_state === "pending") return <Navigate to="/setup" replace />
   return (
     <AppShell
       groups={groups}

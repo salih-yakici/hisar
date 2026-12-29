@@ -81,11 +81,13 @@ denenmiş olur. Çok kiracı izolasyonunu görmek için iki kurum aç.
    ```bash
    cd infra && make tenant-pending && make tenant-approve s=<kısa-ad>
    ```
-3. Örnek koleksiyon (İK yönetmelikleri), şablondan asistan ve API anahtarı:
+3. Portala kurum yöneticisiyle gir: yeni kurum ilk kurulum ekranında açılır (docs/10 › Kurumun ilk kurulumu). Asistanın
+   adını ve görevini yaz, öteki adımları doldur ya da geç, **Kurulumu bitir**; portalın öteki sayfaları bundan sonra açılır.
+4. Örnek koleksiyon (İK yönetmelikleri), şablondan asistan ve API anahtarı:
    ```bash
    make eval-setup s=<kısa-ad> t=hr-policy
    ```
-4. Diğer şablonlar portalın Katalog sayfasından (e-posta, iş takip, IT, finans asistanları; docs/demo/senaryo.md).
+5. Diğer şablonlar portalın Katalog sayfasından (e-posta, iş takip, IT, finans asistanları; docs/demo/senaryo.md).
 
 Otomatik yol: `npx playwright test e2e/journey.setup.ts` her koşuda yeni bir test kurumu açar (koşu sonunda askıya
 alınır).

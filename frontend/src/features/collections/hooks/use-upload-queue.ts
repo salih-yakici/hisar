@@ -18,9 +18,10 @@ const DONE_VISIBLE_MS = 4000
 
 /**
  * Doküman yükleme sırası: dosyalar SIRAYLA yüklenir (sunucu tek eşzamanlı indeksleme yapar; paralel yükleme yalnızca
- * saatlik sınırı hızlı tüketir), her dosyanın durumu satırında.
+ * saatlik sınırı hızlı tüketir), her dosyanın durumu satırında. `collection`: kimlik ya da kimliği dosya seçilince
+ * bulan / açan işlev (ilk kurulum); bulunamazsa hata bekleyen satırlara yazılır.
  */
-export function useUploadQueue(collectionId: string) {
+export function useUploadQueue(collection: string | (() => Promise<string>)) {
   const upload = useUploadDocument()
   const { t } = useTranslation()
   const [items, setItems] = useState<UploadItem[]>([])
@@ -29,8 +30,9 @@ export function useUploadQueue(collectionId: string) {
   const patch = (key: string, change: Partial<UploadItem>) =>
     setItems((list) => list.map((i) => (i.key === key ? { ...i, ...change } : i)))
 
-  async function start(files: File[]) {
-    if (!files.length) return
+  /** Yüklenemeyen dosya sayısını döner */
+  async function start(files: File[]): Promise<number> {
+    if (!files.length) return 0
     const batch: UploadItem[] = files.map((f, n) => ({
       key: `${Date.now()}-${n}-${f.name}`,
       name: f.name,
@@ -39,13 +41,14 @@ export function useUploadQueue(collectionId: string) {
       message: isAcceptedFile(f.name) ? undefined : messageForCode("unsupported_document_type"),
     }))
     setItems((list) => [...batch, ...list.filter((i) => i.state !== "done" && i.state !== "unchanged")])
+    let failed = batch.filter((i) => i.state === "error").length
     for (const [n, file] of files.entries()) {
       const item = batch[n]
       if (item.state === "error") continue
       patch(item.key, { state: "uploading" })
       try {
         const result = await upload.mutateAsync({
-          collectionId,
+          collectionId: typeof collection === "string" ? collection : await collection(),
           file,
           onProgress: (progress) => patch(item.key, { progress }),
         })
@@ -61,9 +64,11 @@ export function useUploadQueue(collectionId: string) {
         // İşleme durumu doküman listesinde; başarılı satır birkaç saniye sonra kalkar (hatalar kalır)
         window.setTimeout(() => setItems((list) => list.filter((i) => i.key !== item.key)), DONE_VISIBLE_MS)
       } catch (error) {
+        failed++
         patch(item.key, { state: "error", message: errorMessage(error) })
       }
     }
+    return failed
   }
 
   return { items, busy, start }

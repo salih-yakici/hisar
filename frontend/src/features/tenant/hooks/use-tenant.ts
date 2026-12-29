@@ -18,6 +18,7 @@ import {
   setImageInputAllowed,
   setQuestionInsights,
   setSsoEnabled,
+  setUpGeneralAssistant,
   ssoQueryOptions,
   submitSso,
   tenantQueryOptions,
@@ -26,10 +27,12 @@ import {
   withdrawSso,
   tenantKeys,
 } from "../api"
-import type { Sso } from "../types"
+import type { GeneralAssistant, Sso } from "../types"
 import { assistantsKeys } from "@/lib/assistants/api"
 import { changeRequestKeys } from "@/lib/change-request"
 import { tenantMeKeys } from "@/lib/tenant-limits/api"
+import { ApiError } from "@/lib/api-error"
+import { POLL } from "@/lib/query-timing"
 
 export function useTenant() {
   return useQuery(tenantQueryOptions)
@@ -80,6 +83,37 @@ export function useUpdateGeneralAssistant() {
     mutationFn: saveGeneralAssistant,
     onSuccess: (data) => queryClient.setQueryData(generalAssistantQueryOptions.queryKey, data),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: tenantMeKeys.me }),
+  })
+}
+
+/** Kurulum durumu, bekleyen üyenin ekranı için yoklanarak (IKK): yönetici bitirince ekran kendiliğinden geçer. */
+export function useSetupState() {
+  return useQuery({ ...tenantQueryOptions, refetchInterval: POLL.running, select: (tenant) => tenant.setup_state })
+}
+
+/** İlk kurulumu bitirir (IKK). Durum önbelleğe hemen yazılır (başkası bitirmişse, 409, o da): portalın kilidi bu değeri
+ * okur, tazeleme gecikse de kurulum ekranına geri dönülmez. */
+export function useSetUpGeneralAssistant() {
+  const queryClient = useQueryClient()
+  const finished = (saved?: GeneralAssistant) => {
+    if (saved) queryClient.setQueryData(generalAssistantQueryOptions.queryKey, saved)
+    queryClient.setQueryData(
+      tenantQueryOptions.queryKey,
+      (tenant) =>
+        tenant && {
+          ...tenant,
+          setup_state: "done" as const,
+          ...(saved && { general_assistant_name: saved.name, general_assistant_avatar: saved.avatar }),
+        }
+    )
+    void queryClient.invalidateQueries({ queryKey: tenantKeys.all })
+  }
+  return useMutation({
+    mutationFn: setUpGeneralAssistant,
+    onSuccess: finished,
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "general_setup_done") finished()
+    },
   })
 }
 

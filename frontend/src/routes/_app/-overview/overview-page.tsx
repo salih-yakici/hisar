@@ -12,6 +12,7 @@ import { SummaryRail, type SummaryItem } from "@/features/overview/components/su
 import { TodayStrip, lastDays, type TodayItem } from "@/features/overview/components/today-strip"
 import { useApprovals } from "@/features/approvals/hooks"
 import { useTaskApprovals } from "@/features/tasks/hooks"
+import { SetupReminder } from "./setup-reminder"
 import { WelcomeBanner } from "@/features/overview/components/welcome-banner"
 import { TenantPanel } from "@/features/tenant/components/tenant-panel"
 import { flaggedAssistants, satisfactionRate } from "@/features/analytics/health"
@@ -136,6 +137,7 @@ export function OverviewPage() {
   ]
   return (
     <div className="flex flex-col gap-6">
+      <SetupReminder me={me} />
       <WelcomeBanner tenantName={me.tenant?.name ?? "Fabreon"} canManage={canManage} />
       {failed.length > 0 && (
         <ErrorState error={failed[0].error} onRetry={() => failed.forEach((q) => void q.refetch())} />

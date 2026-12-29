@@ -20,6 +20,9 @@ const CALL = /(?:\b(?:t|k|translate)\(\s*|i18nKey=)("(?:[^"\\]|\\.)*"|'(?:[^'\\]
 const TEMPLATE = /\b(?:t|k|translate)\(\s*`/g
 const PLURAL = /_(?:zero|one|two|few|many|other)$/
 
+/** Aynı Türkçe sözcüğün bağlama göre başka İngilizcesi: `t("Sonra", { context: "button" })` → "Sonra_button" (i18next) */
+const CONTEXT = /_(?:button|step)$/
+
 const used = new Map<string, string>()
 const templates: string[] = []
 for (const p of files(SRC)) {
@@ -48,7 +51,7 @@ describe("çeviriler (ADR-023)", () => {
   })
 
   it("kullanılmayan çeviri yok", () => {
-    const unused = Object.keys(en).filter((key) => !used.has(key.replace(PLURAL, "")))
+    const unused = Object.keys(en).filter((key) => !used.has(key.replace(PLURAL, "").replace(CONTEXT, "")))
     expect(unused).toEqual([])
   })
 

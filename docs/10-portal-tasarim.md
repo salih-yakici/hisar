@@ -192,7 +192,7 @@ Girişten sonra portal `/auth/me` cevabına göre yönlendirir:
 | Kiracı yok, başvuru yok | **Başvuru formu:** kurum adı, kısa ad (canlı biçim kontrolü), bir cümle "ne olacak" açıklaması |
 | `pending_approval` | **Bekleme ekranı:** "Başvurun inceleniyor, onaylanınca e-posta alacaksın"; tahmini süre; çıkış |
 | `rejected` | Nazik ret + iletişim bağlantısı |
-| Kiracı `active` | Panel; ilk girişse onboarding sihirbazı |
+| Kiracı `active` | Portal; kurulum bitmemişse (`setup_state: pending`) **kurumun ilk kurulumu** (`/setup`) |
 | Kiracı `suspended` | "Kurum hesabı askıda" + destek bağlantısı |
 | Başvuru onaylandı, oturum eski | "Başvurun onaylandı" → kendiliğinden yeniden giriş (Keycloak oturumu açık, parola sorulmaz) |
 
@@ -200,14 +200,39 @@ Karar `features/auth/entry.ts` içinde saf fonksiyondur (testli). Bekleme ekran�
 durumu 30 sn'de bir yoklar; onay gelince ekran kendiliğinden değişir. Keycloak
 sayfaları portalda seçili dille açılır (`ui_locales`, varsayılan Türkçe; ADR-023).
 
-### Onboarding sihirbazı
-İlk girişte üç adım, atlanabilir ama tamamlama oranı takip edilir:
+### Kurumun ilk kurulumu (IKK)
+Yeni kurumda portal `/setup` ekranında açılır; kurulum bitene kadar başka sayfaya geçilmez, çıkış yalnız "Çıkış yap".
+Kilit yalnız ekran akışıdır, yetki sınırı değildir: uçların hepsi kendi iznini ister. Kurum bilgisi okunamazsa ya da
+yarım saniyede gelmezse portal açılır; geç gelen `pending` kabuğu kurulum ekranına döndürür.
+
+- **Kim doldurur:** `studio.assistants.manage`, `platform.settings.manage`, `knowledge.collections.manage` ve bugünkü
+  talimatı okumak için `conversations.chat.use` izinleri olan kişi. Ötekiler "Kurulum tamamlanmadı" ekranını görür;
+  yönetici bitirince Sohbet kendiliğinden açılır.
+- **Akış:** açılış (geçilebilir) → Kimlik (ad ve kimlik, zorunlu) → Üslup → Görünüm (simge, kurum logosu) → Belgeler →
+  son bakış → kapanış → Sohbet. Üslup, görünüm ve belgeler "Şimdilik geç" ile geçilir. Hareketi azalt açıksa küre ve
+  geçişler durur, açılış ve kapanış kısalır.
+- **Kaydedilen metin ekranda görünendir:** talimat = kimlik kutusu + üslup kutusu. Üslupta önceden seçili seçenek yok;
+  kutu kurumun bugünkü talimatıyla açılır, adım geçilirse o metin değişmez. Öneri cümleleri arayüz dilinden bağımsız
+  Türkçedir.
+- **Belgeler** "Kurum belgeleri" koleksiyonuna yüklenir ve genel sohbete bağlanır; ekran, bütün çalışanların bu
+  belgelerden cevap alacağını dosya seçilmeden söyler. Var olan koleksiyon ancak genel sohbete bağlı, dış API'ye kapalı,
+  bütün gruplara açık, arşivde olmayan ve başka asistana bağlı olmayan "Kurum belgeleri" ise kullanılır; değilse yenisi
+  açılır ("Kurum belgeleri 2").
+- **Yarıda kalırsa:** logo ve belgeler seçilince yüklenmiştir; yazılanlar aynı sekmede durur (dosya adı ve içeriği
+  tutulmaz). İki yönetici birden doldurursa ilk bitiren geçerlidir, ikinciye söylenir ve portal açılır.
+- **Var olan kurum** kilitlenmez. Talimatı hiç yazılmamışsa (`reminder`) ve genel asistan açıksa, kurulumu yapabilen
+  kişi Panel'in en üstünde hatırlatma görür; "Sonra" o sekmede gizler, "Kurulumu aç" aynı akışı açar.
+
+Kod: `frontend/src/routes/setup.tsx`, `routes/-setup/`; küre `components/shared/brand-orb`.
+
+### Başlarken kartı
+Kurulumdan ayrı, üç adım; atlanabilir ama tamamlama oranı takip edilir:
 
 1. **İlk anahtarını oluştur** → anahtar modalda bir kez gösterilir
 2. **İlk koleksiyonunu aç ve doküman yükle** → işleme durumu canlı
 3. **Bir asistan seç** → katalogdan, koleksiyona bağlanır, test sohbeti açılır
 
-Üçüncü adım bitince müşteri çalışan bir şey görmüş olur. Onboarding'in amacı bu.
+Üçüncü adım bitince müşteri çalışan bir şey görmüş olur. Kartın amacı bu.
 
 İlerleme ayrı saklanmaz, veriden türetilir: anahtar var mı, koleksiyon var mı,
 asistan var mı. 1.2'de 1. adım çalışır; 2. ve 3. adım arka uçları (1.3, 1.6)

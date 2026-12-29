@@ -29,6 +29,8 @@ export const STORAGE_KEYS = {
   playgroundLast: "hisar.playground.last",
   playgroundSettings: "hisar.playground.settings", // + `.${assistantId}.${updatedAt}.<ayar>`
   wizardDraft: "hisar.wizard.draft", // + `.${template}`
+  setupDraft: "hisar.setup.draft", // kurumun ilk kurulumu (IKK)
+  setupLater: "hisar.setup.later", // kurulum hatırlatması bu oturumda gizli
 } as const
 
 export function readLocal(key: string): string | null {

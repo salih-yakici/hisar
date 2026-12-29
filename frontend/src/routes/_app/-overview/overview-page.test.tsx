@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { fireEvent, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { health, healthRow, usage } from "@/test/fixtures/analytics"
@@ -13,6 +13,7 @@ const EMPTY_LISTS = { "/api-keys": [], "/collections": [], "/assistants": [] }
 afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
+  sessionStorage.clear()
 })
 
 describe("Panel (genel bakış) sayfası", () => {
@@ -59,5 +60,42 @@ describe("Panel (genel bakış) sayfası", () => {
     expect(flagged).toHaveTextContent("1")
     expect(flagged).toHaveClass("text-warning")
     expect(within(summary).getByText("%75")).toBeInTheDocument()
+  })
+
+  it("kurulum hatırlatması yalnız metni yazılmamış kurumun yöneticisine; Sonra bu oturumda gizler", async () => {
+    const setup = [
+      "analytics.view",
+      "platform.settings.manage",
+      "knowledge.collections.manage",
+      "conversations.chat.use",
+    ]
+    const admin = me(["studio.assistants.manage", ...setup])
+    const reminder = {
+      name: "Örnek A.Ş.",
+      status: "active",
+      general_assistant: true,
+      setup_state: "reminder",
+      limits: {},
+    }
+    const title = "Asistanına kurumunun kimliğini ver"
+    for (const [user, tenant] of [
+      [me(setup), reminder],
+      [admin, { ...reminder, setup_state: "done" }],
+      [admin, { ...reminder, general_assistant: false }],
+    ] as const) {
+      stubApi({ "/tenants/me": tenant })
+      const { unmount } = await renderRoute("/", user)
+      expect(screen.queryByText(title)).toBeNull()
+      unmount()
+    }
+    stubApi({ "/tenants/me": reminder })
+    const { unmount } = await renderRoute("/", admin)
+    expect(await screen.findByText(title)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Kurulumu aç" })).toHaveAttribute("href", "/setup")
+    fireEvent.click(screen.getByRole("button", { name: "Sonra" }))
+    expect(screen.queryByText(title)).toBeNull()
+    unmount()
+    await renderRoute("/", admin)
+    expect(screen.queryByText(title)).toBeNull()
   })
 })
