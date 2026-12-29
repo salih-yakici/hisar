@@ -27,6 +27,10 @@ SANDBOXD_PORTS = (8080, 9090)                                # REST (dosya) + gR
 BROWSER_PORT = 8931                                          # tarayıcılı pod: Playwright MCP (TA, ADR-078)
 BROWSER_SANDBOXD = (200, 128)                                # tarayıcılı pod'da sandboxd'nin payı (mCPU, MiB)
 BROWSER_MIN = (500, 768)                                     # tarayıcılı oturumun en az CPU / belleği (Chromium)
+# Kotanın geçiş payı: kapanan ve geri verilen alanın pod'u gidene kadar yer tutar; pay yoksa sınır içindeki açılış
+# denetleyicinin katlanan yeniden deneme aralığına takılıyordu (kümede 23 sn ölçüldü). 8: kurumun önerilen çalışma
+# sırası payı
+QUOTA_MARGIN = 8
 # `sandboxd` 37,6 MB: kopyalanırken sayfa önbelleği de adımın sınırına sayılır, 32 Mi'de çekirdek adımı öldürüyordu
 COPY_MB = 64
 BIN = "/hisar-bin"
@@ -67,9 +71,10 @@ def template_name(limits: Limits, images: Images, *, network: bool = False, brow
 
 
 def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int) -> dict[str, Any]:
-    """Kurumun aynı anda en çok açık sandbox'ı: eşzamanlılık + hazır havuz (kopyalar arasında kesin sınır).
-    Kalıcı disk açılamaz."""
-    pods = concurrency + pool
+    """Açık alan sınırı: yeniden sayım (`K8sSandboxCluster.claim`, bütün kopyalarda); son duvar: kota = pay + havuz + 8
+    (`QUOTA_MARGIN`, ayarla değişmez). Claim'i uygulamamızda yalnız sandbox-service açar; kurumun ve sandbox içindeki
+    kodun bu yetkisi yoktur. Kalıcı disk açılamaz."""
+    pods = concurrency + pool + QUOTA_MARGIN
     return {"apiVersion": "v1", "kind": "ResourceQuota",
             "metadata": {"name": "sandbox", "namespace": namespace_of(tenant_id)},
             "spec": {"hard": {"pods": str(pods), "limits.cpu": f"{pods * limits.cpu_millis}m",

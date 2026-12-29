@@ -2,9 +2,9 @@
 dosya agent-sandbox'ta (denetleyici + SDK + `sandboxd`).
 
 Oturum = kurumun namespace'inde hazır havuzdan bir claim; kimlik claim adı (tahmin edilemez). Durum Kubernetes'te:
-her sandbox-service kopyası her oturumu çözer, kurum sayacı claim sayısı + kota (`ResourceQuota`). Kurumun alanı
-(namespace, kota, şablon, havuz) ilk kullanımda ve sınır değişince kurulur. İçerik loglanmaz; yalnızca süre, çıkış
-kodu, zaman aşımı.
+her sandbox-service kopyası her oturumu çözer. Açık alan sınırı: yeniden sayım; son duvar: kota = pay + havuz + 8.
+Kurumun alanı (namespace, kota, şablon, havuz) ilk kullanımda ve sınır değişince kurulur. İçerik loglanmaz; yalnızca
+süre, çıkış kodu, zaman aşımı.
 
 Ağlı oturum (ADR-053, M1 adım 4): kurumun izin listesi imzalı belirteçte (`domain/egress.sign`), belirteç claim'in
 ortamında (`HTTPS_PROXY`); ağlı şablonun çıkışı yalnızca vekile (DNS yok), havuzsuz (K5). Vekil yapılandırılmamışsa

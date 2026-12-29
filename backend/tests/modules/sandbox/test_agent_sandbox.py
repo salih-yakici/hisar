@@ -47,7 +47,7 @@ def test_names_quota_and_limits_change_make_a_new_template():
     assert k8s.namespace(T)["metadata"]["labels"] == {k8s.TENANT_LABEL: T,
                                                       "pod-security.kubernetes.io/enforce": "restricted"}
     q = k8s.quota(T, LIM, concurrency=2, pool=1)["spec"]["hard"]
-    assert q == {"pods": "3", "limits.cpu": "3000m", "limits.memory": "768Mi", "persistentvolumeclaims": "0"}
+    assert q == {"pods": "11", "limits.cpu": "11000m", "limits.memory": "2816Mi", "persistentvolumeclaims": "0"}
     other = Limits(1000, 512, 64, 64, 8, 300)
     assert k8s.template_name(LIM, IMAGES) != k8s.template_name(other, IMAGES)
     assert k8s.template_name(LIM, IMAGES) == k8s.warm_pool(T, LIM, IMAGES, 1)["metadata"]["name"]
@@ -213,18 +213,21 @@ def test_every_template_keeps_its_files_in_size_limited_memory():
 
 
 async def test_quota_uses_the_reduced_value_and_a_full_platform_is_logged_with_its_own_scope(caplog):
-    """`ResourceQuota` istenen 50'den değil kısılmış 36'dan (+ hazır havuz); dolan sınır günlükte ayrı (Y2)."""
+    """`ResourceQuota` istenen 50'den değil kısılmış 36'dan (+ hazır havuz + geçiş payı); dolan sınır günlükte ayrı
+    (Y2). Kota 45 pod'a izin verse de 37. alan ve platformda 73. alan açılmaz."""
     cluster = FakeSandboxCluster()
     svc = _svc(cluster)
     with caplog.at_level(logging.INFO):
         for tenant in (uuid.UUID(T), uuid.uuid4()):
             for _ in range(36):
                 await svc.open(tenant, LIM, 50)
-            assert cluster.objects[1]["spec"]["hard"]["pods"] == "37"
-            with pytest.raises(AppError):
+            assert cluster.objects[1]["spec"]["hard"]["pods"] == "45"
+            with pytest.raises(AppError) as exc:
                 await svc.open(tenant, LIM, 50)
-        with pytest.raises(AppError):
+            assert exc.value.code == "sandbox_busy"
+        with pytest.raises(AppError) as exc:
             await svc.open(uuid.uuid4(), LIM, 50)
+        assert exc.value.code == "sandbox_busy" and len(cluster.claims) == 72
     assert [r.scope for r in caplog.records if r.message == "sandbox.full"] == ["tenant", "platform", "platform"]
 
 

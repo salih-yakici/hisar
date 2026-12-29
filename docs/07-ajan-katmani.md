@@ -488,8 +488,10 @@ onayda ve kaydederken tutulmaz. Kurumun açık alan sınırı (`sandbox_concurre
 aralıkla yeniden dener. Bir çağrının bütün beklemeleri `sandbox_queue_wait_s`'den düşer; dolunca `sandbox_busy`. Redis'e
 ulaşılamazsa sırasız çalıştırılmaz. Akıştaki `queued` olayında yer yalnızca kurumun kendi sırasındandır; platform ya da
 açık alan beklenirken 1. Olay koşunundur (`QueueNotice`): alt asistanın ve alt görevin beklemesi de ana akışta görünür.
-Adil paylaşımdır, güvenlik sınırı değil: komuttan sonra arka planda süren süreç yer tutmaz; kesin sınır pod kaynakları,
-açık alan sayısı ve kotadır.
+Adil paylaşımdır, güvenlik sınırı değil: komuttan sonra arka planda süren süreç yer tutmaz; güvenlik sınırı pod
+kaynakları ve açık alan sayısıdır. Açık alan sınırı: yeniden sayım (claim oluştuktan sonra, bütün kopyalarda aynı
+sırayla); son duvar: kota = pay + havuz + 8 (kapanan pod'ların geçiş payı, ayarla değişmez). Claim'i uygulamamızda
+yalnız sandbox-service açar; kurumun ve sandbox içindeki kodun bu yetkisi yoktur.
 
 **Alanın yaşamı (CAK; `services/code_session.py`).**
 - Açılış koşuda tek uçuştur ve en çok 60 sn sürer (dosyaların geri gelmesi dahil); çalışma yerini en çok 15 sn tutar,

@@ -19,7 +19,7 @@ from tests.modules.sandbox.test_agent_sandbox import CAPS, IMAGES, LIM
 
 
 class Cluster:
-    """Ortak küme: claim'ler oluşturulduğu saniyeyle; pod kotası (kurumun payı + 1) dolunca claim hazır olmaz."""
+    """Ortak küme: claim'ler oluşturulduğu saniyeyle; pod kotası dolunca claim hazır olmaz."""
 
     def __init__(self, pods: int) -> None:
         self.claims, self.pods, self.ticks = {}, pods, itertools.count()
@@ -77,7 +77,8 @@ async def burst(services, tenants, concurrency):
 async def test_burst_never_passes_the_tenant_share_and_the_rest_are_told_busy(fast, caplog, seed):
     random.seed(seed)
     tenant = uuid.uuid4()
-    cluster = Cluster(pods=37)
+    cluster = Cluster(pods=int(k8s.quota(str(tenant), LIM, 36, 1)["spec"]["hard"]["pods"]))
+    assert cluster.pods == 45                                                # kota 37. alanı kesmez, yeniden sayım keser
     services = replicas(cluster)
     cluster.claims = {(k8s.namespace_of(str(tenant)), f"s-{i:024d}"): "2026-12-29T09:00:00Z" for i in range(33)}
     with caplog.at_level(logging.INFO):
@@ -107,3 +108,19 @@ async def test_claim_that_is_seen_late_gives_back_instead_of_passing_the_limit(f
     with pytest.raises(k8s_cluster.SpaceFullError) as exc:
         await space.claim("ns", "havuz", "s-a", 90, {}, k8s_cluster.Room(2, 9))
     assert exc.value.scope == "tenant" and ("ns", "s-a") not in cluster.claims
+
+
+async def test_open_is_refused_and_the_claim_released_when_the_recount_cannot_read_the_cluster(fast):
+    """Sayılamayan alan açılmış sayılmaz: kota 45 pod'a izin verse de sınır doğrulanmadan yer alınmaz."""
+    cluster = Cluster(pods=45)
+    listed = cluster.list_cluster_custom_object
+
+    async def breaks_after_the_claim(*args):
+        found = await listed(*args)
+        if cluster.claims:
+            raise ApiException(status=500)
+        return found
+    cluster.list_cluster_custom_object = breaks_after_the_claim
+    with pytest.raises(AppError) as exc:
+        await replicas(cluster)[0].open(uuid.uuid4(), LIM, 36)
+    assert exc.value.code == "sandbox_unavailable" and cluster.claims == {}
