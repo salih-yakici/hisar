@@ -7,7 +7,6 @@ from fastapi.responses import StreamingResponse
 
 from apps.portal_api.api.conversations.chat_io import chat_out, sse_response
 from apps.portal_api.api.conversations.schemas import ChatOut
-from apps.portal_api.api.images import webp_response
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import AssistantInsightsOut
 from apps.portal_api.api.studio.schemas import (
@@ -23,7 +22,7 @@ from apps.portal_api.api.studio.schemas import (
     AssistantView,
     AvatarPresetIn,
 )
-from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
+from apps.portal_api.api.uploads import UPLOAD_BODY, single_file, webp_response
 from apps.portal_api.api.views.usage import insights_out
 from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
 from apps.portal_api.wiring.conversations import get_chat_service, get_conversation_service

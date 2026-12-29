@@ -1,13 +1,14 @@
 """Çok parçalı tek dosya yükleme (M5): gövde okunmadan Content-Length tavanı, tek `file` alanı, form her durumda
-kapanır. Doküman, sohbet eki, avatar ve değerlendirme seti içe aktarması aynı kuralı kullanır."""
+kapanır. Doküman, sohbet eki, avatar, kurum logosu ve değerlendirme seti içe aktarması aynı kuralı
+kullanır. Tabloda saklanan küçük görselin (asistan avatarı, kurum logosu) yanıtı da burada: ETag, 304, `nosniff`."""
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
-from fastapi import Request
+from fastapi import Request, Response
 from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError
@@ -17,6 +18,7 @@ MULTIPART_OVERHEAD = 64 * 1024     # sınır + başlıklar
 UPLOAD_BODY = {"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
     "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}},
 }}}}}
+WEBP: dict[int | str, dict[str, Any]] = {200: {"content": {"image/webp": {}}}}      # OpenAPI: yanıt gövdesi
 
 
 @dataclass(frozen=True)
@@ -55,3 +57,11 @@ async def single_file(request: Request, max_bytes: int, too_large: AppError,
         yield SingleFile(file, file.size)
     finally:
         await form.close()
+
+
+def webp_response(request: Request, image: bytes, sha256: str, cache_control: str) -> Response:
+    etag = f'"{sha256}"'
+    headers = {"ETag": etag, "Cache-Control": cache_control, "X-Content-Type-Options": "nosniff"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(image, media_type="image/webp", headers=headers)

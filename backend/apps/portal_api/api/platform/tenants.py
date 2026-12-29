@@ -1,10 +1,9 @@
 """Kurum özeti (`/tenants/me`, platform)."""
 from fastapi import APIRouter, Depends, Request, Response
 
-from apps.portal_api.api.images import WEBP, webp_response
 from apps.portal_api.api.platform.schemas import TenantLimitsOut, TenantLogoOut, TenantMeOut, TimezoneIn, TimezoneOut
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
+from apps.portal_api.api.uploads import UPLOAD_BODY, WEBP, single_file, webp_response
 from apps.portal_api.wiring.platform import get_tenant_logo_service, get_tenant_service
 from hisar_core.identity import Principal
 from modules.platform.services.tenant import TenantService
