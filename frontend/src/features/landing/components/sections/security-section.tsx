@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 
+import { BrandOrb } from "@/components/shared/brand-orb"
 import { SECURITY } from "@/features/landing/content"
 import { Eyebrow, Reveal, Section } from "@/features/landing/components/sections/kit-parts"
 
@@ -22,12 +23,7 @@ export function SecuritySection() {
           </h2>
         </div>
         <div aria-hidden className="lp-orbit-ring" />
-        <div aria-hidden className="lp-orb">
-          <span className="lp-orb-glow-ring" />
-          <span className="lp-orb-halo" />
-          <span className="lp-orb-halo blur" />
-          <span className="lp-orb-dots" />
-        </div>
+        <BrandOrb />
         <ul className="lp-orbit-list">
           {SECURITY.map((s, i) => (
             <Reveal as="li" key={s.title} delay={0.1 + i * 0.08} className={cn("lp-orbit-item", `p${i + 1}`)}>

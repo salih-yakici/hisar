@@ -1,0 +1,112 @@
+/* Marka küresi (`BrandOrb`): 260 px; yeri ve başka ölçüsü kullanan ekranın kendi CSS'inde. Azaltılmış harekette durur. */
+/* Bileşen katmanında: Tailwind yardımcı sınıfları bunları ezebilir. */
+@layer components {
+  .lp-orb {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    animation: lp-orb-beat 1.6s ease-in-out infinite;
+  }
+  .lp-orb > span {
+    position: absolute;
+    border-radius: 50%;
+  }
+  .lp-orb-glow-ring {
+    inset: -18%;
+    background: radial-gradient(circle, rgb(123 47 247 / 0.55) 0%, rgb(201 18 104 / 0.25) 40%, transparent 70%);
+    filter: blur(30px);
+    animation: lp-orb-glow 1.6s ease-in-out infinite;
+  }
+  .lp-orb-halo {
+    inset: 0;
+    background: conic-gradient(
+      from 200deg,
+      #c91268,
+      #f5911e 18%,
+      #ffffff 26%,
+      #f5911e 32%,
+      #c91268 46%,
+      #7b2ff7 66%,
+      #2f6bff 80%,
+      #c91268 100%
+    );
+    mask: radial-gradient(circle, transparent 60%, #000 62%, #000 70%, transparent 73%);
+    filter: blur(2px);
+  }
+  .lp-orb-halo.blur {
+    mask: radial-gradient(circle, transparent 56%, #000 64%, #000 68%, transparent 80%);
+    filter: blur(14px);
+    opacity: 0.85;
+  }
+  .lp-orb-dots {
+    inset: 14%;
+    background-color: #0a0b2a;
+    background-image: radial-gradient(rgb(186 170 255 / 0.55) 1px, transparent 1.6px);
+    background-size: 7px 7px;
+    mask: radial-gradient(circle at 55% 45%, #000 20%, rgb(0 0 0 / 0.35) 62%, transparent 72%);
+    box-shadow: inset 0 0 60px rgb(47 107 255 / 0.6);
+    animation:
+      lp-orb-drift 5s linear infinite,
+      lp-orb-swirl 30s linear infinite,
+      lp-orb-twinkle 3.2s ease-in-out infinite;
+  }
+
+  @keyframes lp-orb-beat {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    10% {
+      transform: scale(1.055);
+    }
+    20% {
+      transform: scale(0.995);
+    }
+    32% {
+      transform: scale(1.035);
+    }
+    48% {
+      transform: scale(1);
+    }
+  }
+  @keyframes lp-orb-glow {
+    0%,
+    100% {
+      opacity: 0.65;
+    }
+    10% {
+      opacity: 1;
+    }
+    20% {
+      opacity: 0.75;
+    }
+    32% {
+      opacity: 0.95;
+    }
+    48% {
+      opacity: 0.65;
+    }
+  }
+  @keyframes lp-orb-drift {
+    to {
+      background-position: 70px 35px;
+    }
+  }
+  @keyframes lp-orb-swirl {
+    to {
+      rotate: 360deg;
+    }
+  }
+  @keyframes lp-orb-twinkle {
+    50% {
+      filter: brightness(1.6);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lp-orb,
+    .lp-orb-glow-ring,
+    .lp-orb-dots {
+      animation: none;
+    }
+  }
+}
