@@ -49,7 +49,10 @@ const own = (title: string, over: Partial<TenantSkill> = {}): TenantSkill => ({
   ...over,
 })
 
-const READY = [ready("JQL yazımı"), ready("Adım adım süreç", { category: "Biçim", kind: "format" })]
+const READY = [
+  ready("JQL yazımı", { files: ["ornek.md"] }),
+  ready("Adım adım süreç", { category: "Biçim", kind: "format" }),
+]
 const MINE = [own("Teklif hazırlama", { slug: "teklif" }), own("Kurumsal yazı dili", { category: "", kind: "format" })]
 
 async function open(url = PAGE, platform = READY, tenant = MINE) {
