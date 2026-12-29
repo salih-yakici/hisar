@@ -1,6 +1,6 @@
 /**
  * Yol haritası 1.2 kabul ölçütünün ilk yarısı, gerçek yığında:
- * kayıt (Keycloak) → e-posta doğrulama (Mailpit) → kurum başvurusu → operatör onayı (CLI) → giriş.
+ * kayıt (Keycloak) → e-posta doğrulama (Mailpit) → kurum başvurusu → operatör onayı (CLI) → giriş → ilk kurulum (IKK).
  * Oturum OWNER_STATE'e yazılır; desktop/mobile projeleri bununla devam eder.
  */
 import { rmSync } from "node:fs"
@@ -8,6 +8,7 @@ import { expect, test as setup } from "@playwright/test"
 
 import {
   approveTenant,
+  ASSISTANT_NAME,
   expectNoHorizontalScroll,
   freshIdentity,
   OWNER_STATE,
@@ -17,7 +18,8 @@ import {
   waitForMailLink,
 } from "./support.ts"
 
-setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page }, info) => {
+setup("kayıt → doğrulama → başvuru → onay → giriş → ilk kurulum", async ({ page }, info) => {
+  setup.setTimeout(120_000) // e-posta, operatör onayı ve kurulumun açılış / kapanış geçişleri
   rmSync("e2e/.auth/run.json", { force: true }) // önceki koşunun kaydı temizliği yanıltmasın
   resetSignupBudget()
   const id = freshIdentity()
@@ -64,8 +66,34 @@ setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page },
   expect(opsMail).not.toContain(id.email) // tam adres e-postada değil, konsolda
   approveTenant(slug)
 
-  // 6. Onay sonrası: eski oturum → kendiliğinden yeniden giriş (parola sorulmaz) → panel
+  // 6. Onay sonrası: eski oturum → kendiliğinden yeniden giriş (parola sorulmaz) → portal kilitli, ilk kurulum açılır
   await page.reload()
+  await expect(page.getByRole("heading", { level: 1, name: id.company })).toBeVisible({ timeout: 30_000 })
+  await expect(page).toHaveURL(/\/setup$/)
+
+  // 7. Kurulum: ad ve kimlik yazılır; üslup, görünüm ve belgeler geçilir. Açılış geçişi kendiliğinden biter
+  const step = (name: string) => page.getByRole("heading", { level: 2, name })
+  await expect(step("Asistanının adı ne olsun?")).toBeVisible({ timeout: 15_000 })
+  await page.getByRole("textbox", { name: "Adı", exact: true }).fill(ASSISTANT_NAME)
+  await page
+    .getByRole("textbox", { name: "Kimliği ve görevi" })
+    .fill(`Sen ${id.company} kurumunun asistanısın, adın ${ASSISTANT_NAME}. Çalışanlara işlerinde yardım edersin.`)
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "03-kurulum-kimlik")
+  await page.getByRole("button", { name: "Devam" }).click()
+  for (const name of ["Nasıl konuşsun?", "Nasıl görünsün?", "Neyi bilsin?"]) {
+    await expect(step(name)).toBeVisible()
+    await page.getByRole("button", { name: "Şimdilik geç" }).click()
+  }
+  await expect(step(`${ASSISTANT_NAME} hazır`)).toBeVisible()
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "04-kurulum-son-bakis")
+  await page.getByRole("button", { name: "Kurulumu bitir" }).click()
+
+  // 8. Kapanış → Sohbet, asistan kendi adıyla karşılar; kilit kalkmıştır: panel açılır
+  await expect(page.getByRole("heading", { name: `Merhaba, ben ${ASSISTANT_NAME}` })).toBeVisible({ timeout: 20_000 })
+  await expect(page).toHaveURL(/\/chat\?assistant=general$/)
+  await page.goto("/")
   await expect(page.getByRole("heading", { name: `Hoş geldin, ${id.company}` })).toBeVisible({ timeout: 30_000 })
 
   await page.context().storageState({ path: OWNER_STATE })

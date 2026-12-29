@@ -5,7 +5,7 @@
  */
 import { expect, test, type Locator } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { ASSISTANT_NAME, expectNoHorizontalScroll, snap } from "./support.ts"
 
 test("sohbet: genel asistan → geçmiş → yeniden aç", async ({ page }, info) => {
   test.setTimeout(150_000) // yerel model yanıtı onlarca saniye sürebilir
@@ -13,8 +13,8 @@ test("sohbet: genel asistan → geçmiş → yeniden aç", async ({ page }, info
 
   await page.goto("/chat")
   await expect(page).toHaveTitle("Sohbet · Hisar")
-  await expect(page.getByRole("heading", { name: "Merhaba, bugün ne yapalım?" })).toBeVisible()
-  await expect(page.getByRole("button", { name: "Kiminle konuşacağını seç" })).toContainText("Genel asistan")
+  await expect(page.getByRole("heading", { name: `Merhaba, ben ${ASSISTANT_NAME}` })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Kiminle konuşacağını seç" })).toContainText(ASSISTANT_NAME)
   // SBN Kabul 4: genel asistanda tanıtım cümlesi yok (belgeli ve belgesiz iki eski metin de)
   await expect(page.getByText(/Genel asistan yazma, özetleme/)).toHaveCount(0)
   await expect(page.getByText(/erişebildiklerinde de arar|Kurumunun dokümanlarına erişmez/)).toHaveCount(0)

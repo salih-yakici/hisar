@@ -7,6 +7,8 @@ import { expect, type Page, type TestInfo } from "@playwright/test"
 const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8025"
 export const AUTH_DIR = "e2e/.auth"
 export const OWNER_STATE = `${AUTH_DIR}/owner.json`
+/** Kurulumda genel asistana verilen ad (journey): sohbet ve koşu listesi bu adı gösterir. */
+export const ASSISTANT_NAME = "Ada"
 const RUN_FILE = `${AUTH_DIR}/run.json`
 
 export interface RunInfo {

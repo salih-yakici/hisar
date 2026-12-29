@@ -2,7 +2,7 @@
  * içeriksiz zaman çizelgesi (model turu, süre); soru metni ekranda yok. Gerçek model gerekir. */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { ASSISTANT_NAME, expectNoHorizontalScroll, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -25,7 +25,7 @@ test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, inf
   await expect(page).toHaveTitle("Koşular · Hisar")
   const list = page.getByRole("list", { name: "Koşular" })
   const row = list.getByRole("link").first()
-  await expect(row).toContainText("Genel asistan")
+  await expect(row).toContainText(ASSISTANT_NAME)
   await expect(row).toContainText("Cevaplandı")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "93-kosular")
