@@ -47,6 +47,7 @@ THINK_S = 3.0                        # iki kod çağrısı arasındaki "model d�
 WAITERS_WAIT_S = 30.0                # alanlar doluyken bekleyenlerin süresi (yoklama yükü ölçülür)
 RECOVER_S = 120.0                    # kabul: çökmeden sonra yeni mesaj en geç bu kadar sonra çalışır
 FILL_TIMEOUT_S = 400.0
+SAVE_BYTES = 64 * 1024               # birlikte biten işlerin kaydettiği dosya
 BURST_ROUNDS, BURST, BURST_FREE = 5, 8, 3      # sınıra bu kadar yer kalmışken birden gelen iş
 BURST_REFUSE_S = 5.0                 # yer bulamayan açma isteği en geç bu sürede "sınır dolu" alır, sıraya döner
 BROKEN_OPEN_MAX_S = 70.0             # açılışın üst süresi 60 sn + istek payı
@@ -90,18 +91,21 @@ class Events(logging.Handler):
         super().__init__()
         self.count: Counter[str] = Counter()
         self.waited: list[float] = []
+        self.saved: list[float] = []
 
     def emit(self, record: logging.LogRecord) -> None:
         fields = vars(record)
         if record.msg == "agent.code_queue":
             self.count[f"{fields['outcome']}/{fields['scope']}"] += 1
             self.waited.append(fields["waited_ms"] / 1000)
+        elif record.msg == "agent.workspace_saved":
+            self.saved.append(fields["ms"] / 1000)
         elif record.levelno >= logging.WARNING:
             self.count[f"{record.msg} {fields.get('code') or fields.get('error_code') or ''}".strip()] += 1
 
     def take(self) -> tuple[Counter[str], list[float]]:
         out = self.count, self.waited
-        self.count, self.waited = Counter(), []
+        self.count, self.waited, self.saved = Counter(), [], []
         return out
 
 
@@ -261,6 +265,36 @@ async def load(env: Lab, events: Events) -> None:
         env.sandbox.broken.clear()
         # Not 6: silinen claim sayılmaz ama pod'u gidene kadar kotayı doldurur; sağlam açılış düşerse kotaya pay gerekir
         expect(f"{turn + 1}. koşu: sağlam açılış düşmedi", ok=failed == 0, detail=f"{failed} başarısız açılış")
+
+
+async def save_together(env: Lab, events: Events, size: int = SAVE_BYTES) -> None:
+    """Aynı kurumun işleri birlikte biter: aktarım yeri kurum başına sınırlı, yine de kayıt düşmemeli."""
+    print(f"\n# Birlikte kaydetme: {env.jobs} iş aynı anda biter, sıkışmayan {size / 1024:.0f} KB dosya", flush=True)
+    ids = [uuid.uuid4() for _ in range(env.jobs)]
+    write = f"import os; open('veri.bin', 'wb').write(os.urandom({size})); print('yazildi')"
+    first = [env.tools(c) for c in ids]
+    try:
+        outs = await asyncio.gather(*(once(t, write) for t in first))
+        events.take()
+    finally:
+        await asyncio.gather(*(t.close() for t in first))
+    saved = sorted(events.saved)
+    problems = dict(events.take()[0])
+    expect("hepsi yazdı ve kaydetti", ok=all("yazildi" in o for o in outs) and len(saved) == len(ids),
+           detail=f"{len(saved)}/{len(ids)} kayıt {problems or ''}")
+    measured("  kaydetme süresi", spread(saved))
+    again = [env.tools(c) for c in ids]
+    try:
+        outs = await asyncio.gather(*(once(t, "import os; print('boy=%d' % os.path.getsize('veri.bin'))")
+                                      for t in again))
+    finally:
+        await asyncio.gather(*(t.close() for t in again))
+    back, saved = sum(f"boy={size}" in o for o in outs), sorted(events.saved)
+    expect("sonraki mesajda dosyalar geri geldi", ok=back == len(ids), detail=f"{back}/{len(ids)}")
+    expect("ikinci kez de hepsi kaydetti", ok=len(saved) == len(ids),
+           detail=f"{len(saved)}/{len(ids)} kayıt; {spread(saved)}")
+    env.sandbox.take()
+    events.take()
 
 
 # --- 2. yalıtım -------------------------------------------------------------------------------------------------------
@@ -458,6 +492,7 @@ def main(argv: list[str]) -> int:
     log.addHandler(events)
     log.propagate = False
     in_lab(tenant, jobs, run, lambda env: load(env, events))
+    in_lab(tenant, jobs, run, lambda env: save_together(env, events))
     in_lab(tenant, jobs, run, lambda env: isolation(env, events))
     in_lab(tenant, jobs, run, lambda env: burst(env, events))
     crash(tenant, jobs, run, events)

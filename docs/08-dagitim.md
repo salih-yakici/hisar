@@ -314,10 +314,10 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   (`k8s_network_check.py`, agent-service'in içinden; internet gerektirir) ve sohbet dosyası arşivi
   (`k8s_workspace_check.py`: gerçek `tar` ile gidiş dönüş, bozuk ve şişen arşiv, FIFO, alan dışı
   yol). Sunucu kurulumunda gVisor ile koşulur, çıktı gözden geçirilir.
-- **Yük ve çökme denemesi** (CAK): `make sandbox-load-check` (yerelde yaklaşık 6 dakika, sakin saatte; `n=3` küçük
+- **Yük ve çökme denemesi** (CAK): `make sandbox-load-check` (yerelde yaklaşık 7 dakika, sakin saatte; `n=3` küçük
   deneme). agent-service'in içinde, canlı uygulamanın kod sırası ve oturum sınıflarıyla ama modelsiz: 30 iş × 3 koşu,
-  oturum yalıtımı, sınıra yakınken birden gelen 8 iş, 36 alan doluyken süreç ölümü ve yeni mesaj (≤ 120 sn), bozuk
-  açılış. Çöken süreç agent-service değil, aynı kodla koşan ayrı süreçtir. Kendi deneme kurumunu açar ve siler; nesne
+  birlikte biten 30 işin dosyalarını kaydetmesi, oturum yalıtımı, sınıra yakınken birden gelen 8 iş, 36 alan doluyken
+  süreç ölümü ve yeni mesaj (≤ 120 sn), bozuk açılış. Çöken süreç agent-service değil, aynı kodla koşan ayrı süreçtir. Kendi deneme kurumunu açar ve siler; nesne
   deposuna yazmaz, sıra anahtarları koşuya özgüdür, ama açtığı alanlar platformun 72'sinden sayılır. `ölçüm` satırları
   kayıttır, `SAPMA` varsa çıkış 1. Sandbox denemesi sunucuda gVisor altında henüz ölçülmedi (yerel ölçüm runc ile); ilk
   koşu güncellemeden sonra.
