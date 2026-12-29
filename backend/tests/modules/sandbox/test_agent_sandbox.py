@@ -53,6 +53,17 @@ def test_names_quota_and_limits_change_make_a_new_template():
     assert k8s.template_name(LIM, IMAGES) == k8s.warm_pool(T, LIM, IMAGES, 1)["metadata"]["name"]
 
 
+def test_copy_step_has_room_for_sandboxd_and_its_limit_is_part_of_the_template_name(monkeypatch):
+    """37,6 MB'lık ikili 32 Mi ile kopyalanırken çekirdek adımı öldürüyordu. Aynı adlı şablon kümede güncellenmediği
+    için sınır ada da girer: var olan kurumlar da yeni şablonu alır. Kota pod'un en büyüğünü sayar, değişmez."""
+    pod = k8s.template(T, LIM, IMAGES)["spec"]["podTemplate"]["spec"]
+    assert pod["initContainers"][0]["resources"]["limits"]["memory"] == "64Mi"
+    assert LIM.memory_mb >= k8s.COPY_MB
+    name = k8s.template_name(LIM, IMAGES)
+    monkeypatch.setattr(k8s, "COPY_MB", 32)
+    assert k8s.template_name(LIM, IMAGES) != name
+
+
 def _svc(cluster, max_output=100, max_file=1000):
     return AgentSandboxSessions(cluster, IMAGES, CAPS, max_output, max_file)
 

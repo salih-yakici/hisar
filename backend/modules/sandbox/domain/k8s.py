@@ -27,6 +27,8 @@ SANDBOXD_PORTS = (8080, 9090)                                # REST (dosya) + gR
 BROWSER_PORT = 8931                                          # tarayıcılı pod: Playwright MCP (TA, ADR-078)
 BROWSER_SANDBOXD = (200, 128)                                # tarayıcılı pod'da sandboxd'nin payı (mCPU, MiB)
 BROWSER_MIN = (500, 768)                                     # tarayıcılı oturumun en az CPU / belleği (Chromium)
+# `sandboxd` 37,6 MB: kopyalanırken sayfa önbelleği de adımın sınırına sayılır, 32 Mi'de çekirdek adımı öldürüyordu
+COPY_MB = 64
 BIN = "/hisar-bin"
 _SECURE = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
 _UID = int(USER.split(":")[0])
@@ -53,11 +55,12 @@ def namespace(tenant_id: str) -> dict[str, Any]:
 
 
 def template_name(limits: Limits, images: Images, *, network: bool = False, browser: bool = False) -> str:
-    """Sınırlar ve imajlar değişince yeni şablon (ve havuz): eski havuzdaki hazır sandbox'lar yeni sınırla açılmaz.
+    """Sınırlar (kopyalama adımınınki dahil) ve imajlar değişince yeni şablon (ve havuz): eski havuzdaki hazır
+    sandbox'lar yeni sınırla açılmaz, aynı adlı şablon kümede güncellenmez.
     Ağlı (`-net`): çıkışı yalnızca vekile, belirteç claim'in ortamında (M1 adım 4, K5). Tarayıcılı
     (`-br`, her zaman ağlı): sandboxd'nin yanında Playwright MCP (TA)."""
     parts = [limits.cpu_millis, limits.memory_mb, limits.disk_mb, images.sandbox, images.sandboxd,
-             images.runtime_class] + ([images.browser] if browser else [])
+             images.runtime_class, COPY_MB] + ([images.browser] if browser else [])
     key = json.dumps(parts)
     return ("py-" + hashlib.sha256(key.encode()).hexdigest()[:10] + ("-net" if network else "")
             + ("-br" if browser else ""))
@@ -93,7 +96,8 @@ def template(tenant_id: str, limits: Limits, images: Images, *, network: bool = 
             "name": "sandboxd", "image": images.sandboxd, "imagePullPolicy": images.pull_policy,
             "command": ["cp", "/usr/local/bin/sandboxd", f"{BIN}/sandboxd"], "securityContext": _SECURE,
             # Kota sınır isteyen her konteyneri (initContainer dahil) sınır taşımaya zorlar
-            "resources": {"limits": {"cpu": "100m", "memory": "32Mi"}, "requests": {"cpu": "10m", "memory": "16Mi"}},
+            "resources": {"limits": {"cpu": "100m", "memory": f"{COPY_MB}Mi"},
+                          "requests": {"cpu": "10m", "memory": "16Mi"}},
             "volumeMounts": [{"name": "bin", "mountPath": BIN}]}],
         "containers": [{
             "name": "sandbox", "image": images.sandbox, "imagePullPolicy": images.pull_policy,
