@@ -22,6 +22,7 @@ voice_batch_window_end = 6          # SES S5 (global): gece penceresi sonu, İst
 voice_batch_analysis_chars = 24000  # SES S5 (global): analize giden transkriptin en çok karakteri (fazlası kesilir)
 voice_call_turns_max = 400          # SES S6b (global): görüşmede saklanan en çok tur
 voice_call_transcript_chars = 100000  # SES S6b (global): görüşmenin saklanan metni (karakter); fazlası kırpılır
+sandbox_active_total = 10           # CAK: platformda aynı anda açılan ya da komut çalıştıran sandbox; hiçbir kurum bütün yerleri tutamaz; önerilen varsayılan
 
 [tenant]
 collections_per_tenant = 10          # kurumun açabileceği koleksiyon (bilgi tabanı) sayısı
@@ -67,6 +68,8 @@ sandbox_disk_mb = 512                # çalışma alanı (/workspace + /tmp, bel
 sandbox_exec_timeout_s = 60          # tek komut; tavan 300
 sandbox_session_ttl_s = 900          # oturum (bir çalıştırma) en çok; tavan 1800
 sandbox_concurrency = 36             # kurumda aynı anda açık sandbox (30 koşu + alt asistan ve tarayıcı payı); platform tavanının yarısını aşamaz: tavan 72 iken 36'dan büyük değer 36 uygulanır; önerilen varsayılan
+sandbox_active_per_tenant = 8        # CAK: kurumda aynı anda açılan ya da komut çalıştıran sandbox; doluysa kod çağrısı sırada bekler; platform toplamının bir eksiğini aşamaz; önerilen varsayılan
+sandbox_queue_wait_s = 120           # CAK: bir kod çağrısının bütün sıra beklemelerinin toplamı (sn); dolarsa sandbox_busy; önerilen varsayılan
 sandbox_output_files_max = 5         # çalıştırma başına teslim edilen çıktı dosyası
 sandbox_output_max_bytes = 26214400  # çıktı dosyası başına (25 MB)
 sandbox_output_retention_days = 7    # üretilen dosya indirme süresi; sonra silinir

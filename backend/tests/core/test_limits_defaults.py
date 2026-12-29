@@ -77,6 +77,18 @@ def test_connection_health_defaults_and_bounds(tmp_path, limit, default, bounds)
             load_defaults(_write(tmp_path, {limit.value: str(value)}))
 
 
+def test_sandbox_capacity_defaults_and_scopes():
+    """CAK: 30 kişi aynı anda; çalışma sırası kurumda 8, platformda 10 (yalnız platform varsayılanı)."""
+    defaults = load_defaults(get_settings().limits_file)
+    assert {k.value: defaults[k] for k in (
+        Limit.AGENT_CONCURRENCY, Limit.SANDBOX_CONCURRENCY, Limit.SANDBOX_ACTIVE_PER_TENANT, Limit.SANDBOX_ACTIVE_TOTAL,
+        Limit.SANDBOX_QUEUE_WAIT_S, Limit.SANDBOX_WORKSPACE_MB, Limit.SANDBOX_WORKSPACE_TTL_MIN)} == {
+        "agent_concurrency": 30, "sandbox_concurrency": 36, "sandbox_active_per_tenant": 8, "sandbox_active_total": 10,
+        "sandbox_queue_wait_s": 120, "sandbox_workspace_mb": 25, "sandbox_workspace_ttl_min": 1440}
+    assert scope_of(Limit.SANDBOX_ACTIVE_TOTAL) is Scope.GLOBAL
+    assert scope_of(Limit.SANDBOX_ACTIVE_PER_TENANT) is scope_of(Limit.SANDBOX_QUEUE_WAIT_S) is Scope.TENANT
+
+
 def test_hints_come_from_limits_toml_comments_without_internal_tags(tmp_path):
     """Kısıtın ipucu limits.toml satır yorumundan; baştaki iç etiket ve yalın ADR göndermesi atılır."""
     from hisar_core.config import INFRA_DIR

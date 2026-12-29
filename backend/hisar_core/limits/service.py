@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.limits.catalog import BOUNDS, FLAGS, TENANT_DECIDED, Limit, Scope, scope_of
+from hisar_core.limits.catalog import BOUNDS, FLAGS, TENANT_DECIDED, Limit, Scope, applied, scope_of
 from hisar_core.limits.ports import LimitStore
 
 MAX_INCREASE_FACTOR = 2  # docs/11: tek seferde iki katından fazla artırılmaz
@@ -37,18 +37,21 @@ class LimitsService:
     async def get(self, tenant_id: UUID, limit: Limit) -> int:
         if scope_of(limit) is Scope.GLOBAL:
             return self._defaults[limit]
-        return (await self._store.overrides(tenant_id)).get(limit, self._defaults[limit])
+        return (await self._applied(tenant_id)).get(limit, self._defaults[limit])
 
     async def overrides(self, tenant_id: UUID) -> dict[Limit, int]:
         """Kiracıya özel değerler (yalnızca TENANT kapsamı anlamlıdır)."""
-        return {k: v for k, v in (await self._store.overrides(tenant_id)).items() if scope_of(k) is Scope.TENANT}
+        return {k: v for k, v in (await self._applied(tenant_id)).items() if scope_of(k) is Scope.TENANT}
 
     async def effective(self, tenant_id: UUID) -> dict[Limit, int]:
-        overrides = await self._store.overrides(tenant_id)
+        overrides = await self._applied(tenant_id)
         return {
             limit: overrides.get(limit, default) if scope_of(limit) is Scope.TENANT else default
             for limit, default in self._defaults.items()
         }
+
+    async def _applied(self, tenant_id: UUID) -> dict[Limit, int]:
+        return {k: applied(k, v) for k, v in (await self._store.overrides(tenant_id)).items()}
 
     async def change(self, tenant_id: UUID, limit: Limit, value: int, actor: str, reason: str,
                      *, within_bounds: bool = False) -> int:

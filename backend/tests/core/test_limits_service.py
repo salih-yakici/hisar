@@ -9,7 +9,8 @@ from hisar_core.limits import Limit, LimitsService, is_tenant_trace, tenant_trac
 DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AGENT_MAX_TURNS: 8,
             Limit.MARKETPLACE_ENABLED: 0, Limit.TASK_FAILURES_TO_PAUSE: 3,
             Limit.TASK_FULL_MIN_DAYS: 30, Limit.TASK_TPM: 20000, Limit.WEB_SEARCH_ALLOWED: 0,
-            Limit.PRESENTATIONS_ALLOWED: 1, Limit.IMAGE_INPUT_ALLOWED: 1}
+            Limit.PRESENTATIONS_ALLOWED: 1, Limit.IMAGE_INPUT_ALLOWED: 1,
+            Limit.SANDBOX_WORKSPACE_MB: 25, Limit.SANDBOX_WORKSPACE_TTL_MIN: 1440}
 T = uuid.uuid4()
 
 
@@ -132,6 +133,35 @@ async def test_bounded_limit_stays_in_platform_range():
         with pytest.raises(AppError) as exc:
             await svc.change(T, Limit.TASK_FAILURES_TO_PAUSE, bad, "op", "deneme")
         assert exc.value.code == "limit_invalid_value"
+
+
+@pytest.mark.parametrize(("limit", "stored", "applied"), [
+    (Limit.SANDBOX_WORKSPACE_MB, 100, 25), (Limit.SANDBOX_WORKSPACE_MB, 10, 10), (Limit.SANDBOX_WORKSPACE_MB, 0, 0),
+    (Limit.SANDBOX_WORKSPACE_TTL_MIN, 10_080, 1440), (Limit.SANDBOX_WORKSPACE_TTL_MIN, 5, 60),
+    (Limit.SANDBOX_WORKSPACE_TTL_MIN, 720, 720),
+])
+async def test_stored_workspace_value_is_clamped_on_every_read(limit, stored, applied):
+    """CAK: aralık gelmeden kaydedilmiş değer her okumada aralığa kısılır ("en çok 24 saat" sözü bozulmaz); satır
+    değişmez, varsayılana dönüşte denetime kayıtlı değer yazılır."""
+    svc, store = _svc({limit: stored})
+    assert (await svc.get(T, limit), (await svc.effective(T))[limit], (await svc.overrides(T))[limit]) == (applied,) * 3
+    assert (await store.overrides(T))[limit] == stored
+    assert await svc.reset(T, limit, "ops", "varsayılana dön") == (stored, DEFAULTS[limit])
+
+
+@pytest.mark.parametrize(("limit", "bad"), [(Limit.SANDBOX_WORKSPACE_MB, 26), (Limit.SANDBOX_WORKSPACE_TTL_MIN, 59),
+                                            (Limit.SANDBOX_WORKSPACE_TTL_MIN, 1441)])
+async def test_workspace_limits_reject_values_outside_range(limit, bad):
+    svc, store = _svc()
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, limit, bad, "ops", "deneme")
+    assert exc.value.code == "limit_invalid_value" and store.saved == []
+
+
+async def test_other_bounded_limits_are_read_as_stored():
+    """Okurken kısma yalnız sayılan anahtarlarda: ötekilerin eski kayıtları bugünkü gibi okunur."""
+    svc, _ = _svc({Limit.TASK_FAILURES_TO_PAUSE: 9})
+    assert await svc.get(T, Limit.TASK_FAILURES_TO_PAUSE) == 9
 
 
 async def test_within_bounds_skips_double_rule_but_needs_platform_range():

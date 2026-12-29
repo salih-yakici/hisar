@@ -24,6 +24,7 @@ class Limit(StrEnum):
     AGENT_PROTOCOL_PAGE_MAX = "agent_protocol_page_max"           # AP: Agent Protocol listelerinde sayfa üst sınırı
     IDENTITY_OUTAGE_GRACE_S = "identity_outage_grace_s"           # SG F2: Keycloak kesintisinde izinlerin ek süresi
     GUARD_JUDGE_TIMEOUT_MS = "guard_judge_timeout_ms"             # KS: yargıç üst süresi; aşılırsa denetlenmedi
+    SANDBOX_ACTIVE_TOTAL = "sandbox_active_total"                 # CAK: platformda aynı anda açılan / çalışan alan
     # tenant
     COLLECTIONS_PER_TENANT = "collections_per_tenant"
     DOCUMENTS_PER_COLLECTION = "documents_per_collection"
@@ -70,7 +71,9 @@ class Limit(StrEnum):
     SANDBOX_DISK_MB = "sandbox_disk_mb"
     SANDBOX_EXEC_TIMEOUT_S = "sandbox_exec_timeout_s"
     SANDBOX_SESSION_TTL_S = "sandbox_session_ttl_s"
-    SANDBOX_CONCURRENCY = "sandbox_concurrency"
+    SANDBOX_CONCURRENCY = "sandbox_concurrency"           # aynı anda açık alan
+    SANDBOX_ACTIVE_PER_TENANT = "sandbox_active_per_tenant"   # CAK: kurumda aynı anda açılan / komut çalıştıran alan
+    SANDBOX_QUEUE_WAIT_S = "sandbox_queue_wait_s"         # CAK: bir kod çağrısının bütün sıra beklemelerinin toplamı
     SANDBOX_OUTPUT_FILES_MAX = "sandbox_output_files_max"
     SANDBOX_OUTPUT_MAX_BYTES = "sandbox_output_max_bytes"
     SANDBOX_OUTPUT_RETENTION_DAYS = "sandbox_output_retention_days"
@@ -259,6 +262,7 @@ _GLOBAL = {
     Limit.AGENT_PROTOCOL_PAGE_MAX,
     Limit.IDENTITY_OUTAGE_GRACE_S,
     Limit.GUARD_JUDGE_TIMEOUT_MS,
+    Limit.SANDBOX_ACTIVE_TOTAL,
     Limit.VOICE_BATCH_CONCURRENCY,
     Limit.VOICE_BATCH_WINDOW_START,
     Limit.VOICE_BATCH_WINDOW_END,
@@ -336,10 +340,22 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     # ARC: yoklama en seyrek günde bir, 0 = kapalı; eşik, süre ve saatlik denetim 0 olamaz (denetim işlevsiz kalırdı)
     Limit.CONNECTION_HEALTH_INTERVAL_MIN: (0, 1440), Limit.CONNECTION_SLOW_MS: (100, 60_000),
     Limit.CONNECTION_CHECK_TIMEOUT_S: (1, 30), Limit.CONNECTION_CHECKS_PER_HOUR: (1, 1000),
+    # CAK: sohbet dosyaları arşivi sandbox-service'in tek dosya sınırını (25 MB) ve "en çok 24 saat" sözünü aşamaz
+    Limit.SANDBOX_WORKSPACE_MB: (0, 25), Limit.SANDBOX_WORKSPACE_TTL_MIN: (60, 1440),
 }
+# Aralıktan önce kaydedilmiş kurum değeri okurken de aralığa kısılır (CAK); satır değişmez
+_CLAMPED = frozenset({Limit.SANDBOX_WORKSPACE_MB, Limit.SANDBOX_WORKSPACE_TTL_MIN})
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)
 
 
 def scope_of(limit: Limit) -> Scope:
     return Scope.GLOBAL if limit in _GLOBAL else Scope.TENANT
+
+
+def applied(limit: Limit, stored: int) -> int:
+    """Kayıtlı kurum değerinin uygulanan hâli."""
+    if limit not in _CLAMPED:
+        return stored
+    low, high = BOUNDS[limit]
+    return min(max(stored, low), high)

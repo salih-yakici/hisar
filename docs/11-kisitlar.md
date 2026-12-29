@@ -65,7 +65,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `agent_calls_per_tool` | tenant | 6 | Koşuda aynı aracın çağrısı; döngüyü tur sınırından önce keser, aşan çağrı reddedilir, plan aracı sayılmaz; 0 = sınırsız. Çok sayfa ya da çok hesap isteyen kurum yükseltir | **AM — uygulanıyor** |
 | `agent_queue_wait_s` | tenant | 60 | ADR-087: kapı doluysa sohbet / API sırada bekler (sn); 0 = beklemez, hemen `agent_busy` | **uygulanıyor** |
 | `agent_queue_wait_background_s` | tenant | 600 | ADR-087: arka plan ve görev koşusu sırada bekler (sn) | **uygulanıyor** |
-| `agent_concurrency` | tenant | 10 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`) | **1.5 — uygulanıyor** |
+| `agent_concurrency` | tenant | 30 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`). Önerilen varsayılan; sunucu yük denemesiyle kesinleşir | **1.5 — uygulanıyor** |
 | `tool_call_timeout_s` | tenant | 30 | agent-service; bağlı sistem çağrısında en çok 30 sn: model geçidi çağrıyı orada keser (`MCP_CALL_TIMEOUT_S`, CY2); `create_presentation` hariç: o araçta süre docgen istemcisinin süresi (`DOCGEN_TIMEOUT_S` + 5 sn, `Toolbox.timeout_for`; SM) | **1.5 — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
 | `tools_per_assistant` | tenant | 6 | portal-api asistan formu | **1.6 — uygulanıyor** |
@@ -83,9 +83,12 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_memory_mb` | tenant | 1 024 | sandbox-service: bellek (tavan 2 048) | **H5 — uygulanıyor** |
 | `sandbox_pids` | tenant | 128 | sandbox-service: süreç sayısı (tavan 256) | **H5 — uygulanıyor** |
 | `sandbox_disk_mb` | tenant | 512 | sandbox-service: çalışma alanı tmpfs (tavan 1 024) | **H5 — uygulanıyor** |
-| `sandbox_exec_timeout_s` | tenant | 60 | sandbox-service: tek komut (tavan 300) | **H5 — uygulanıyor** |
+| `sandbox_exec_timeout_s` | tenant | 60 | sandbox-service: tek komut (tavan 300). Kod aracında açılış en çok 60 sn, komut payı en çok 100 sn (CAK adım 3): `tool_call_timeout_s` ile birlikte 100'ün üstüne çıkaran kurumda da komut 100 sn'de kesilir | **H5 — uygulanıyor** |
 | `sandbox_session_ttl_s` | tenant | 900 | sandbox-service: oturum ömrü (tavan 1 800) | **H5 — uygulanıyor** |
-| `sandbox_concurrency` | tenant | 4 | sandbox-service: kiracı başına açık oturum (`sandbox_busy`) | **H5 — uygulanıyor** |
+| `sandbox_concurrency` | tenant | 36 | sandbox-service: kiracı başına açık alan (30 kök koşu + 6 alt asistan ve tarayıcı payı); doluysa kod çağrısı `sandbox_queue_wait_s` kadar bekler, sonra `sandbox_busy` (adım 3). **Platform açık alan tavanının (72) yarısından büyük değer sessizce yarıya kısılır:** 50 yazılsa da 36 uygulanır (adım 4). Önerilen varsayılan | **H5 — uygulanıyor; sıra ve kısma CAK adım 3–4** |
+| `sandbox_active_per_tenant` | tenant | 8 | agent-service: kurumda aynı anda açılan ya da komut çalıştıran alan (Redis kapısı); model düşünürken, onayda ve kaydederken yer tutulmaz. Etkin değer en çok `sandbox_active_total` − 1, en az 1. Önerilen varsayılan | **CAK — adım 1 (anahtar); sıra adım 3** |
+| `sandbox_active_total` | global | 10 | agent-service: aynı kapının platform toplamı; hiçbir kurum bütün yerleri tutamaz. Adil paylaşım içindir, güvenlik sınırı değildir. Önerilen varsayılan | **CAK — adım 1 (anahtar); sıra adım 3** |
+| `sandbox_queue_wait_s` | tenant | 120 | agent-service: bir kod çağrısının bütün beklemelerinin toplamı (çalışma sırası ve açık alan, sn); dolunca `sandbox_busy`. Önerilen varsayılan | **CAK — adım 1 (anahtar); sıra adım 3** |
 | `sandbox_output_files_max` | tenant | 5 | agent-service: çalıştırma başına teslim edilen dosya — koşu toplamı; alt asistan ve alt görev dahil, kod çıktısı ve sunum aracı ortak (`FileQuota`, SM) | **H5 — uygulanıyor** |
 | `sandbox_output_max_bytes` | tenant | 26 214 400 | agent-service: çıktı dosyası başına | **H5 — uygulanıyor** |
 | `sandbox_output_retention_days` | tenant | 7 | üretilen dosyanın indirme süresi; süpürücü siler | **H5 — uygulanıyor** |
@@ -125,9 +128,9 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `attachment_tool_reserve_tokens` | tenant | 4000 | Sohbet eki varken doküman araması / okuması çıktısına bırakılan pay (token); doküman aracı olmayan asistanda sabit 500. Önerilen varsayılan; **aralık 500–32000** | **DZ4 adım 6 — uygulanıyor** |
 | `mcp_schema_budget_pct` | tenant | 50 | Bağlı sistem araç şemalarına girdi bütçesinden en çok pay (yüzde); sığmayan araç bu koşuda verilmez, `search_tools` ile açılır. Önerilen varsayılan (eski `MCP_SCHEMA_SHARE` 0,5); **aralık 10–90** | **DZ4 adım 6 — uygulanıyor** |
 | `search_tools_results` | tenant | 5 | `search_tools` aramasının açtığı en çok araç. Önerilen varsayılan; **aralık 1–20** | **DZ4 adım 6 — uygulanıyor** |
-| `sandbox_workspace_mb` | tenant | 100 | Konuşmanın kalıcı çalışma alanı (kümede claim'in diski, çalıştırma sonunda ölçülür); üstü saklanmaz | **H13 — uygulanıyor** |
-| `sandbox_workspace_ttl_min` | tenant | 1 440 | Çalışma alanı son kullanımdan sonra saklama; claim'in `shutdownTime`'ı (her kullanımda yenilenir), denetleyici disk dahil siler | **H13 — uygulanıyor** |
-| `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede** |
+| `sandbox_workspace_mb` | tenant | 25 | Sohbetin dosyalarının sıkıştırılmış arşivi; aşan alan yazılmaz, son kayıt korunur. İzinli aralık 0–25 (sandbox-service'in tek dosya sınırı); daha büyük kayıtlı değer okurken 25'e kısılır. Önerilen varsayılan | **CAK — adım 1 (aralık); nesne deposunda saklama adım 3** |
+| `sandbox_workspace_ttl_min` | tenant | 1 440 | Sohbet dosyalarının son yazımdan sonra saklanması. İzinli aralık 60–1 440, kayıtlı değer okurken de kısılır: "en çok 24 saat" kurum ayarıyla uzamaz | **CAK — adım 1 (aralık); nesne deposunda saklama adım 3** |
+| `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede; CAK adım 4'te kalkar** |
 | `agent_fallback_enabled` | tenant | 1 | 1: model kesintisinde (`gateway_unavailable`, `model_timeout`) yedek rol (`models.toml` `fallbacks`) bir kez denenir; boş cevapta denenmez (denemeler tükenirse `empty_answer`) | **H10 — uygulanıyor** |
 | `context_summary_trigger_pct` | tenant | 70 | Konuşma bağlam bütçesinin bu yüzdesini aşınca eski kısım özetlenir (portal konuşmasında en çok `chat_history_tokens`); 0 = kapalı | **AM2 (ADR-082) — uygulanıyor** |
 | `context_summary_keep_pct` | tenant | 40 | Özetten sonra aynen kalan kısım: özet eşiğinin yüzdesi (izinli aralık 10–60); jetonla ölçülür, eşikten özetin tavanı düşülerek sınırlanır. Önerilen varsayılan; ölçümle netleşir. Operatör konsolundan kurum başına değişir; asistan tanımında değer varsa kurumunkinin yerine geçer, aralık aynıdır | **BGD — uygulanıyor** |
@@ -374,13 +377,17 @@ Paylaşılan projeyi kurum yöneticisi göremez; kapatma operatör konsolundadı
 | Kiracı token harcaması | bütçenin %80'i | Müşteri uyarılır |
 | İndeksleme kuyruğu | > 50 iş | Yükleme hız sınırı sıkılaştırılır |
 
-### Kapasite planı (2026-11-04, tek H200)
+### Kapasite planı (2026-11-04, güncelleme 2026-12-29 CAK; tek H200)
 
-Hedef: kurum başına **10 kullanıcı aynı anda**, demo sonrası en çok iki kurum (20 eşzamanlı kök koşu; H200 ~40
-eşzamanlı kullanıcı). Önerilen değerler buna göre: `agent_concurrency` 10 (alt görevler koşunun payından, en çok
-10 × (1 + 3) = 40 model akışı), `team_tpm` 2 000 000 ve `team_rpm` 2000 (ağır ajan koşusu ~180 bin token/dk),
-`task_tpm` 300 000, `background_runs_per_tenant` 20, `sandbox_concurrency` 4. Süreç ayarları (`.env`, kısıt değil):
+Hedef: kurum başına **30 kullanıcı aynı anda (kod çalıştırma dahil)**; H200 ~40 eşzamanlı kullanıcı. Önerilen değerler
+buna göre: `agent_concurrency` 30 (alt görevler koşunun payından, en çok 30 × (1 + 3) = 120 model akışı), `team_tpm`
+2 000 000 ve `team_rpm` 2000 (ağır ajan koşusu ~180 bin token/dk), `task_tpm` 300 000, `background_runs_per_tenant` 20,
+`sandbox_concurrency` 36, `sandbox_active_per_tenant` 8, `sandbox_active_total` 10, `sandbox_queue_wait_s` 120. Süreç
+ayarları (`.env`, kısıt değil):
 `RUNS_WORKER_CONCURRENCY` 10 (kopya başına arka plan koşusu), `CHECKPOINT_POOL_MAX` 5 (kurum ve süreç başına);
 Postgres `max_connections` 200 (compose). Değerler önerilen varsayılan; sunucuda ölçüldükçe operatör konsolundan
 kurum bazında ayarlanır. Kurumda operatörün daha önce elle verdiği değer varsa yeni varsayılan o kurumda geçmez.
 
+- `team_tpm` 2.000.000, dakikada yaklaşık 11 ağır koşuya yeter; artırmak ayrı karardır.
+- Modelin 30 eşzamanlı koşudaki hızı ölçülmedi.
+- `agent_concurrency` 10 → 30 ve `sandbox_concurrency` 4 → 36, iki kat kuralının tek seferlik istisnasıdır (ADR-087 eki).
