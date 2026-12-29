@@ -131,7 +131,6 @@ mcp_schema_budget_pct = 50           # DZ4: bağlı sistem araç şemalarına gi
 search_tools_results = 5             # DZ4: search_tools aramasının açtığı en çok araç
 sandbox_workspace_mb = 25            # sohbetin saklanan dosyaları, sıkıştırılmış (yalnızca portal sohbeti); aşarsa yeni hâli saklanmaz, önceki kayıt kalır; tavan 25
 sandbox_workspace_ttl_min = 1440     # çalışma alanı son kullanımdan bu kadar sonra silinir
-sandbox_workspaces_per_tenant = 20   # M1: kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede disk sayısı kotası)
 mcp_action_ttl_s = 900               # onay bekleyen yazma işlemi bu süre sonra çalıştırılamaz (ADR-040)
 four_eyes_action_ttl_s = 86400       # KK-B: ikinci kişinin onayını bekleyen işlem (kurum kuralı "İkinci kişi onaylar")
 task_approval_ttl_s = 86400          # OT O2: görevin onay bekleyen işlemi (sahibi gün içinde karar verir)

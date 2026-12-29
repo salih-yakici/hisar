@@ -1121,8 +1121,9 @@ Kurumun internet kipi (IE, ADR-081): `allowlist` kipinde `allow` satırları, `o
 (`!` önekiyle) oturum belirtecine gider. Kip değişince öteki türün satırları saklanır. Kip değişikliği denetimde
 `sandbox.internet_mode_changed` (eski → yeni).
 
-Konuşmanın kalıcı sandbox çalışma alanı tabloda değil, sandbox kümesinde (M1 adım 5): claim `w-<konuşma>`'nın diski,
-`sandbox_workspace_ttl_min` sonra denetleyici siler. `conversations.id` artık portal-api'de önceden seçilebilir.
+Konuşmanın çalışma alanı tabloda ve sandbox kümesinde değil, nesne deposunda (CAK, ADR-053 eki):
+`sandbox/workspaces/<kurum>/<konuşma>.tgz`; silinmesi › Kişisel veri silme talebi. Sandbox oturumu tek kullanımlıktır.
+`conversations.id` artık portal-api'de önceden seçilebilir.
 
 ## Ses sözlüğü (göç 0085, SES S3, ADR-088)
 

@@ -2688,6 +2688,8 @@ yalnızca etkileşimli portal sohbetinde, kök çalıştırmada). Ağ genel sohb
 `sandbox_domains_per_tenant` yalnız yeni kaydı durdurur; sınır düşürülürse eski engeller ve izinli adlar geçerli
 kalır. 1024 deseni aşan listede oturum açılmaz.
 
+**Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 3.1).** Madde 4 ilk hâline döner: konuşmanın çalışma alanı nesne deposunda, `sandbox/workspaces/<kurum>/<konuşma>.tgz`. M1 ekindeki kalıcı disk yolu kalktı. Farklar: `sandbox_workspace_mb` sıkıştırılmış arşivin sınırıdır (en çok 25 MB), aşan alan yazılmaz ve son kayıt korunur; arşiv yalnız aynı konuşmanın sandbox'ında açılır, servisler açmaz; okunamayan ya da açılamayan kaydın üstüne o koşu yazmaz; aynı konuşmada iki koşu birbirini engellemez, kayıtlar birleşir ve aynı adlı dosyada son bitiren kazanır. **Silme:** konuşma silinince arşiv de silinir; kişi kurumdan çıkarılınca ve silme anında süren koşudan kalanı süpürücü siler (`sandbox_workspace_ttl_min`, en çok 24 saat, son yazımdan sayılır). Silinen arşiv nesne deposu yedeğinde `BACKUP_KEEP` süresince kalır.
+
 ## ADR-054 — Alt asistan: onaylı yazma, derinlik 2, paralel
 
 > **Değişti → ADR-059 / ADR-087** (onay alt çizge ad alanında; alt asistan kapıdan yer almaz).
@@ -3329,6 +3331,10 @@ ağır); Docker yolunu yan yana tutmak (iki yol, iki kaçış denetimi); kurum b
 
 **Önceki ADR'lere ek.** ADR-042 (orkestrasyon ve yalıtımın uygulanma yeri), ADR-053 (ağ yolu, vekilin yeri, kalıcı
 alan), ADR-016 (kümenin kazıması).
+
+**Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 3.1).** "Kalıcı çalışma alanı" maddesi yürürlükten kalktı: konuşma başına claim, kalıcı disk, askıya alma / sürdürme ve `sandbox_workspaces_per_tenant` yok. Neden: bizim diskli şablonumuzun hazır havuzu yoktu, askıdan dönen alan da havuzdan açılamaz (yerelde 12 eşzamanlı açılış 9–27 sn); ad koşular arasında paylaşıldığı için yarım kalan koşu konuşmayı kilitliyordu. Kural: **oturum adı koşular arasında paylaşılmaz; oturum tek kullanımlıktır, kalıcı durum sandbox'ta tutulmaz.** İstisna: konuşmaya bağlı tarayıcı oturumu (ADR-078). Kod oturumunun ömrü kısadır ve koşu yaşadıkça yenilenir; sahipsiz kalan en geç 90 saniyede düşer. Kod çağrısı açılış ve komut süresince önce kurumun, sonra platformun kapısından yer alır (`Gate`, ADR-087); kapı ya da açık alan sınırı doluysa süreli bekler. Bu sıra adil paylaşım içindir; güvenlik sınırı pod kaynakları, açık alan sayısı ve `ResourceQuota`'dır. "Kalıcı alan çalıştırma içinde sınırsız" riski kapandı: `/workspace` boyut sınırlı bellektedir.
+
+**Reddedilenler.** Kalıcı diski kira ve devralmayla korumak (kilidi yönetir, yavaşlığı çözmez); kurumca ortak disk (konuşmalar arası sınır kalkar); bütün oturumları aynı anda çalıştırmak (yerelde 30 işte komutlar 10'lu sıraya göre en az 4 kat yavaş); model düşünürken oturumu kaydedip kapatmak (boş oturum 12–36 MB, karmaşıklığına değmez).
 
 ## ADR-061 — knowledge modülü; `VectorIndex` portu; genel RAG API'si rag-service'te (M2, 2026-10-15)
 

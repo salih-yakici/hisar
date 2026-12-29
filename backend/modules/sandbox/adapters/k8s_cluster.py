@@ -29,6 +29,7 @@ from kubernetes_asyncio import config as k8s_config
 from kubernetes_asyncio.client.exceptions import ApiException
 
 from hisar_core.errors import AppError
+from modules.sandbox.domain.spec import BROWSER_PREFIX, TRANSIENT_PREFIX
 
 log = logging.getLogger("hisar.sandbox")
 GROUP, VERSION = "extensions.agents.x-k8s.io", "v1beta1"
@@ -53,6 +54,7 @@ class _CoreApi(Protocol):
 class _CustomApi(Protocol):
     """Kullanılan `CustomObjectsApi` uçları: özel kaynak gövdesi sözlüktür."""
 
+    async def list_cluster_custom_object(self, group: str, version: str, plural: str) -> dict: ...
     async def list_namespaced_custom_object(self, group: str, version: str, namespace: str,
                                             plural: str) -> dict: ...
     async def get_namespaced_custom_object(self, group: str, version: str, namespace: str, plural: str,
@@ -135,20 +137,16 @@ class K8sSandboxCluster:
                 await self._custom.patch_namespaced_custom_object(
                     GROUP, VERSION, namespace, _PLURALS[kind], name, {"spec": obj["spec"]}, _content_type=_MERGE)
 
-    async def active(self, namespace: str) -> int:
-        """Çalışan oturum sayısı: silinmekte olan claim ve askıdaki kalıcı alan sayılmaz."""
+    async def active(self, namespace: str) -> tuple[int, int]:
+        """Silinmekte olan claim sayılmaz; servisin açmadığı ad da (eski sürümün diskli alanı) sayılmaz."""
         try:
-            claims = await self._custom.list_namespaced_custom_object(GROUP, VERSION, namespace, "sandboxclaims")
-            boxes = await self._custom.list_namespaced_custom_object(CORE_GROUP, VERSION, namespace, "sandboxes")
-        except ApiException as exc:
-            # alan henüz yok
-            if exc.status == HTTPStatus.NOT_FOUND:
-                return 0
+            claims = await self._custom.list_cluster_custom_object(GROUP, VERSION, "sandboxclaims")
+        except ApiException:
             raise AppError(*_UNAVAILABLE) from None
-        suspended = {b["metadata"]["name"] for b in boxes.get("items", [])
-                     if b.get("spec", {}).get("operatingMode") == "Suspended"}
-        return sum(1 for c in claims.get("items", []) if not c["metadata"].get("deletionTimestamp")
-                   and (c.get("status") or {}).get("sandbox", {}).get("name") not in suspended)
+        spaces = [c["metadata"]["namespace"] for c in claims.get("items", [])
+                  if c["metadata"]["name"].startswith((TRANSIENT_PREFIX, BROWSER_PREFIX))
+                  and not c["metadata"].get("deletionTimestamp")]
+        return spaces.count(namespace), len(spaces)
 
     # --- oturum ------------------------------------------------------------------------------------------------
     async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str],
@@ -250,7 +248,6 @@ class K8sSandboxCluster:
                 raise AppError(*_UNAVAILABLE) from None
         await self._sdk.delete_sandbox(name, namespace)      # açık bağlantıyı kapatır; silme hatasını yutar
 
-    # --- kalıcı alan (M1 adım 5) ---------------------------------------------------------------------------
     async def _claim_and_box(self, namespace: str, name: str) -> tuple[dict, dict | None] | None:
         try:
             claim = await self._custom.get_namespaced_custom_object(GROUP, VERSION, namespace, "sandboxclaims", name)
@@ -273,57 +270,13 @@ class K8sSandboxCluster:
         if found is None or found[0]["metadata"].get("deletionTimestamp"):
             return None
         claim, box = found
-        mode = (box or {}).get("spec", {}).get("operatingMode", "Running") if box else "Pending"
-        return mode, dict(claim["metadata"].get("labels") or {})
+        return "Running" if box else "Pending", dict(claim["metadata"].get("labels") or {})
 
     async def _renew(self, namespace: str, name: str, ttl_s: int) -> None:
         until = (datetime.now(UTC) + timedelta(seconds=ttl_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
         await self._custom.patch_namespaced_custom_object(
             GROUP, VERSION, namespace, "sandboxclaims", name,
             {"spec": {"lifecycle": {"shutdownTime": until, "shutdownPolicy": "Delete"}}}, _content_type=_MERGE)
-
-    async def _mode(self, namespace: str, box: dict, mode: str, env: dict[str, str] | None = None) -> None:
-        patch: dict = {"spec": {"operatingMode": mode}}
-        if env:                       # ağlı alan: sürdürmede yeni vekil belirteci (izin listesi her çalıştırmada)
-            containers = box["spec"]["podTemplate"]["spec"]["containers"]
-            for c in containers:
-                c["env"] = [e for e in c.get("env", []) if e["name"] not in env] + [
-                    {"name": k, "value": v} for k, v in env.items()]
-            patch["spec"]["podTemplate"] = {"spec": {"containers": containers}}
-        await self._custom.patch_namespaced_custom_object(CORE_GROUP, VERSION, namespace, "sandboxes",
-                                                          box["metadata"]["name"], patch, _content_type=_MERGE)
-
-    async def suspend(self, namespace: str, name: str, ttl_s: int) -> None:
-        try:
-            found = await self._claim_and_box(namespace, name)
-            if found is None or found[1] is None:
-                return
-            with contextlib.suppress(SandboxError):          # bu sürecin bağlantısı kapanır (SDK'nın açık API'si)
-                await (await self._sdk.get_sandbox(name, namespace)).close_connection()
-            await self._mode(namespace, found[1], "Suspended")
-            await self._renew(namespace, name, ttl_s)
-        except ApiException:
-            log.warning("sandbox.suspend_failed", exc_info=True)
-
-    async def resume(self, namespace: str, name: str, ttl_s: int, env: dict[str, str] | None) -> None:
-        found = await self._claim_and_box(namespace, name)
-        if found is None or found[1] is None:
-            raise AppError(*_GONE)
-        try:
-            await self._renew(namespace, name, ttl_s)
-            await self._mode(namespace, found[1], "Running", env)
-            await self._sdk.get_sandbox(name, namespace, resolve_timeout=self._ready)
-            for _ in range(self._ready * 2):                               # yeni pod hazır olana kadar
-                box = await self._custom.get_namespaced_custom_object(CORE_GROUP, VERSION, namespace, "sandboxes",
-                                                                      found[1]["metadata"]["name"])
-                if any(c.get("type") == "Ready" and c.get("status") == "True"
-                       for c in (box.get("status") or {}).get("conditions", [])):
-                    return
-                await asyncio.sleep(0.5)
-        except (ApiException, SandboxError):
-            log.error("sandbox.resume_failed", exc_info=True)
-            raise AppError(*_UNAVAILABLE) from None
-        raise AppError("sandbox_busy", 429, "Çalışma alanı açılamadı; biraz sonra tekrar dene")
 
 
 @contextlib.asynccontextmanager

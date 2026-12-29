@@ -11,6 +11,8 @@ from dataclasses import dataclass
 
 USER = "10001:10001"
 WORKSPACE = "/workspace"
+TRANSIENT_PREFIX = "s-"                                   # geçici oturum: s-<24 onaltılık>
+BROWSER_PREFIX = "b-"                                     # konuşmaya bağlı tarayıcı: b-<24 onaltılık anahtar> (TA)
 
 
 @dataclass(frozen=True)

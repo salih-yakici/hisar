@@ -12,7 +12,6 @@ from modules.sandbox.contract import (
     DomainError,
     ExecOutcome,
     SandboxSession,
-    WorkspaceSpec,
     clean_pattern,
 )
 from modules.sandbox.domain.k8s import BROWSER_MIN
@@ -27,7 +26,6 @@ class OpenCall:
     limits: dict[str, int]
     concurrency: int
     domains: tuple[str, ...]
-    workspace: WorkspaceSpec | None
     browser: bool
     key: str | None
     id: str
@@ -36,8 +34,6 @@ class OpenCall:
 @dataclass
 class _Box:
     files: dict[str, bytes]
-    state: str = "Running"
-    max_mb: int = 0
 
 
 _KEY = re.compile(r"^[0-9a-f]{24}$")
@@ -48,29 +44,29 @@ _GONE = ("sandbox_session_not_found", 404, "Sandbox oturumu yok ya da süresi do
 
 class FakeSandboxes:
     """`Sandboxes` (gerçeği `HttpSandboxes` → sandbox-service → `AgentSandboxSessions`): oturum kurumun, başka kurumdan
-    bulunmaz ve kapatılamaz; kimlik gerçeğin biçiminde (`s-` geçici, `w-<konuşma>` kalıcı alan, `b-<anahtar>`
-    konuşmaya bağlı tarayıcı); eşzamanlılık kurumun açık (askıdakiler dahil) oturumlarını sayar; kalıcı alan kapanışta
-    sınırın altındaysa askıya alınır, sürdürülür; açık tarayıcı aynı anahtarla sürer (`resumed`); dosyalar /workspace
-    altında göreli yolla, oturumun. Komutun sonucu `result` ya da `script(oturumun dosyaları, argv)`.
+    bulunmaz ve kapatılamaz; kimlik gerçeğin biçiminde (`s-` geçici, `b-<anahtar>` konuşmaya
+    bağlı tarayıcı); eşzamanlılık kurumun açık oturumlarını sayar, platform tavanının (`open_max`) yarısını aşamaz; açık
+    tarayıcı aynı anahtarla sürer (`resumed`); dosyalar /workspace altında göreli yolla, oturumun. Komutun sonucu `result` ya da `script(oturumun dosyaları, argv)`.
 
     Gözlem: `opened` (`OpenCall`), `closed`, `execs` (argv, zaman aşımı), `written` (bütün oturumlara yazılanlar;
-    oturum kapanınca da kalır), `renewed`. `workspace_full`: kurumun alan sayısı dolu (oturum geçici açılır)."""
+    oturum kapanınca da kalır), `renewed`."""
 
     isolation = "runc-dev"
 
     def __init__(self, *, network: bool = True, browser: bool = True, max_file: int = 25 * 1024 * 1024,
+                 open_max: int = 72,
                  script: Callable[[dict[str, bytes], list[str]], ExecOutcome] | None = None) -> None:
         self.network, self.browser, self.max_file, self.script = network, browser, max_file, script
+        self.open_max = open_max
         self.boxes: dict[tuple[UUID, str], _Box] = {}
         self.opened: list[OpenCall] = []
         self.closed: list[str] = []
         self.execs: list[tuple[list[str], int | None]] = []
         self.written: dict[str, bytes] = {}
         self.result = ExecOutcome(0, "", "", 1, False, False)
-        self.workspace_full = False
         self.renewed: list[str] = []
 
-    async def open(self, tenant_id, limits, concurrency, domains=(), workspace=None, browser=False, key=None):
+    async def open(self, tenant_id, limits, concurrency, domains=(), browser=False, key=None):
         try:
             patterns = [clean_pattern(d) for d in domains]
         except DomainError as exc:
@@ -78,7 +74,8 @@ class FakeSandboxes:
         if browser and key is not None and not _KEY.match(key):
             raise AppError("validation_error", 422, "Anahtar geçersiz")
         key = key if browser else None
-        if sum(1 for t, _ in self.boxes if t == tenant_id) >= max(1, concurrency):
+        share = max(1, min(concurrency, self.open_max // 2))
+        if sum(1 for t, _ in self.boxes if t == tenant_id) >= share or len(self.boxes) >= self.open_max:
             raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene")
         network = bool(patterns) and self.network
         if browser and not (self.network and self.browser):
@@ -88,12 +85,9 @@ class FakeSandboxes:
         if browser and (limits.get("cpu_millis", 0) < BROWSER_MIN[0] or limits.get("memory_mb", 0) < BROWSER_MIN[1]):
             raise AppError("browser_not_configured", 409, "Tarayıcı için kurumun sandbox sınırı küçük")
         session = None
-        if workspace is not None and not browser:
-            session = self._workspace(tenant_id, workspace)
         if browser and key:
             name = "b-" + key
-            box = self.boxes.get((tenant_id, name))
-            if box is not None and box.state == "Running":
+            if (tenant_id, name) in self.boxes:
                 session = SandboxSession(name, self.isolation, resumed=True)
             else:
                 self.boxes[(tenant_id, name)] = _Box({})
@@ -102,22 +96,8 @@ class FakeSandboxes:
             name = "s-" + secrets.token_hex(12)
             self.boxes[(tenant_id, name)] = _Box({})
             session = SandboxSession(name, self.isolation)
-        self.opened.append(OpenCall(tenant_id, dict(limits), concurrency, tuple(domains), workspace, browser, key,
-                                    session.id))
+        self.opened.append(OpenCall(tenant_id, dict(limits), concurrency, tuple(domains), browser, key, session.id))
         return session
-
-    def _workspace(self, tenant_id: UUID, ws: WorkspaceSpec) -> SandboxSession | None:
-        name = "w-" + ws.id.hex
-        box = self.boxes.get((tenant_id, name))
-        if box is None:
-            if self.workspace_full:
-                return None
-            self.boxes[(tenant_id, name)] = _Box({}, max_mb=ws.max_mb)
-        elif box.state == "Suspended":
-            box.state = "Running"
-        else:
-            raise AppError("sandbox_busy", 429, "Bu konuşmanın çalışma alanı başka bir çalıştırmada açık")
-        return SandboxSession(name, self.isolation, persistent=True)
 
     def _box(self, tenant_id: UUID, session_id: str) -> _Box:
         box = self.boxes.get((tenant_id, session_id))
@@ -185,14 +165,7 @@ class FakeSandboxes:
 
     async def close(self, tenant_id, session_id):
         self.closed.append(session_id)
-        box = self.boxes.get((tenant_id, session_id))
-        if box is None:
-            return
-        used_kb = -(-sum(map(len, box.files.values())) // 1024)
-        if session_id.startswith("w-") and used_kb <= box.max_mb * 1024:
-            box.state = "Suspended"                                   # disk kalır
-        else:
-            del self.boxes[(tenant_id, session_id)]
+        self.boxes.pop((tenant_id, session_id), None)
 
 
 def _relative(path: str) -> str:

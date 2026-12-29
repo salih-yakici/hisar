@@ -296,7 +296,7 @@ async def test_with_every_switch_off_the_model_gets_no_capability_tool():
 
 
 async def test_code_and_files_run_raw_attachment_in_the_conversation_workspace_without_network():
-    """Kabul 2 ve koşul 3: ham ek `input/`, kalıcı alan konuşma kimliği; kurumun izin listesi olsa da ağsız, tarayıcı
+    """Kabul 2 ve koşul 3: ham ek `input/`, dosyalar konuşmanın arşivinde; kurumun izin listesi olsa da ağsız, tarayıcı
     yok; belge araçları bağlı koleksiyonla."""
     conv, sandbox, files = uuid.uuid4(), code_sandbox(), FakeFiles()
     attachments = [{"name": "satis.xlsx", "text": "bolge,tutar", "raw_key": f"attachments/{TENANT}/a1"}]

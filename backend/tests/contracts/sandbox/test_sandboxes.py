@@ -10,12 +10,11 @@ Kullanıcı tarafı — harness (kod araçları `ToolSetup` / `AgentRunner`, tar
 runs-worker) şuna dayanır:
 - oturum kurumun: başka kurumun oturumunda komut / dosya `sandbox_session_not_found` (404), kapatması etkisiz;
   kapanan oturum bulunmaz; olmayan oturumu kapatmak sessizdir;
-- eşzamanlılık sınırı `sandbox_busy` (429): kurumun açık oturumları sayılır, başka kurumunkiler sayılmaz;
+- eşzamanlılık sınırı `sandbox_busy` (429): kurumun açık oturumları sayılır, başka kurumunkiler sayılmaz; istenen sayı
+  ne olursa olsun kurum platform tavanının yarısını, bütün kurumlar tavanı aşamaz (CAK);
 - komutun çıkış kodu ve çıktısı döner; yazılan dosya okunur ve listelenir (/workspace'e göreli yol, boyut; iç
   `.hisar/` listelenmez); olmayan dosya None; büyük dosya `sandbox_file_too_large` (413), /workspace dışı yol
   `validation_error` (422); boş dosya kümesi sessiz;
-- kalıcı alan: oturum `w-<konuşma>`, `persistent`; aynı konuşmanın alanı açıkken ikinci açılış `sandbox_busy`;
-  kapanınca askıya alınır, sonraki açılışta dosyalar yerinde; kurumun alan sayısı doluysa oturum geçici açılır;
 - kod oturumu yenilenir (süre istekte yok); kapanmış, başka kurumun ya da tarayıcı oturumu yenilenmez (CAK);
 - çalışma alanı arşivi: başka oturumda açılır, platform klasörleri (`input/`, `skills/`, `.hisar/`) taşınmaz, var olan
   dosyanın üstüne yazılmaz; sınırı aşan arşiv `sandbox_file_too_large` (413), bozuk arşiv `sandbox_write_failed` (422);
@@ -35,7 +34,7 @@ from hisar_core.errors import AppError
 from hisar_core.job_token import JOB_TOKEN_HEADER
 from hisar_core.service_token import SERVICE_TOKEN_HEADER as TOKEN_HEADER
 from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
-from modules.sandbox.contract import ExecOutcome, Sandboxes, WorkspaceSpec
+from modules.sandbox.contract import ExecOutcome, Sandboxes
 from modules.sandbox.domain import k8s
 from modules.sandbox.domain.spec import Limits
 from modules.sandbox.services.agent_sessions import AgentSandboxSessions, Egress
@@ -56,7 +55,6 @@ class Side:
     kind: str
     boxes: Sandboxes
     reply: Callable[[int, str], None]              # sıradaki komutların sonucu
-    fill_workspaces: Callable[[], None]            # kurumun kalıcı alan sayısı dolu
 
 
 @pytest.fixture(params=["sahte", "sandbox-service"])
@@ -66,10 +64,7 @@ async def side(request):
 
         def reply(code, out):
             fake.result = ExecOutcome(code, out, "", 1, False, False)
-
-        def fill():
-            fake.workspace_full = True
-        yield Side("sahte", fake, reply, fill)
+        yield Side("sahte", fake, reply)
         return
     cluster = FakeSandboxCluster()
     app = create_app()
@@ -81,18 +76,9 @@ async def side(request):
 
     def reply(code, out):
         cluster.result = (code, out, "", False)
-
-    def fill():
-        claim = cluster.claim
-
-        async def no_workspace(namespace, pool, name, ttl_s, labels, env=None):
-            if name.startswith("w-"):
-                raise AppError("sandbox_busy", 429, "kota")
-            await claim(namespace, pool, name, ttl_s, labels, env)
-        cluster.claim = no_workspace
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as client:
         yield Side("sandbox-service", HttpSandboxes(client, "http://sandbox-service", TOKEN, jobs(), timeout_s=30.0,
-                                                     open_timeout_s=180.0), reply, fill)
+                                                     open_timeout_s=180.0), reply)
 
 
 async def fails(call, code: str, status: int) -> None:
@@ -104,7 +90,7 @@ async def fails(call, code: str, status: int) -> None:
 async def test_session_runs_commands_and_files_of_its_tenant_only(side):
     boxes, a, b = side.boxes, uuid4(), uuid4()
     s = await boxes.open(a, LIMITS, 2)
-    assert s.id.startswith("s-") and s.isolation == "runc-dev" and not s.persistent and not s.resumed
+    assert s.id.startswith("s-") and s.isolation == "runc-dev" and not s.resumed
     side.reply(0, "tamam\n")
     r = await boxes.exec(a, s.id, ["python", "-c", "print('a b')"], timeout_s=10)
     assert (r.exit_code, r.stdout, r.stderr, r.timed_out, r.truncated) == (0, "tamam\n", "", False, False)
@@ -152,23 +138,17 @@ async def test_concurrency_is_per_tenant(side):
         await boxes.close(tenant, sid)
 
 
-async def test_workspace_is_suspended_and_resumed_with_its_files(side):
-    boxes, a = side.boxes, uuid4()
-    ws = WorkspaceSpec(uuid4(), max_mb=1, ttl_s=3600, max_count=5)
-    s = await boxes.open(a, LIMITS, 3, workspace=ws)
-    assert s.id == "w-" + ws.id.hex and s.persistent and not s.resumed
-    await fails(boxes.open(a, LIMITS, 3, workspace=ws), "sandbox_busy", 429)     # alan başka çalıştırmada açık
-    await boxes.put_files(a, s.id, {"output/onceki.txt": b"dun"})
-    await boxes.close(a, s.id)
-    again = await boxes.open(a, LIMITS, 3, workspace=ws)
-    assert again.id == s.id and again.persistent
-    assert await boxes.get_file(a, again.id, "output/onceki.txt") == b"dun"
-    await fails(boxes.exec(uuid4(), again.id, ["id"]), "sandbox_session_not_found", 404)
-    await boxes.close(a, again.id)
-    side.fill_workspaces()
-    transient = await boxes.open(a, LIMITS, 3, workspace=WorkspaceSpec(uuid4(), 1, 3600, 5))
-    assert transient.id.startswith("s-") and not transient.persistent        # alan yok: oturum geçici
-    await boxes.close(a, transient.id)
+async def test_tenant_gets_at_most_half_of_the_platform_and_all_tenants_the_whole(side):
+    """Tavan 72: kurumun kısıtı 50 olsa da 37. alan, iki kurum doldurunca üçüncünün ilk alanı reddedilir (Y2)."""
+    boxes, a, b, c = side.boxes, uuid4(), uuid4(), uuid4()
+    opened = [(a, await boxes.open(a, LIMITS, 50)) for _ in range(36)]
+    await fails(boxes.open(a, LIMITS, 50), "sandbox_busy", 429)
+    opened += [(b, await boxes.open(b, LIMITS, 1000)) for _ in range(36)]
+    await fails(boxes.open(c, LIMITS, 1), "sandbox_busy", 429)
+    await boxes.close(a, opened[0][1].id)
+    opened[0] = (c, await boxes.open(c, LIMITS, 1))                      # yer açılınca herkese
+    for tenant, session in opened:
+        await boxes.close(tenant, session.id)
 
 
 async def test_browser_needs_allowlist_and_resumes_by_key(side):
@@ -179,7 +159,7 @@ async def test_browser_needs_allowlist_and_resumes_by_key(side):
     await fails(boxes.open(a, LIMITS, 3, ("10.0.0.1",)), "validation_error", 422)
     key = "ab" * 12
     first = await boxes.open(a, LIMITS, 3, SITE, browser=True, key=key)
-    assert first.id == "b-" + key and not first.resumed and not first.persistent
+    assert first.id == "b-" + key and not first.resumed
     kept = await boxes.open(a, LIMITS, 3, SITE, browser=True, key=key)       # onay beklerken açık kaldı
     assert kept.id == first.id and kept.resumed
     url, headers = await boxes.browser_endpoint(a, first.id)
@@ -192,8 +172,6 @@ async def test_browser_needs_allowlist_and_resumes_by_key(side):
     assert unkeyed.id.startswith("s-") and unkeyed.id != fresh.id
     for sid in (fresh.id, unkeyed.id):
         await boxes.close(a, sid)
-
-
 
 
 async def test_running_code_session_is_renewed_but_finished_and_browser_sessions_are_not(side):

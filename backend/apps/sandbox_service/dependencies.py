@@ -23,4 +23,4 @@ async def agent_sandbox(settings: SandboxSettings, caps: Limits) -> AsyncGenerat
     async with in_cluster() as cluster:
         yield AgentSandboxSessions(cluster, images, caps, settings.max_output_bytes, settings.max_file_bytes,
                                    pool=settings.sandbox_warm_pool, egress=egress,
-                                   code_life_s=settings.max_code_life_s)
+                                   code_life_s=settings.max_code_life_s, open_max=settings.max_open_sessions)

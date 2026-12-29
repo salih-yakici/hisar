@@ -144,9 +144,8 @@ class Limit(StrEnum):
     BROWSER_HISTORY_TOKENS = "browser_history_tokens"           # TA: konuşma bunu aşınca eski sayfa sonuçları silinir
     WEB_SEARCH_ALLOWED = "web_search_allowed"                   # WA: 1 → kurumda web araması açık (kurumun kararı)
     WEB_SEARCHES_PER_MONTH = "web_searches_per_month"           # WA: kurumun aylık web araması; 0 = sınırsız
-    SANDBOX_WORKSPACE_MB = "sandbox_workspace_mb"         # ADR-053: konuşmanın kalıcı çalışma alanı (sıkıştırılmış)
+    SANDBOX_WORKSPACE_MB = "sandbox_workspace_mb"         # ADR-053: sohbetin saklanan dosyaları (sıkıştırılmış)
     SANDBOX_WORKSPACE_TTL_MIN = "sandbox_workspace_ttl_min"   # ADR-053: son kullanımdan sonra saklama
-    SANDBOX_WORKSPACES_PER_TENANT = "sandbox_workspaces_per_tenant"   # M1: kurumun aynı anda tuttuğu kalıcı alan
     WEBHOOK_RETRIES = "webhook_retries"
     WEBHOOK_RETENTION_DAYS = "webhook_retention_days"
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü

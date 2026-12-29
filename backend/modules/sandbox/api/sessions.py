@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from hisar_core.errors import AppError
 from modules.sandbox.api.deps import Sessions, get_relay, get_sessions, get_tenant, require_service, same_tenant
-from modules.sandbox.contract import DomainError, WorkspaceSpec, clean_pattern
+from modules.sandbox.contract import DomainError, clean_pattern
 from modules.sandbox.domain.spec import Limits
 from modules.sandbox.ports import McpRelay
 
@@ -27,21 +27,12 @@ class LimitsIn(BaseModel):
     ttl_s: int = Field(ge=10)
 
 
-class WorkspaceIn(BaseModel):
-    id: UUID                                  # konuşma
-    max_mb: int = Field(ge=1, le=10_240)
-    ttl_s: int = Field(ge=60, le=30 * 86400)
-    max_count: int = Field(ge=1, le=1000)
-
-
 class OpenIn(BaseModel):
     tenant_id: UUID | None = None             # eski çağıran; kurum bildirimden
     limits: LimitsIn
-    concurrency: int = Field(ge=1, le=50)
+    concurrency: int = Field(ge=1)            # servis platform tavanının yarısına kısar
     # Ağ çıkışı (ADR-053): kurumun desenleri (izin listesi ya da IE açık kipte `*` + `!` engeller); boş = ağsız
     domains: list[str] = Field(default_factory=list, max_length=1024)   # boyutu belirteç bütçesi sınırlar
-    # Konuşmanın kalıcı alanı (M1 adım 5); destekleyen yolda oturum o alanda açılır
-    workspace: WorkspaceIn | None = None
     # Tarayıcılı oturum (TA, ADR-078): ağlı olmalı (domains); MCP ucu /sessions/{id}/mcp
     browser: bool = False
     # Konuşmaya bağlı tarayıcı: aynı anahtarla açılan oturum, açıksa sürer (onay beklerken sayfa kalır)
@@ -52,7 +43,6 @@ class OpenOut(BaseModel):
     id: str
     isolation: str             # gvisor | runc-dev
     network: bool = False      # oturum vekil üzerinden ağa çıkabiliyor mu
-    persistent: bool = False   # çalışma alanı sandbox'ta kalıcı (agent-sandbox); değilse çağıran saklar
     browser: bool = False      # tarayıcılı oturum: MCP ucu /v1/sessions/{id}/mcp
     resumed: bool = False      # konuşmaya bağlı tarayıcı açık bulundu (sayfa durumu sürüyor)
 
@@ -103,12 +93,10 @@ async def open_session(body: OpenIn, svc: Sessions = Depends(get_sessions), tena
         domains = [clean_pattern(d) for d in body.domains]
     except DomainError as exc:
         raise AppError("validation_error", 422, str(exc)) from None
-    ws = body.workspace
-    workspace = WorkspaceSpec(ws.id, ws.max_mb, ws.ttl_s, ws.max_count) if ws else None
     session = await svc.open(tenant, Limits(**body.limits.model_dump()), body.concurrency, domains,
-                             workspace, browser=body.browser, key=body.key if body.browser else None)
+                             browser=body.browser, key=body.key if body.browser else None)
     return OpenOut(id=session.id, isolation=_isolation(svc), network=session.network,
-                   persistent=session.persistent, browser=body.browser, resumed=session.resumed)
+                   browser=body.browser, resumed=session.resumed)
 
 
 MCP_BODY_MAX = 1_048_576       # tek MCP isteği (araç argümanı); sayfa içeriği yanıtta, sınırı istemcide

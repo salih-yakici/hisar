@@ -1598,7 +1598,7 @@ async def test_workspace_hint_only_in_portal_chat_and_the_space_is_not_persisten
         await code_runner(model, sandbox, FakeFiles()).handle(caller, body(model="assistant:veri", metadata=meta))
         run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "run_code")["function"]
         assert ("Çalışma alanı bu konuşma boyunca korunur" in run["description"]) is kept
-        assert sandbox.opened[0].workspace is None and sandbox.opened[0].id.startswith("s-")
+        assert sandbox.opened[0].id.startswith("s-")
 
 
 async def test_failing_code_reports_error_and_session_still_closes():

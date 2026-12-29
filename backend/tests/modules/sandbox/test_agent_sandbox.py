@@ -1,16 +1,22 @@
 """M1 adım 3: sandbox oturumları agent-sandbox ile — kurumun alanı (şablon, kota, havuz), oturum servisi ve
 Kubernetes adaptörü. Küme yok: sahte küme / sahte API; canlı deneme M1.md §7."""
+import logging
 import uuid
 
+import httpx
 import pytest
 from kubernetes_asyncio.client.exceptions import ApiException
 
+from apps.sandbox_service.main import create_app
 from hisar_core.errors import AppError
+from hisar_core.job_token import JOB_TOKEN_HEADER
+from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.sandbox.adapters.k8s_cluster import K8sSandboxCluster
 from modules.sandbox.domain import k8s
 from modules.sandbox.domain.spec import Limits
 from modules.sandbox.services.agent_sessions import AgentSandboxSessions
 from tests.contracts.sandbox.fakes import FakeSandboxCluster
+from tests.core.test_job_token import TENANT, jobs, verifier
 
 T = str(uuid.uuid4())
 LIM = Limits(1000, 256, 64, 64, 8, 300)
@@ -42,7 +48,6 @@ def test_names_quota_and_limits_change_make_a_new_template():
                                                       "pod-security.kubernetes.io/enforce": "restricted"}
     q = k8s.quota(T, LIM, concurrency=2, pool=1)["spec"]["hard"]
     assert q == {"pods": "3", "limits.cpu": "3000m", "limits.memory": "768Mi", "persistentvolumeclaims": "0"}
-    assert k8s.quota(T, LIM, 2, 1, workspaces=20)["spec"]["hard"]["persistentvolumeclaims"] == "20"
     other = Limits(1000, 512, 64, 64, 8, 300)
     assert k8s.template_name(LIM, IMAGES) != k8s.template_name(other, IMAGES)
     assert k8s.template_name(LIM, IMAGES) == k8s.warm_pool(T, LIM, IMAGES, 1)["metadata"]["name"]
@@ -119,9 +124,11 @@ class Api:
     async def patch_namespaced_custom_object(self, group, version, namespace, plural, name, body, _content_type=None):
         self.patched.append((plural, _content_type))
 
+    async def list_cluster_custom_object(self, group, version, plural):
+        assert plural == "sandboxclaims"
+        return {"items": self.claims}
+
     async def list_namespaced_custom_object(self, group, version, namespace, plural):
-        if plural == "sandboxclaims":
-            return {"items": self.claims}
         return {"items": [{"metadata": {"name": n}} for k, n in self.existing if k == plural]}
 
     async def delete_namespaced_custom_object(self, group, version, namespace, plural, name):
@@ -133,7 +140,9 @@ async def test_adapter_is_idempotent_prunes_old_templates_and_counts_live_claims
     api = Api(existing={("Namespace", k8s.namespace_of(T)), ("ResourceQuota", "sandbox"),
                         ("sandboxtemplates", keep), ("sandboxwarmpools", keep), ("sandboxtemplates", "py-eski"),
                         ("sandboxwarmpools", "py-eski")},
-              claims=[{"metadata": {"name": "a"}}, {"metadata": {"name": "b", "deletionTimestamp": "2026-10-15"}}])
+              claims=[{"metadata": {"namespace": ns, "name": name, **meta}} for ns, name, meta in (
+                  (k8s.namespace_of(T), "s-1", {}), (k8s.namespace_of(T), "s-2", {"deletionTimestamp": "2026-10-15"}),
+                  (k8s.namespace_of(T), "w-eski", {}), ("kurum-baska", "b-1", {}))])
     cluster = K8sSandboxCluster(None, None, core=api, custom=api)
     objects = [k8s.namespace(T), k8s.quota(T, LIM, 1, 1), k8s.template(T, LIM, IMAGES),
                k8s.warm_pool(T, LIM, IMAGES, 1)]
@@ -141,7 +150,8 @@ async def test_adapter_is_idempotent_prunes_old_templates_and_counts_live_claims
     assert ("ResourceQuota", "application/merge-patch+json") in api.patched
     assert ("sandboxwarmpools", "application/merge-patch+json") in api.patched
     assert api.deleted == [("sandboxwarmpools", "py-eski"), ("sandboxtemplates", "py-eski")]   # önce havuz
-    assert await cluster.active(k8s.namespace_of(T)) == 1                 # silinmekte olan sayılmaz
+    # (kurum, bütün kurumlar): silinmekte olan ve eski sürümün diskli alanı (`w-`) sayılmaz
+    assert await cluster.active(k8s.namespace_of(T)) == (1, 2)
 
 
 async def test_network_session_carries_signed_allowlist_and_uses_proxy_only_template():
@@ -182,91 +192,44 @@ def test_network_template_allows_only_the_proxy_and_claim_env():
     assert k8s.warm_pool(T, LIM, IMAGES, 0, network=True)["spec"]["replicas"] == 0
 
 
-async def test_workspace_session_is_suspended_after_run_and_resumed_next_time():
-    from modules.sandbox.contract import WorkspaceSpec
-    cluster = FakeSandboxCluster()
-    svc, tenant, conv = _svc(cluster), uuid.UUID(T), uuid.uuid4()
-    ws = WorkspaceSpec(conv, max_mb=100, ttl_s=86400, max_count=20)
-    opened = await svc.open(tenant, LIM, 2, workspace=ws)
-    assert opened.id == "w-" + conv.hex and opened.persistent
-    kinds = cluster.ensured[0][1]
-    assert kinds.count("SandboxTemplate") == 2                                   # geçici + kalıcı alanlı
-    assert cluster.claims[opened.id][1] == k8s.template_name(LIM, IMAGES, workspace_mb=100)
-    assert cluster.ttl == LIM.ttl_s                                              # açıkken: çalıştırma süresi
-    with pytest.raises(AppError) as e:                                           # aynı konuşmada ikinci açılış
-        await svc.open(tenant, LIM, 3, workspace=ws)
-    assert e.value.code == "sandbox_busy"
-    cluster.usage_kb = 2048
-    await svc.close(tenant, opened.id)
-    assert cluster.commands[-1] == "du -sk /workspace" and cluster.suspended == 86400
-    assert cluster.states[opened.id][0] == "Suspended" and opened.id in cluster.claims    # disk kalır
-    again = await svc.open(tenant, LIM, 2, workspace=ws)
-    assert again.id == opened.id and cluster.resumed == (LIM.ttl_s, None)
-    cluster.usage_kb = 101 * 1024                                                 # sınırı aştı: saklanmaz
-    await svc.close(tenant, again.id)
-    assert again.id not in cluster.claims and again.id not in cluster.states
+def test_every_template_keeps_its_files_in_size_limited_memory():
+    """Kalıcı disk yok (CAK, ADR-065 eki): `/workspace` her şablonda boyut sınırlı bellek."""
+    for t in (k8s.template(T, LIM, IMAGES), k8s.template(T, LIM, IMAGES, network=True),
+              k8s.template(T, BIG, BROWSER_IMAGES, network=True, browser=True)):
+        volume = next(v for v in t["spec"]["podTemplate"]["spec"]["volumes"] if v["name"] == "workspace")
+        assert volume["emptyDir"]["medium"] == "Memory" and volume["emptyDir"]["sizeLimit"].endswith("Mi")
+        assert "volumeClaimTemplates" not in t["spec"]
 
 
-async def test_workspace_quota_full_falls_back_to_a_transient_session():
-    from modules.sandbox.contract import WorkspaceSpec
+async def test_quota_uses_the_reduced_value_and_a_full_platform_is_logged_with_its_own_scope(caplog):
+    """`ResourceQuota` istenen 50'den değil kısılmış 36'dan (+ hazır havuz); dolan sınır günlükte ayrı (Y2)."""
     cluster = FakeSandboxCluster()
-    cluster.full = True
     svc = _svc(cluster)
-    with pytest.raises(AppError):                       # geçici de dolu: hata yukarı
-        await svc.open(uuid.UUID(T), LIM, 2, workspace=WorkspaceSpec(uuid.uuid4(), 100, 3600, 1))
-    cluster.full = False
-    original = cluster.claim
-
-    async def ws_full(namespace, pool, name, ttl_s, labels, env=None):
-        if name.startswith("w-"):
-            raise AppError("sandbox_busy", 429, "kota")
-        await original(namespace, pool, name, ttl_s, labels, env)
-    cluster.claim = ws_full
-    opened = await svc.open(uuid.UUID(T), LIM, 2, workspace=WorkspaceSpec(uuid.uuid4(), 100, 3600, 1))
-    assert opened.id.startswith("s-") and not opened.persistent
+    with caplog.at_level(logging.INFO):
+        for tenant in (uuid.UUID(T), uuid.uuid4()):
+            for _ in range(36):
+                await svc.open(tenant, LIM, 50)
+            assert cluster.objects[1]["spec"]["hard"]["pods"] == "37"
+            with pytest.raises(AppError):
+                await svc.open(tenant, LIM, 50)
+        with pytest.raises(AppError):
+            await svc.open(uuid.uuid4(), LIM, 50)
+    assert [r.scope for r in caplog.records if r.message == "sandbox.full"] == ["tenant", "platform", "platform"]
 
 
-def test_workspace_template_uses_a_persistent_claim_instead_of_memory():
-    t = k8s.template(T, LIM, IMAGES, workspace_mb=100)
-    assert t["metadata"]["name"].endswith("-ws")
-    assert [v["name"] for v in t["spec"]["podTemplate"]["spec"]["volumes"]] == ["tmp", "bin"]
-    (pvc,) = t["spec"]["volumeClaimTemplates"]
-    assert pvc["metadata"]["name"] == "workspace" and pvc["spec"]["resources"]["requests"]["storage"] == "100Mi"
-    assert k8s.variants(network_enabled=True, workspace_mb=100) == [(False, None), (False, 100), (True, None), (True, 100)]
-    assert k8s.warm_pool(T, LIM, IMAGES, 0, workspace_mb=100)["spec"]["replicas"] == 0
-
-
-async def test_adapter_suspend_and_resume_patch_the_sandbox_and_renew_the_claim():
-    api = Api()
-    box = {"metadata": {"name": "w-x"}, "spec": {"operatingMode": "Running", "podTemplate": {"spec": {
-        "containers": [{"name": "sandbox", "env": [{"name": "HTTPS_PROXY", "value": "eski"}]}]}}},
-        "status": {"conditions": [{"type": "Ready", "status": "True"}]}}
-    claim = {"metadata": {"name": "w-x", "labels": {"a": "b"}}, "status": {"sandbox": {"name": "w-x"}}}
-    bodies = []
-
-    async def get(group, version, namespace, plural, name):
-        return claim if plural == "sandboxclaims" else box
-
-    async def patch(group, version, namespace, plural, name, body, _content_type=None):
-        bodies.append((plural, body, _content_type))
-    api.get_namespaced_custom_object, api.patch_namespaced_custom_object = get, patch
-
-    class Sdk:
-        async def get_sandbox(self, name, namespace, resolve_timeout=None):
-            class S:
-                async def close_connection(self):
-                    pass
-            return S()
-    cluster = K8sSandboxCluster(None, Sdk(), core=api, custom=api)
-    assert await cluster.state("ns", "w-x") == ("Running", {"a": "b"})
-    await cluster.suspend("ns", "w-x", 3600)
-    assert bodies[0] == ("sandboxes", {"spec": {"operatingMode": "Suspended"}}, "application/merge-patch+json")
-    assert bodies[1][0] == "sandboxclaims" and bodies[1][1]["spec"]["lifecycle"]["shutdownPolicy"] == "Delete"
-    bodies.clear()
-    await cluster.resume("ns", "w-x", 300, {"HTTPS_PROXY": "yeni"})
-    assert bodies[0][0] == "sandboxclaims"
-    env = bodies[1][1]["spec"]["podTemplate"]["spec"]["containers"][0]["env"]
-    assert bodies[1][1]["spec"]["operatingMode"] == "Running" and env == [{"name": "HTTPS_PROXY", "value": "yeni"}]
+async def test_old_callers_workspace_field_is_ignored_and_old_disk_sessions_are_unknown():
+    """Güncelleme anı: eski agent-service `workspace` alanı yollar (reddedilmez), eski `w-` kimliği bulunmaz."""
+    app = create_app()
+    app.state.service_tokens, app.state.job_tokens = {"agent-service": "t" * 32}, verifier()
+    app.state.sessions = _svc(FakeSandboxCluster())
+    headers = {SERVICE_TOKEN_HEADER: "t" * 32, JOB_TOKEN_HEADER: await jobs().for_tenant(TENANT)}
+    old = {"limits": LIM.__dict__, "concurrency": 2,
+           "workspace": {"id": str(uuid.uuid4()), "max_mb": 100, "ttl_s": 3600, "max_count": 20}}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://s") as c:
+        r = await c.post("/v1/sessions", json=old, headers=headers)
+        assert r.status_code == 201 and r.json()["id"].startswith("s-") and "persistent" not in r.json()
+        r = await c.post(f"/v1/sessions/w-{uuid.uuid4().hex}/exec", json={"argv": ["ls"]}, headers=headers)
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "sandbox_session_not_found")
 
 
 BIG = Limits(1000, 1024, 64, 64, 8, 300)

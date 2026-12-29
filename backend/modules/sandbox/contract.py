@@ -121,33 +121,22 @@ class ExecOutcome:
 
 
 @dataclass(frozen=True)
-class WorkspaceSpec:
-    """Konuşmanın kalıcı çalışma alanı (ADR-053; M1 adım 5): kimlik konuşma, sınırlar kurumun kısıtlarından."""
-    id: UUID
-    max_mb: int                  # sandbox_workspace_mb: çalıştırma sonunda ölçülür, aşan alan saklanmaz
-    ttl_s: int                   # sandbox_workspace_ttl_min: son kullanımdan sonra silinir
-    max_count: int               # sandbox_workspaces_per_tenant: kurumun aynı anda tuttuğu alan
-
-
-@dataclass(frozen=True)
 class SandboxSession:
     id: str
     isolation: str               # gvisor | runc-dev
-    persistent: bool = False     # alan sandbox'ta kalıcı (agent-sandbox); değilse çağıran kendisi saklar (Docker yolu)
     resumed: bool = False        # konuşmaya bağlı tarayıcı açık bulundu: sayfa durumu sürüyor (TA)
 
 
 class Sandboxes(Protocol):
-    """sandbox-service (iç ağ, servis belirteci). Oturum = kısa ömürlü, yalıtılmış sandbox (bugün Docker konteyneri,
-    M1 sonunda agent-sandbox claim'i); kurumun izni ve sınırlarıyla."""
+    """sandbox-service (iç ağ, servis belirteci). Oturum = kısa ömürlü, tek kullanımlık, yalıtılmış sandbox
+    (agent-sandbox claim'i); kurumun izni ve sınırlarıyla. Kalıcı durum tutmaz: dosyaları çağıran saklar (`pack`)."""
 
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
-                   domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None,
-                   *, browser: bool = False, key: str | None = None) -> SandboxSession:
-        """`domains`: ağ izin listesi (ADR-053); boş = ağsız. `workspace`: konuşmanın kalıcı alanı; destekleniyorsa
-        oturum o alanda açılır (`persistent`), kapanınca askıya alınır. Konuşmanın alanı başka çalıştırmada açıksa
-        `sandbox_busy`. `browser` (TA, ADR-078): tarayıcılı oturum — izin listesi şart (`browser_not_configured`);
-        `key` verilirse konuşmaya bağlı: aynı anahtarla açık oturum sürer (`resumed`), onay beklerken sayfa kalır."""
+                   domains: tuple[str, ...] = (), *, browser: bool = False, key: str | None = None) -> SandboxSession:
+        """`concurrency`: kurumun açık oturum sınırı; servis platform tavanının yarısına kısar. Kurumun payı ya da
+        platform doluysa `sandbox_busy`. `domains`: ağ izin listesi (ADR-053); boş = ağsız.
+        `browser` (TA, ADR-078): tarayıcılı oturum — izin listesi şart (`browser_not_configured`); `key` verilirse
+        konuşmaya bağlı: aynı anahtarla açık oturum sürer (`resumed`), onay beklerken sayfa kalır."""
         ...
 
     async def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:

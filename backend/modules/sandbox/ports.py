@@ -60,8 +60,8 @@ class SandboxCluster(Protocol):
         """Nesneler idempotent kurulur; adı `keep`'te olmayan eski şablon / havuz silinir (sınır değişti)."""
         ...
 
-    async def active(self, namespace: str) -> int:
-        """Kurumun açık claim sayısı (bütün kopyalar için ortak)."""
+    async def active(self, namespace: str) -> tuple[int, int]:
+        """Açık oturum sayısı (kurumun, bütün kurumların); bütün kopyalar için ortak."""
         ...
 
     async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str],
@@ -102,16 +102,6 @@ class SandboxCluster(Protocol):
         """Oturumun pod adresi (tarayıcılı oturumun MCP ucu, TA). Oturum yoksa `sandbox_session_not_found`."""
         ...
 
-    # --- kalıcı alan (M1 adım 5): agent-sandbox askıya alma / sürdürme (operatingMode) -----------------------
     async def state(self, namespace: str, name: str) -> tuple[str, dict[str, str]] | None:
-        """(Running | Suspended | Pending, claim etiketleri); claim yoksa None."""
-        ...
-
-    async def suspend(self, namespace: str, name: str, ttl_s: int) -> None:
-        """Pod kapanır, disk kalır; claim'in silinme zamanı `ttl_s` sonraya ertelenir."""
-        ...
-
-    async def resume(self, namespace: str, name: str, ttl_s: int, env: dict[str, str] | None) -> None:
-        """Aynı diskle yeni pod; `env` verilirse (ağlı oturumun yeni belirteci) pod ortamı yenilenir. Hazır olana
-        kadar bekler."""
+        """(Running | Pending, claim etiketleri); claim yoksa None."""
         ...

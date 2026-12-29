@@ -23,6 +23,7 @@ class SandboxSettings(CoreSettings):
     max_exec_timeout_s: int = 300
     max_session_ttl_s: int = 1800
     max_code_life_s: int = 3000             # yenilenen kod oturumunun toplam ömrü: en uzun koşuyu (2.910 sn) kapsar
+    max_open_sessions: int = 72             # bütün kurumların açık oturumu (düğüm 110 pod); bir kurum en çok yarısı
     max_output_bytes: int = 64_000          # komut başına stdout+stderr (modele ve kullanıcıya kısaltılmış gider)
     max_file_bytes: int = 25 * 1024 * 1024  # tek dosya okuma / yazma
     # Ağ çıkışı (ADR-053): ikisi de tanımlıysa izin listesi olan oturum kümedeki vekilden çıkar; biri eksikse ağ

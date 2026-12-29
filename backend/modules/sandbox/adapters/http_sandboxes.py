@@ -11,7 +11,7 @@ import httpx
 from hisar_core.errors import AppError, relay
 from hisar_core.job_token import JOB_TOKEN_HEADER, JobTokens
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
-from modules.sandbox.contract import ExecOutcome, SandboxSession, WorkspaceSpec
+from modules.sandbox.contract import ExecOutcome, SandboxSession
 
 # sandbox-service'in aktarılan kodları (ADR-095 aktarım kuralı); gerisi sandbox_unavailable 502
 SANDBOX_ERRORS = {"sandbox_busy": 429, "browser_not_configured": 409, "sandbox_session_not_found": 404,
@@ -44,15 +44,11 @@ class HttpSandboxes:
         return r
 
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
-                   domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None,
-                   *, browser: bool = False, key: str | None = None) -> SandboxSession:
+                   domains: tuple[str, ...] = (), *, browser: bool = False, key: str | None = None) -> SandboxSession:
         payload: dict[str, Any] = {"tenant_id": str(tenant_id), "limits": limits, "concurrency": concurrency,
                          "domains": list(domains), "browser": browser, "key": key}
-        if workspace is not None:
-            payload["workspace"] = {"id": str(workspace.id), "max_mb": workspace.max_mb, "ttl_s": workspace.ttl_s,
-                                    "max_count": workspace.max_count}
         body = (await self._call("POST", "/v1/sessions", tenant_id, wait_s=self._open_timeout, json=payload)).json()
-        return SandboxSession(body["id"], body["isolation"], bool(body.get("persistent")), bool(body.get("resumed")))
+        return SandboxSession(body["id"], body["isolation"], resumed=bool(body.get("resumed")))
 
     async def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:
         return f"{self._base}/v1/sessions/{session_id}/mcp?tenant_id={tenant_id}", await self._headers(tenant_id)
