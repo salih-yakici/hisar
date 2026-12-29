@@ -933,6 +933,10 @@ gelen yetkili cevabı gösterir.
 kullanım taşımaz. `portal-embed` yönlendiricisinde de `buffering` kaldırıldı; gövde sınırı bu yollarda da
 uygulamada.
 
+**Ek (CAK, 2026-12-29).** Portal sohbetinde ilk olay en çok 15 sn beklenir (madde 2): bu sürede gelen hata normal HTTP
+hatasıdır; olay gelmezse yanıt 200 ile başlar, veri yokken yorum satırı gider ve sonraki hata akışın `error` olayıdır
+(kod aynı). Gömülü sohbette ilk olay eskisi gibi sonuna kadar beklenir.
+
 ---
 
 ## ADR-023 — Çoklu dil: i18next, Türkçe metin anahtar, İngilizce karşılıklar ayrı dosyada
@@ -3332,7 +3336,7 @@ ağır); Docker yolunu yan yana tutmak (iki yol, iki kaçış denetimi); kurum b
 **Önceki ADR'lere ek.** ADR-042 (orkestrasyon ve yalıtımın uygulanma yeri), ADR-053 (ağ yolu, vekilin yeri, kalıcı
 alan), ADR-016 (kümenin kazıması).
 
-**Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 3.1).** "Kalıcı çalışma alanı" maddesi yürürlükten kalktı: konuşma başına claim, kalıcı disk, askıya alma / sürdürme ve `sandbox_workspaces_per_tenant` yok. Neden: bizim diskli şablonumuzun hazır havuzu yoktu, askıdan dönen alan da havuzdan açılamaz (yerelde 12 eşzamanlı açılış 9–27 sn); ad koşular arasında paylaşıldığı için yarım kalan koşu konuşmayı kilitliyordu. Kural: **oturum adı koşular arasında paylaşılmaz; oturum tek kullanımlıktır, kalıcı durum sandbox'ta tutulmaz.** İstisna: konuşmaya bağlı tarayıcı oturumu (ADR-078). Kod oturumunun ömrü kısadır ve koşu yaşadıkça yenilenir; sahipsiz kalan en geç 90 saniyede düşer. Kod çağrısı açılış ve komut süresince önce kurumun, sonra platformun kapısından yer alır (`Gate`, ADR-087); kapı ya da açık alan sınırı doluysa süreli bekler. Bu sıra adil paylaşım içindir; güvenlik sınırı pod kaynakları, açık alan sayısı ve `ResourceQuota`'dır. "Kalıcı alan çalıştırma içinde sınırsız" riski kapandı: `/workspace` boyut sınırlı bellektedir. Komuttan sonra süren süreç alan kapanana kadar yaşar (yerel runc ölçümü), sonraki alana geçmez.
+**Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 3.1).** "Kalıcı çalışma alanı" maddesi yürürlükten kalktı: konuşma başına claim, kalıcı disk, askıya alma / sürdürme ve `sandbox_workspaces_per_tenant` yok. Neden: bizim diskli şablonumuzun hazır havuzu yoktu, askıdan dönen alan da havuzdan açılamaz (yerelde 12 eşzamanlı açılış 9–27 sn); ad koşular arasında paylaşıldığı için yarım kalan koşu konuşmayı kilitliyordu. Kural: **oturum adı koşular arasında paylaşılmaz; oturum tek kullanımlıktır, kalıcı durum sandbox'ta tutulmaz.** İstisna: konuşmaya bağlı tarayıcı oturumu (ADR-078). Kod oturumunun ömrü kısadır ve koşu yaşadıkça yenilenir; sahipsiz kalan en geç 90 saniyede düşer. Kod çağrısı açılış ve komut süresince önce kurumun, sonra platformun kapısından yer alır (`Gate`, ADR-087); kapı ya da açık alan sınırı doluysa süreli bekler. Bu sıra adil paylaşım içindir; güvenlik sınırı pod kaynakları ve açık alan sayısıdır. Açık alan sınırı: yeniden sayım; son duvar: `ResourceQuota` = pay + havuz + 8. Claim'i uygulamamızda yalnız sandbox-service açar; kurumun ve sandbox içindeki kodun bu yetkisi yoktur. "Kalıcı alan çalıştırma içinde sınırsız" riski kapandı: `/workspace` boyut sınırlı bellektedir. Komuttan sonra süren süreç alan kapanana kadar yaşar (yerel runc ölçümü), sonraki alana geçmez.
 
 **Reddedilenler.** Kalıcı diski kira ve devralmayla korumak (kilidi yönetir, yavaşlığı çözmez); kurumca ortak disk (konuşmalar arası sınır kalkar); bütün oturumları aynı anda çalıştırmak (yerelde 30 işte komutlar 10'lu sıraya göre en az 4 kat yavaş); model düşünürken oturumu kaydedip kapatmak (boş oturum 12–36 MB, karmaşıklığına değmez).
 
