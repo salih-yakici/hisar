@@ -1864,6 +1864,12 @@ ekindeki "talimat kuruma özgü soruda önce aramayı ister" geçersizdir; ne za
 görev skill'idir, yönergesi talimata girmez, `read_skill` ile gerektiğinde yüklenir. Tarifinde ürün ve blok adı
 geçmez. `hisar-chart` blok adı değişmez.
 
+**Ek düzeltmesi (IKK, 2026-12-29).** Genel asistanın adını ve simgesini kurum verir (`name`, `avatar`); verilmemişse ekranda
+"Genel asistan" ve varsayılan simge görünür. Yeni kurumda portal, ad ve kimlik yazılana kadar kurulum ekranındadır
+(`setup_state`). Bu bir ekran akışıdır, yetki sınırı değildir. Kurulum ekranı ve kilit API'yi, gömülü sohbeti ve sesli
+görüşmeyi etkilemez; yazılan kimlik ve üslup ise genel asistanın kullanıldığı her yerde geçerlidir. Kimlik ve üslup
+önerileri formda durur; talimata yalnız kurumun kaydettiği metin yazılır, kod modele ad ya da kimlik eklemez.
+
 ## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
 
 > **Değişti → ADR-042** (ham ek kod çalıştırma için 24 saat saklanır).
@@ -1926,6 +1932,7 @@ vermek istiyor; ama kullanıcı bir yapay zekâyla konuştuğunu her zaman bilme
 1. **40 hazır YZ avatarı** kodda üretilir (10 YZ ikonu × 4 kurumsal ton; biçim tona bağlı). Dışarıdan görsel
    yok, telif yok. Liste ön yüzde `src/lib/avatar-presets.json`, backend'de `domain/avatar.py`; test ikisini
    karşılaştırır. Avatar seçilmemişse addan türetilen sabit hazır avatar; yerleşikler sabit.
+   **Kısmen değişti → ADR-037 IKK eki:** genel asistanın simgesini kurum seçebilir; seçilmemişse varsayılan kalır.
 2. **Yüklenen avatar:**
    - Kabul: PNG / JPEG / WebP, ≤ 1 MB, ≥ 256×256, en / boy ≤ 1,25. SVG ve GIF reddedilir (betik, animasyon).
    - Sunucu Pillow ile açar (piksel sınırı), ortadan kare kırpar, **256×256 WebP'ye yeniden kodlar**. Meta veri
