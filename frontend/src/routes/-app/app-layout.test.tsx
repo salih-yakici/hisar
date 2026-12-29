@@ -122,3 +122,27 @@ describe("Uygulama kabuğu › Projeler girişi", () => {
     expect(screen.queryByRole("link", { name: "Projeler" })).toBeNull()
   })
 })
+
+describe("Uygulama kabuğu › kurum logosu (IKK)", () => {
+  const TENANT = { name: "Örnek A.Ş.", general_assistant: true, limits: {}, logo: "s1" }
+  const brand = () => document.querySelector<HTMLElement>('[data-slot="sidebar-header"] a')
+
+  it("logo varken önde logo ve kurum adı, altında Fabreon; adres logonun sürümünü taşır", async () => {
+    stubApi({ "/tenants/me": TENANT })
+    await renderRoute(PAGE, me(["conversations.chat.use"]))
+    await waitFor(() => expect(brand()?.querySelector("img")).toHaveAttribute("src", "/api/tenants/me/logo.webp?v=s1"))
+    expect(brand()).toHaveTextContent(/^Örnek A\.Ş\.Fabreon$/)
+  })
+
+  it.each([
+    ["logo yok", { ...TENANT, logo: null }, me(["conversations.chat.use"])],
+    ["sohbet izni olmayan rol logoyu okuyamaz", TENANT, REVIEWER],
+  ])("%s: Fabreon işareti, altında kurum adı", async (_, tenant, user) => {
+    stubApi({ "/tenants/me": tenant })
+    const { queryClient } = await renderRoute(PAGE, user)
+    await screen.findByRole("heading", { level: 1, name: "Ayarlar" })
+    await waitFor(() => expect(queryClient.isFetching({ queryKey: tenantMeKeys.me })).toBe(0))
+    expect(brand()?.querySelector("img")).toBeNull()
+    expect(brand()).toHaveTextContent(/^FabreonÖrnek A\.Ş\.$/)
+  })
+})

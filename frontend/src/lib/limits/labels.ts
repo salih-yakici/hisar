@@ -147,6 +147,7 @@ const LIMIT_LABELS = {
   presentation_template_max_bytes: { label: k("Sunum şablonu dosyası en çok"), unit: "bytes" },
   presentation_template_unpacked_max_bytes: { label: k("Sunum şablonunun açılmış boyutu en çok"), unit: "bytes" },
   presentation_templates_per_tenant: { label: k("Sunum şablonu (kurum)"), unit: "count" },
+  tenant_logo_max_bytes: { label: k("Kurum logosu en çok"), unit: "bytes" },
   presentation_logo_max_bytes: { label: k("Şablon logosu en çok"), unit: "bytes" },
   presentation_slides_max: { label: k("Sunumda en çok slayt"), unit: "count" },
   presentation_render_timeout_s: { label: k("Sunum çiziminin üst süresi"), unit: "seconds" },

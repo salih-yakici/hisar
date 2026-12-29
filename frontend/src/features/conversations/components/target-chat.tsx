@@ -11,7 +11,7 @@ import { deleteAttachment, uploadAttachment, type ConversationTarget } from "@/l
 import { ApiError } from "@/lib/api-error"
 import { useConversationChat } from "@/lib/chat/hooks"
 import type { ChatImages } from "@/lib/chat/images"
-import { useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { useGeneralIdentity, useTenantLimits } from "@/lib/tenant-limits/hooks"
 
 /** Bir hedefin sohbeti. Geçmişten açılan konuşma (`conversationId`) URL'den gelir; yeni açılan konuşma URL'ye
  * yazılır (`onActive`). Hedef değişince çağıran `key` ile yeniden kurar. */
@@ -74,6 +74,7 @@ export function TargetChat({
 }) {
   const { t } = useTranslation()
   const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
+  const givenName = useGeneralIdentity().given
   const chat = useConversationChat(target, conversationId, asked)
   const { activeId, open, startNew } = chat
 
@@ -146,7 +147,13 @@ export function TargetChat({
       }
       speaker={speaker}
       label={t("Mesajın")}
-      pendingLabel={target.kind === "general" ? t("Genel asistan yazıyor…") : undefined}
+      pendingLabel={
+        target.kind !== "general"
+          ? undefined
+          : givenName
+            ? t("{{name}} yazıyor…", { name: givenName })
+            : t("Genel asistan yazıyor…")
+      }
       feedback={{ canShare: target.kind === "assistant", give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
       send={(messages, onProgress, attachmentIds, action, signal) => {
         onSend?.()

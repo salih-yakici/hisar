@@ -131,6 +131,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   attachment_budget_full: k("Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle."),
   avatar_invalid: k("Avatar geçersiz. PNG, JPEG ya da WebP; büyük ve kareye yakın bir görsel seç."),
   avatar_too_large: k("Görsel çok büyük. Daha küçük bir görsel yükle."),
+  tenant_logo_invalid: k("Logo okunamadı. PNG, JPEG ya da WebP biçiminde başka bir görsel seç."),
+  general_setup_done: k("Kurulum zaten tamamlanmış. İlk yazılanlar geçerli; Ayarlar'dan değişir."),
   general_assistant_disabled: k("Genel asistan kurumunda kapalı. Listeden bir asistan seç."),
   general_attachments_disabled: k(
     "Genel sohbette dosya ekleme kurumunda kapalı. Eki kaldırıp gönder ya da kurum yöneticinden açmasını iste."

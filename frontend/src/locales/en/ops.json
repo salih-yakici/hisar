@@ -452,5 +452,6 @@
   "Bağlantı denetiminde tek çağrının üst süresi": "Time limit for a single call in a connection check",
   "Kurumun saatte bağlantı denetimi": "Connection checks per hour (organization)",
   "Proje talimatı (karakter; 0 = talimat yazılamaz)": "Project instructions (characters; 0 = instructions can't be written)",
-  "Ses dinleme: kişi başına saatte örnek": "Voice preview: samples per person per hour"
+  "Ses dinleme: kişi başına saatte örnek": "Voice preview: samples per person per hour",
+  "Kurum logosu en çok": "Organization logo, at most"
 }

@@ -12,7 +12,7 @@ import { RunsList } from "@/features/analytics/components/runs-list"
 import { rangeFor, rangeSearch } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { can } from "@/lib/permissions"
-import { BUILTIN_ASSISTANTS } from "@/lib/builtin-assistants"
+import { useBuiltinAssistants } from "@/lib/tenant-limits/hooks"
 
 const searchSchema = z.object({
   range: rangeSearch,
@@ -35,6 +35,7 @@ function RunsPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const assistants = useAssistants()
+  const builtins = useBuiltinAssistants()
   const range = search.range ?? "7d"
   const { start, end } = rangeFor(range)
   const header = (
@@ -62,10 +63,7 @@ function RunsPage() {
       </>
     )
   }
-  const options = [
-    ...BUILTIN_ASSISTANTS.map((b) => ({ slug: b.slug, name: t(b.key) })),
-    ...(assistants.data ?? []).map((a) => ({ slug: a.slug, name: a.name })),
-  ]
+  const options = [...builtins, ...(assistants.data ?? []).map((a) => ({ slug: a.slug, name: a.name }))]
   return (
     <div className="flex flex-col gap-6">
       {header}

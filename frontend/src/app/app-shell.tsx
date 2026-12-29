@@ -31,6 +31,7 @@ export function AppShell({
   children,
   headerEnd,
   tenantName,
+  logoUrl,
   permissions,
   groups = NAV_GROUPS,
   homeTo = "/",
@@ -40,6 +41,8 @@ export function AppShell({
   children: ReactNode
   headerEnd?: ReactNode
   tenantName?: string
+  /** Kurum logosu (IKK): varsa logo ve kurum adı önde, altında Fabreon */
+  logoUrl?: string
   /** Kişinin izinleri (GET /auth/me); öğe `perm` istiyorsa ona göre. Verilmezse (operatör konsolu) hepsi. */
   permissions?: readonly string[]
   /** Öğe yolu → sayı (ör. bekleyen onay istekleri); 0 ise görünmez */
@@ -69,10 +72,22 @@ export function AppShell({
             to={homeTo}
             className="flex min-w-0 items-center gap-3 rounded-lg p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <FabreonMark size={36} className="shrink-0 drop-shadow-brand" />
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt=""
+                className="h-9 max-w-24 shrink-0 object-contain group-data-[collapsible=icon]:w-9"
+              />
+            ) : (
+              <FabreonMark size={36} className="shrink-0 drop-shadow-brand" />
+            )}
             <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="text-card-title font-semibold tracking-[-0.02em]">Fabreon</span>
-              <span className="truncate text-xs text-muted-foreground">{tenantName ?? t("AI-native bulut")}</span>
+              <span className="truncate text-card-title font-semibold tracking-[-0.02em]">
+                {logoUrl ? tenantName : "Fabreon"}
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {logoUrl ? "Fabreon" : (tenantName ?? t("AI-native bulut"))}
+              </span>
             </span>
           </Link>
         </SidebarHeader>

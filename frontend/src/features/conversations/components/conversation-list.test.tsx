@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
@@ -89,7 +90,9 @@ describe("Kiminle seçimi", () => {
     { id: "a2", slug: "zafiyet", name: "Zafiyet etki analizi" },
   ]
   const picker = (value: string, generalEnabled: boolean, onPick = vi.fn()) => (
-    <TargetPicker value={value} generalEnabled={generalEnabled} assistants={assistants} onPick={onPick} />
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}>
+      <TargetPicker value={value} generalEnabled={generalEnabled} assistants={assistants} onPick={onPick} />
+    </QueryClientProvider>
   )
 
   it("seçici açık hedefi gösterir; aranır, klavyeyle seçilir; genel asistan önde", async () => {

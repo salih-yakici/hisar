@@ -295,5 +295,8 @@
   "Bu sohbetin açıldığı projeye artık erişimin yok. Sohbetin sende kalır ve devam edebilirsin; yeni cevaplara proje talimatı eklenmez.": "You no longer have access to the project this chat was started in. The chat stays yours and you can continue it; project instructions are not added to new answers.",
   "Projesiz sohbet": "Chat without a project",
   "Düşünme: {{level}}": "Thinking: {{level}}",
-  "Kurumun seçimi ({{level}})": "Organization's choice ({{level}})"
+  "Kurumun seçimi ({{level}})": "Organization's choice ({{level}})",
+  "{{name}} yazıyor…": "{{name}} is writing…",
+  "Merhaba, ben {{name}}": "Hello, I'm {{name}}",
+  "Sana nasıl yardım edebilirim?": "How can I help you?"
 }

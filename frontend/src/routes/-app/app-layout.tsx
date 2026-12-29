@@ -18,7 +18,7 @@ import { CurrencyProvider } from "@/lib/currency-provider"
 import { can } from "@/lib/permissions"
 import { useToolLabels } from "@/lib/chat/hooks"
 import { SessionOwnerProvider } from "@/lib/session-state"
-import { useProjectsEnabled } from "@/lib/tenant-limits/hooks"
+import { useProjectsEnabled, useTenantLogoUrl } from "@/lib/tenant-limits/hooks"
 
 /** Panel: oturum + etkin kiracı şart; değilse /onboarding (docs/10 › Kayıt ve başvuru). */
 
@@ -35,6 +35,7 @@ export function AppLayout() {
   useToolLabels() // araçların okunur adları, katalogdan (adım, onay kartı)
   // Projeler girişi kurumda açıkken; kurum yüklenmeden yok (açılıp kaybolmaz). Yaptırım sunucuda
   const groups = useProjectsEnabled() ? NAV_GROUPS : NAV_WITHOUT_PROJECTS
+  const logoUrl = useTenantLogoUrl() // görseli sohbet izni olan okur (sunucu); izinsiz rolde Fabreon işareti
   return (
     <AppShell
       groups={groups}
@@ -45,6 +46,7 @@ export function AppLayout() {
         </>
       }
       tenantName={me.tenant?.name}
+      logoUrl={can(me, "conversations.chat.use") ? logoUrl : undefined}
       permissions={me.permissions ?? []}
       badges={{ "/approvals": requests?.length ?? 0, "/tasks": taskApprovals.data?.length ?? 0 }}
     >

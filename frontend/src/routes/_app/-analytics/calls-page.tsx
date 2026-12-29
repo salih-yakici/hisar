@@ -23,6 +23,7 @@ import { StageTable } from "@/features/analytics/components/call-metrics"
 import { DailyOutcome, FunnelBars, LatencyBudget, WeeklyMood } from "@/features/analytics/components/voice-chart-parts"
 import { useCallStats } from "@/features/analytics/hooks/use-calls"
 import { GENERAL_ASSISTANT } from "@/lib/builtin-assistants"
+import { useGeneralIdentity } from "@/lib/tenant-limits/hooks"
 import type { components } from "@/lib/api-types.gen"
 import { rangeFor, DEFAULT_RANGE, rangeSearch } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -52,6 +53,7 @@ export function CallsPage() {
   const pickerId = useId()
   const range = search.range ?? DEFAULT_RANGE
   const { start, end } = rangeFor(range)
+  const generalName = useGeneralIdentity().name
   const stats = useCallStats(start, end, search.assistant, canManage)
   const go = (next: Partial<z.infer<typeof searchSchema>>) =>
     void navigate({ search: (cur) => ({ ...cur, ...next }), replace: true, resetScroll: false })
@@ -65,7 +67,7 @@ export function CallsPage() {
   ) => void navigate({ to: "/analytics/calls/list", search: { range, assistant: search.assistant, ...extra } })
   // Genel sohbette de sesli görüşme var (GSA): genel asistan süzgeçte önde
   const voiceAssistants = [
-    { slug: GENERAL_ASSISTANT, name: t("Genel asistan") },
+    { slug: GENERAL_ASSISTANT, name: generalName },
     ...(assistants.data ?? []).filter((a) => a.voice || a.slug === search.assistant),
   ]
   const header = (

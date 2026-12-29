@@ -13,6 +13,7 @@ import { ChatHeader } from "./chat-header"
 import { ChatHistory } from "./chat-history"
 import { ChatSidebar } from "./chat-sidebar"
 import { ChatSurface } from "./chat-surface"
+import { ChatWelcome } from "./chat-welcome"
 import { TargetPicker } from "./target-picker"
 import { introOf } from "@/features/conversations/intro"
 import { parseTarget, valueOf } from "@/features/conversations/target"
@@ -166,7 +167,7 @@ export function ChatHome({
             examples={
               target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
             }
-            welcome={<h2 className="text-2xl font-semibold md:text-display">{t("Merhaba, bugün ne yapalım?")}</h2>}
+            welcome={<ChatWelcome general={target.kind === "general"} />}
             tools={
               <TargetPicker
                 value={value}

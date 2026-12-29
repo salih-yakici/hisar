@@ -14,7 +14,7 @@ import { AnalyticsNav } from "@/features/analytics/components/analytics-nav"
 import { DEFAULT_RANGE, rangeSearch } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { AssistantView } from "./assistant-view"
-import { BUILTIN_ASSISTANTS } from "@/lib/builtin-assistants"
+import { useBuiltinAssistants } from "@/lib/tenant-limits/hooks"
 import { TenantView } from "@/features/analytics/components/tenant-view"
 import { can } from "@/lib/permissions"
 import { getRouteApi } from "@tanstack/react-router"
@@ -40,6 +40,7 @@ export function AnalyticsPage() {
   const navigate = route.useNavigate()
   const range = search.range ?? DEFAULT_RANGE
   const assistants = useAssistants()
+  const builtins = useBuiltinAssistants()
   const pickerId = useId()
   // Sekme / görünüm değişince sayfa başa atlamaz (yalnızca adres güncellenir)
   const go = (next: Partial<z.infer<typeof searchSchema>>) =>
@@ -87,9 +88,9 @@ export function AnalyticsPage() {
           >
             <NativeSelectOption value="">{t("Tüm kurum")}</NativeSelectOption>
             <optgroup label={t("Yerleşik")}>
-              {BUILTIN_ASSISTANTS.map((b) => (
+              {builtins.map((b) => (
                 <NativeSelectOption key={b.slug} value={b.slug}>
-                  {t(b.key)}
+                  {b.name}
                 </NativeSelectOption>
               ))}
             </optgroup>
@@ -116,7 +117,7 @@ export function AnalyticsPage() {
           slug={search.assistant}
           range={range}
           assistantId={assistants.data?.find((a) => a.slug === search.assistant)?.id}
-          avatar={assistants.data?.find((a) => a.slug === search.assistant)?.avatar ?? null}
+          avatar={[...builtins, ...(assistants.data ?? [])].find((a) => a.slug === search.assistant)?.avatar ?? null}
           isOwner={can(me, "conversations.insights.manage")}
           onOutcome={(kind) =>
             void navigate({

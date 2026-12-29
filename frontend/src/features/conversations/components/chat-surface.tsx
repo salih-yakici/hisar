@@ -5,7 +5,7 @@ import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
 import { useOpenConversation } from "@/lib/chat/hooks"
 import { chatImages } from "@/lib/chat/images"
-import { useProjectsEnabled } from "@/lib/tenant-limits/hooks"
+import { useGeneralIdentity, useProjectsEnabled } from "@/lib/tenant-limits/hooks"
 import { lostProject } from "@/features/conversations/project-access"
 import { parseTarget } from "@/features/conversations/target"
 import type { ChatSettings } from "@/features/conversations/types"
@@ -58,17 +58,18 @@ export function ChatSurface({
   }) {
   const { t } = useTranslation()
   const projectsOn = useProjectsEnabled()
+  const identity = useGeneralIdentity()
   const target = parseTarget(value)
   const current = target.kind === "assistant" ? assistants.find((a) => a.id === target.id) : undefined
   const speakerName =
     target.kind === "general"
-      ? t("Genel asistan")
+      ? identity.name
       : target.kind === "collection"
         ? t("Doküman asistanı")
         : (current?.name ?? t("Asistan"))
   const speakerAvatar = (size: "sm" | "md" | "xl") => (
     <AssistantAvatar
-      avatar={current?.avatar}
+      avatar={target.kind === "general" ? identity.avatar : current?.avatar}
       seed={
         target.kind === "general"
           ? GENERAL_ASSISTANT
@@ -91,7 +92,7 @@ export function ChatSurface({
     start: startCall,
     orb: speakerAvatar("xl"),
     title:
-      target.kind === "general"
+      target.kind === "general" && !identity.given
         ? t("Genel asistanla sesli görüşme")
         : t("{{name}} ile sesli görüşme", { name: speakerName }),
     note:

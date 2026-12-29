@@ -6,6 +6,7 @@ import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { TargetCombobox, type TargetOption } from "./target-combobox"
 import { GENERAL_VALUE } from "@/features/conversations/target"
 import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
+import { useGeneralIdentity } from "@/lib/tenant-limits/hooks"
 
 export interface PickerAssistant {
   id: string
@@ -33,16 +34,17 @@ export function TargetPicker({
   onPick: (value: string) => void
 }) {
   const { t } = useTranslation()
+  const general = useGeneralIdentity()
   const options: TargetOption[] = [
     ...(generalEnabled
       ? [
           {
             value: GENERAL_VALUE,
-            label: t("Genel asistan"),
+            label: general.name,
             hint: generalDocuments
               ? t("Yazı, özet, çeviri; kurum belge bağladıysa erişebildiklerinde de arar")
               : t("Yazı, özet, çeviri; kurum belgelerine bağlı değil"),
-            avatar: <AssistantAvatar seed={GENERAL_ASSISTANT} name={t("Genel asistan")} size="sm" />,
+            avatar: <AssistantAvatar avatar={general.avatar} seed={GENERAL_ASSISTANT} name={general.name} size="sm" />,
           },
         ]
       : []),

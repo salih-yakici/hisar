@@ -1,6 +1,6 @@
 /** Görüşme analitiği › genel sohbetin sesli görüşmesi (GSA): yerleşik asistan ham ad (`general-assistant`) yerine
  * "Genel asistan" adıyla listede, ayrıntıda ve asistan süzgecinde görünür. */
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { VoiceCallDetail } from "@/features/analytics/types"
@@ -88,5 +88,25 @@ describe("Görüşme analitiği › genel asistan", () => {
     stubApi({ "/assistants": [], "/voice/calls/summary": callStats(), "/voice/calls": PENDING })
     await renderRoute("/analytics/calls", ADMIN)
     expect(await screen.findByRole("option", { name: "Genel asistan" })).toHaveValue("general-assistant")
+  })
+
+  it("kurum ad verdiyse listede, ayrıntıda ve süzgeçte o ad (IKK)", async () => {
+    const reads = {
+      "/tenants/me": { general_assistant: true, general_assistant_name: "Ada", limits: {} },
+      "/assistants": [],
+      "/voice/calls": { items: [ROW], total: 1, retention_days: 30 },
+      "/voice/calls/summary": callStats(),
+      [`/voice/calls/${CALL_ID}`]: DETAIL,
+    }
+    stubApi(reads)
+    const { router } = await renderRoute(`/analytics/calls/list?call=${CALL_ID}`, ADMIN)
+    const list = await screen.findByRole("list", { name: "Görüşmeler" })
+    await waitFor(() => expect(within(list).getByRole("button", { pressed: true })).toHaveTextContent("Ada"))
+    await router.navigate({ to: "/analytics/calls" })
+    expect(await screen.findByRole("option", { name: "Ada" })).toHaveValue("general-assistant")
+    await router.navigate({ to: "/analytics/calls/$callId", params: { callId: CALL_ID } })
+    expect(await screen.findByText("Ali izin sordu.")).toBeInTheDocument()
+    expect(screen.getAllByText(/Ada/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Genel asistan/)).toBeNull()
   })
 })

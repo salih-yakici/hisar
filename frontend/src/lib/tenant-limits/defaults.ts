@@ -28,6 +28,8 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   presentation_templates_per_tenant: 10,
   presentation_template_max_bytes: 20971520,
   presentation_logo_max_bytes: 2097152,
+  // Kurum logosu (IKK): kurulum ve Ayarlar › Kurum; yanıtta ek alan
+  tenant_logo_max_bytes: 2097152,
   // Kurumda sunum hazırlama (GY 9e, K4): 1 açık; sihirbaz kartı ve genel sohbet notu okur
   presentations_allowed: 1,
   // Sohbette resim (GR, K4): 1 açık; Ayarlar › Kurum anahtarı ve sohbet ek notu okur

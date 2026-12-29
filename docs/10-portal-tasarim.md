@@ -142,7 +142,9 @@ Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
 - **Güvenlik bandı** başlığı yalnızca "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
 - **Marka (TL 2026-11-12):** kamuya açık ad **Fabreon**; işaret "Katman-F" (gece laciverti, turkuaz kenarlı karoda soldan hizalı, kısalan üç çubuk; üstten alta lime, turkuaz, magenta; ADR-090 Ek 5), yazı Inter 600. Karşılama sayfası, portal ve operatör konsolu (kenar çubuğu, sekme başlığı
   "… · Fabreon", favicon, görünen metinler) ve Keycloak ekranları; teknik adlar (API başlıkları, kod, realm kimliği)
-  Hisar kalır (ADR-090 ek 3).
+  Hisar kalır (ADR-090 ek 3). **Kurum logosu (IKK):** portalda kurumun logosu varsa menünün üstünde logo ve kurum adı,
+  altında küçük "Fabreon"; yoksa (ve sohbet izni olmayan rolde) işaret, "Fabreon" ve altında kurum adı. Operatör
+  konsolu değişmez.
 - **Alt bölümler (sections/, Motion):** kart dizisi yok, her bölümün kendi görseli. Bölümler sırayla üç zemin tonu alır
   (turkuaz · mor · lacivert; `sections/tones.css`), her geçişte üst kenarda kavisli ışık çizgisi yeni bölüme geçildiğini
   gösterir (KT).
@@ -543,6 +545,10 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   ve hatırlanan silinmez. Hatırlanan asistan artık yoksa varsayılan asistanın boş sohbeti açılır; koleksiyon hedefi de
   öyle, ama konuşması duruyorsa konuşma okunur. Hatırlanan yalnız kimliklerdir; sekme kapanınca, çıkışta ve sekmede
   başka kullanıcı girince silinir.
+- **Asistanın adı (IKK):** kurum genel asistana ad ve simge verdiyse ("/tenants/me") ekranda onlar: boş sohbette simge,
+  "Merhaba, ben <ad>" ve "Sana nasıl yardım edebilirim?"; kiminle seçicisi, "<ad> yazıyor…", sesli görüşme başlığı,
+  analitik ve koşu süzgeçleri de o adla. Verilmemişse "Genel asistan" ve yerleşik simge. Erişilebilir ad yapay zekâ
+  olduğunu söylemeye devam eder.
 - **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi (genel asistanda yok, SBN), yazma
   alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
   yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; içinde yalnızca ekle, mikrofon, sesli görüşme ve gönder.

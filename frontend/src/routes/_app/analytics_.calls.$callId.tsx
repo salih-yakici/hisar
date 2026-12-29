@@ -14,7 +14,7 @@ import { useCall } from "@/features/analytics/hooks/use-calls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
 import { can } from "@/lib/permissions"
-import { BUILTIN_ASSISTANTS } from "@/lib/builtin-assistants"
+import { useBuiltinAssistants } from "@/lib/tenant-limits/hooks"
 
 export const Route = createFileRoute("/_app/analytics_/calls/$callId")({ component: CallPage })
 
@@ -22,10 +22,7 @@ export const Route = createFileRoute("/_app/analytics_/calls/$callId")({ compone
 function CallPage() {
   const { t } = useTranslation()
   // Yerleşik asistanın okunur adı (genel sohbette sesli görüşme, GSA)
-  const builtinName = (slug: string) => {
-    const builtin = BUILTIN_ASSISTANTS.find((b) => b.slug === slug)
-    return builtin ? t(builtin.key) : undefined
-  }
+  const builtins = useBuiltinAssistants()
   useDocumentTitle(t("Sesli görüşme"))
   const { callId } = Route.useParams()
   const me = useMe()
@@ -67,7 +64,7 @@ function CallPage() {
           call={call.data}
           assistantName={
             assistants.data?.find((a) => a.slug === call.data.assistant)?.name ??
-            builtinName(call.data.assistant) ??
+            builtins.find((b) => b.slug === call.data.assistant)?.name ??
             call.data.assistant
           }
         />

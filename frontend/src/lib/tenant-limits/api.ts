@@ -3,6 +3,7 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { API_BASE } from "@/lib/auth-urls"
 import type { components } from "@/lib/api-types.gen"
 
 export const tenantMeKeys = {
@@ -15,3 +16,6 @@ export const tenantQueryOptions = queryOptions({
   queryKey: tenantMeKeys.me,
   queryFn: ({ signal }) => api.get<TenantMe>("/tenants/me", { signal }),
 })
+
+/** Kurum logosunun adresi (IKK). Yol her kurumda aynı: sürüm adreste, başka kurumun önbellekteki logosu gelmez. */
+export const tenantLogoUrl = (version: string) => `${API_BASE}/tenants/me/logo.webp?v=${encodeURIComponent(version)}`

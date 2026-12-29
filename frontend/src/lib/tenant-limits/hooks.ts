@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
+import { useTranslation } from "react-i18next"
 
-import { tenantQueryOptions } from "./api"
+import { BUILTIN_ASSISTANTS, GENERAL_ASSISTANT } from "@/lib/builtin-assistants"
+import { tenantLogoUrl, tenantQueryOptions } from "./api"
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "./defaults"
 
 /** Kurumun kısıtları (`/tenants/me` limits): yüklenene kadar önerilen varsayılan (`defaults.ts`). */
@@ -34,4 +36,28 @@ export function useProjectsEnabled(): boolean {
   const generalAssistant = useQuery(tenantQueryOptions).data?.general_assistant
   const max = useTenantLimits().projects_per_user
   return generalAssistant === true && max > 0
+}
+
+/** Kurumun genel asistana verdiği ad ve simge (IKK). Ad verilmemişse (ya da kurum yüklenmeden) `given` yok, `name`
+ * "Genel asistan"; simge yoksa yerleşik simge. */
+export function useGeneralIdentity(): { name: string; given?: string; avatar: string | null } {
+  const { t } = useTranslation()
+  const tenant = useQuery(tenantQueryOptions).data
+  const given = tenant?.general_assistant_name ?? undefined
+  return { name: given ?? t("Genel asistan"), given, avatar: tenant?.general_assistant_avatar ?? null }
+}
+
+/** Yerleşik asistanlar, ekrandaki adlarıyla (süzgeç ve ayrıntı); genel asistan kurumun verdiği ad ve simgeyle. */
+export function useBuiltinAssistants(): { slug: string; name: string; avatar: string | null }[] {
+  const { t } = useTranslation()
+  const { name, avatar } = useGeneralIdentity()
+  return BUILTIN_ASSISTANTS.map(({ slug, key }) =>
+    slug === GENERAL_ASSISTANT ? { slug, name, avatar } : { slug, name: t(key), avatar: null }
+  )
+}
+
+/** Kurum logosunun adresi; logo yoksa ya da kurum yüklenmeden undefined. */
+export function useTenantLogoUrl(): string | undefined {
+  const version = useQuery(tenantQueryOptions).data?.logo
+  return version ? tenantLogoUrl(version) : undefined
 }

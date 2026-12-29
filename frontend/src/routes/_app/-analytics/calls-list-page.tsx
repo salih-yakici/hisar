@@ -25,7 +25,7 @@ import { nonNullValues } from "@/lib/enum-map"
 import { oneOf } from "@/lib/lookup"
 import { formatNumber } from "@/lib/format"
 import { can } from "@/lib/permissions"
-import { BUILTIN_ASSISTANTS } from "@/lib/builtin-assistants"
+import { useBuiltinAssistants } from "@/lib/tenant-limits/hooks"
 import { getRouteApi } from "@tanstack/react-router"
 
 const route = getRouteApi("/_app/analytics_/calls/list")
@@ -62,6 +62,7 @@ export function CallsListPage() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const assistants = useAssistants()
+  const builtins = useBuiltinAssistants()
   const range = search.range ?? DEFAULT_RANGE
   const { start, end } = rangeFor(range)
   const stats = useCallStats(
@@ -83,10 +84,7 @@ export function CallsListPage() {
     )
   }
   // Yerleşik asistanlar da (genel sohbette sesli görüşme, GSA): ham ad yerine okunur ad
-  const names = [
-    ...BUILTIN_ASSISTANTS.map((b) => ({ slug: b.slug, name: t(b.key) })),
-    ...(assistants.data ?? []).map((a) => ({ slug: a.slug, name: a.name })),
-  ]
+  const names = [...builtins, ...(assistants.data ?? []).map((a) => ({ slug: a.slug, name: a.name }))]
   const chips: FilterChip[] = [
     ...(search.check
       ? [
