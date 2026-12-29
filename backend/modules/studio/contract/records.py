@@ -285,7 +285,7 @@ class GeneralSwitch(StrEnum):
     USER_MEMORY = "user_memory"       # kişisel bellek (kullanıcı ayrıca açar)
     WEB_SEARCH = "web_search"         # web araması (kurumun web araması izniyle birlikte)
     PLAN_MODE_ALLOWED = "plan_mode_allowed"   # plan modu (açık: "Gerektiğinde" kipi; göç 0123)
-    CHARTS = "charts"                 # grafik (`chart` biçim skill'i; göç 0124)
+    CHARTS = "charts"                 # grafik (`chart` görev skill'i; göç 0124)
     PRESENTATIONS = "presentations"   # sunum (araç ve `presentation` skill'i, kurum sunum kısıtıyla birlikte; göç 0124)
     VOICE_CALL = "voice_call"         # sesli görüşme (ses bileti genel hedefle; göç 0127, varsayılan kapalı)
 

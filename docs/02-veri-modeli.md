@@ -606,7 +606,7 @@ CREATE TABLE tenant_general_assistant (           -- RLS + FORCE, hisar_ro kapal
   code_exec bool DEFAULT true, file_upload bool DEFAULT true, documents bool DEFAULT true,
   user_memory bool DEFAULT true, web_search bool DEFAULT false,
   plan_mode_allowed bool DEFAULT true,             -- GY göç B (0123): genel sohbette plan modu ("Gerektiğinde")
-  charts bool DEFAULT true,                        -- GY göç C (0124): genel sohbette grafik (`chart` biçim skill'i)
+  charts bool DEFAULT true,                        -- GY göç C (0124): genel sohbette grafik (`chart` görev skill'i)
   presentations bool DEFAULT true,                 -- GY göç C (0124): genel sohbette sunum (kurum sunum kısıtıyla)
   reasoning_effort text NULL CHECK (IN none, minimal, low, medium, high, xhigh, max),
                                                    -- RE (0125): genel sohbetin düşünme seviyesi (`ReasoningEffort`);
