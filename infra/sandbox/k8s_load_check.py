@@ -47,6 +47,8 @@ THINK_S = 3.0                        # iki kod çağrısı arasındaki "model d�
 WAITERS_WAIT_S = 30.0                # alanlar doluyken bekleyenlerin süresi (yoklama yükü ölçülür)
 RECOVER_S = 120.0                    # kabul: çökmeden sonra yeni mesaj en geç bu kadar sonra çalışır
 FILL_TIMEOUT_S = 400.0
+BURST_ROUNDS, BURST, BURST_FREE = 5, 8, 3      # sınıra bu kadar yer kalmışken birden gelen iş
+BURST_REFUSE_S = 5.0                 # yer bulamayan açma isteği en geç bu sürede "sınır dolu" alır, sıraya döner
 BROKEN_OPEN_MAX_S = 70.0             # açılışın üst süresi 60 sn + istek payı
 FAST_S = 1.0
 BROKEN_CPU = 1                       # sınır, şablonun CPU isteğinden (50m) küçük: denetleyici pod'u hiç kuramaz
@@ -294,7 +296,46 @@ async def isolation(env: Lab, events: Events) -> None:
     events.take()
 
 
-# --- 3. çökme ---------------------------------------------------------------------------------------------------------
+# --- 3. sınıra yakınken toplu istek -----------------------------------------------------------------------------------
+
+async def burst(env: Lab, events: Events) -> None:
+    """Sayıp açmak arasında başkası da açabilir: fazlası pod kotasına takılıp ~54 sn sonra düşmez, sıraya döner."""
+    free = min(BURST_FREE, env.open_max - 1)
+    print(f"\n# Sınıra yakınken: {env.open_max - free}/{env.open_max} alan açıkken birden {BURST} iş", flush=True)
+    held = [env.tools() for _ in range(env.open_max - free)]
+
+    async def short() -> str:
+        tools = env.tools()
+        try:
+            out = await once(tools, "print('acik')")
+            await asyncio.sleep(THINK_S)
+            return out
+        finally:
+            await tools.close()
+
+    try:
+        outs = await asyncio.gather(*(once(t, "print('acik')") for t in held))
+        expect("boşta duran alanlar açıldı", ok=all("acik" in o for o in outs), detail=len(outs))
+        env.sandbox.take()
+        events.take()
+        for turn in range(BURST_ROUNDS):
+            started = time.monotonic()
+            outs = await asyncio.gather(*(short() for _ in range(BURST)))
+            took, opens = time.monotonic() - started, env.sandbox.take()
+            bad = [o for o in outs if "acik" not in o]
+            refused = opens.pop("sandbox_busy", [])
+            failed = sum(len(times) for code, times in opens.items() if code != "açıldı")
+            expect(f"{turn + 1}. tur: hepsi bitti, düşen açılış yok", ok=not bad and not failed,
+                   detail=f"{took:.0f} sn; {failed} düşen açılış" + (f"; {bad[0][:80]}" if bad else ""))
+            expect(f"{turn + 1}. tur: fazlası hızla sıraya döndü", ok=max(refused, default=0.0) <= BURST_REFUSE_S,
+                   detail=f"{len(refused)} 'sınır dolu'; {spread(refused)}")
+            measured("  açma isteği: açıldı", spread(opens.get("açıldı", [])))
+    finally:
+        await asyncio.gather(*(t.close() for t in held))
+    events.take()
+
+
+# --- 4. çökme ---------------------------------------------------------------------------------------------------------
 
 async def _hold(tenant: uuid.UUID, jobs: int, run: str, line: socket.socket) -> None:
     """Çocuk süreç: bütün alanları açar, işaretle birlikte çalışma yerlerini de doldurur, öldürülmeyi bekler."""
@@ -380,7 +421,7 @@ def crash(tenant: uuid.UUID, jobs: int, run: str, events: Events) -> None:
     events.take()
 
 
-# --- 4. bozuk açılış --------------------------------------------------------------------------------------------------
+# --- 5. bozuk açılış --------------------------------------------------------------------------------------------------
 
 async def broken(env: Lab, events: Events) -> None:
     print("\n# Bozuk açılış: pod hiç kurulamıyor", flush=True)
@@ -418,6 +459,7 @@ def main(argv: list[str]) -> int:
     log.propagate = False
     in_lab(tenant, jobs, run, lambda env: load(env, events))
     in_lab(tenant, jobs, run, lambda env: isolation(env, events))
+    in_lab(tenant, jobs, run, lambda env: burst(env, events))
     crash(tenant, jobs, run, events)
     in_lab(tenant, jobs, run, lambda env: broken(env, events))
     print(f"\n{sum(results)}/{len(results)} beklenen sonuç (kurum {tenant})", flush=True)
