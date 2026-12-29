@@ -8,9 +8,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from hisar_core.objectstore import S3Bucket
+from hisar_core.errors import AppError
+from hisar_core.objectstore import S3Bucket, StorageError
 from modules.harness.ports import GeneratedFile
 from modules.platform.contract import AuditLogFor
+from modules.sandbox.contract import workspace_key
 
 
 def attachment_prefix(tenant_id: UUID) -> str:
@@ -58,3 +60,19 @@ class S3FileStore:
         if not key.startswith("generated/") or ".." in key:
             return None
         return await self._b.get(key)
+
+    async def read_workspace(self, tenant_id: UUID, conversation_id: UUID) -> bytes | None:
+        try:
+            return await self._b.get(workspace_key(tenant_id, conversation_id))
+        except StorageError as exc:
+            raise _unavailable(exc) from exc
+
+    async def save_workspace(self, tenant_id: UUID, conversation_id: UUID, data: bytes) -> None:
+        try:
+            await self._b.put(workspace_key(tenant_id, conversation_id), data, "application/gzip")
+        except StorageError as exc:
+            raise _unavailable(exc) from exc
+
+
+def _unavailable(exc: StorageError) -> AppError:
+    return AppError("storage_unavailable", 502, f"Depolama hatası: {exc.code}")

@@ -220,29 +220,6 @@ class UserTokens(Protocol):
     async def month_tokens(self, tenant_id: UUID, subject: str, since: datetime) -> int: ...
 
 
-@dataclass(frozen=True)
-class GeneratedFile:
-    id: UUID
-    name: str
-    size: int
-    content_type: str
-
-
-class FileStore(Protocol):
-    """Sandbox dosyaları (göç 0038): ham ek okunur (yalnızca kiracının öneki), üretilen dosya yazılır + kaydedilir."""
-
-    async def read_attachment(self, tenant_id: UUID, key: str) -> bytes | None: ...
-
-    async def save_generated(self, tenant_id: UUID, user: str, assistant_slug: str, name: str, data: bytes,
-                             content_type: str, ttl_days: int, run_id: UUID | None = None) -> GeneratedFile: ...
-
-    async def run_files(self, tenant_id: UUID, run_id: UUID) -> list[GeneratedFile]:
-        """Koşunun teslim edilmiş, süresi dolmamış dosyaları (kurtarma, CY)."""
-        ...
-
-    async def read_generated(self, key: str) -> bytes | None: ...
-
-
 # --- Çalıştırma API'si (ADR-046) -----------------------------------------------------------------------------------
 class RunStore(Protocol):
     """Çalıştırma API'si koşuları (göç 0055 `runs`): kiracı süzgeçli; yalnızca başlatan anahtarın izi (key_ref)

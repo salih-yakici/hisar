@@ -76,35 +76,39 @@ return 1
 
 
 class RedisGate:
-    def __init__(self, redis: Redis, clock: Callable[[], float] = time.time) -> None:
-        """`clock`: kira skorlarının saati (duvar saati; kopyalar arasında ortak)."""
-        self._r, self._clock = redis, clock
+    def __init__(self, redis: Redis, clock: Callable[[], float] = time.time, space: str = "gate") -> None:
+        """`clock`: kira skorlarının saati (duvar saati; kopyalar arasında ortak). `space`: anahtar ad alanı; koşu
+        kapısından ayrı kapılar (kod çalıştırma, CAK) `gate:` altında kendi adıyla (Redis yetkisi `~gate:*`)."""
+        self._r, self._clock, self._space = redis, clock, space
         self._enter = redis.register_script(_ENTER)
         self._renew = redis.register_script(_RENEW)
         self._leave = redis.register_script(_LEAVE)
         self._join = redis.register_script(_JOIN)
         self._cancel = redis.register_script(_CANCEL)
 
+    def _name(self, kind: str, tenant_id: UUID) -> str:
+        return f"{self._space}:{kind}:{tenant_id}"
+
     async def enter(self, tenant_id: UUID, limit: int) -> str | None:
         lease = secrets.token_hex(8)
-        entered = await _run(self._enter, [_key(tenant_id)], [limit, self._clock(), LEASE_S, lease])
+        entered = await _run(self._enter, [self._name("l", tenant_id)], [limit, self._clock(), LEASE_S, lease])
         return lease if entered else None
 
     async def join(self, tenant_id: UUID, limit: int, ticket: str) -> int:
-        return int(await _run(self._join, [_key(tenant_id), _wait(tenant_id), _beat(tenant_id)],
+        return int(await _run(self._join, [self._name(kind, tenant_id) for kind in "lwb"],
                               [limit, self._clock(), LEASE_S, ticket, BEAT_S]))
 
     async def cancel(self, tenant_id: UUID, ticket: str) -> None:
-        await self._cancel(keys=[_wait(tenant_id), _beat(tenant_id)], args=[ticket])
+        await self._cancel(keys=[self._name("w", tenant_id), self._name("b", tenant_id)], args=[ticket])
 
     async def renew(self, tenant_id: UUID, lease: str) -> bool:
-        return bool(await _run(self._renew, [_key(tenant_id)], [lease, self._clock(), LEASE_S]))
+        return bool(await _run(self._renew, [self._name("l", tenant_id)], [lease, self._clock(), LEASE_S]))
 
     async def leave(self, tenant_id: UUID, lease: str) -> None:
         """İptal edilmiş kapsamda da tamamlanır (`CancelScope(shield=True)`, ADR-050): istemci koptuğunda Starlette
         isteği anyio ile iptal eder, korumasız Redis çağrısı yarıda kalırdı."""
         with anyio.CancelScope(shield=True):
-            await self._leave(keys=[_key(tenant_id)], args=[lease])
+            await self._leave(keys=[self._name("l", tenant_id)], args=[lease])
 
 
 async def _run(script: AsyncScript, keys: list[str], args: list[str | int | float]) -> Any:
@@ -114,10 +118,6 @@ async def _run(script: AsyncScript, keys: list[str], args: list[str | int | floa
 
 def _key(tenant_id: UUID) -> str:
     return f"gate:l:{tenant_id}"           # eski sayaç (`gate:<kiracı>`, dize) ile tür çakışmasın
-
-
-def _wait(tenant_id: UUID) -> str:
-    return f"gate:w:{tenant_id}"
 
 
 def _beat(tenant_id: UUID) -> str:

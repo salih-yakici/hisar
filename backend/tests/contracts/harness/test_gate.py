@@ -25,12 +25,13 @@ class Clock:
         return self.now
 
 
-@pytest.fixture(params=["sahte", "redis"])
+@pytest.fixture(params=["sahte", "redis", "redis-kod"])
 def gate(request):
     clock = Clock()
     if request.param == "sahte":
         return ConcurrencyGate(clock), clock
-    return RedisGate(request.getfixturevalue("redis"), clock), clock
+    redis = request.getfixturevalue("redis")
+    return (RedisGate(redis, clock, space="gate:code") if request.param == "redis-kod" else RedisGate(redis, clock)), clock
 
 
 async def test_heartbeat_keeps_lease_and_silent_lease_drops_after_its_term(gate):
@@ -47,6 +48,16 @@ async def test_heartbeat_keeps_lease_and_silent_lease_drops_after_its_term(gate)
     assert other and other != lease                         # süresi dolan kira düştü, yer açıldı
     assert not await gate.renew(tenant, lease)              # düşen kira geri gelmez
     await gate.leave(tenant, other)
+
+
+async def test_two_spaces_of_the_same_key_do_not_share_places(redis):
+    """Kod kapıları asistan kapısından ayrı ad alanında (CAK): aynı kurum anahtarı ötekinin yerini tüketmez."""
+    tenant = uuid.uuid4()
+    agent, code = RedisGate(redis), RedisGate(redis, space="gate:code")
+    held = await agent.enter(tenant, 1)
+    assert held and await code.enter(tenant, 1) and await agent.enter(tenant, 1) is None
+    await agent.leave(tenant, held)
+    assert await code.enter(tenant, 1) is None and await agent.join(tenant, 1, "b") == 0
 
 
 async def test_leave_removes_only_its_own_lease(gate):

@@ -14,9 +14,7 @@ from modules.harness.ports.core import Claimed as Claimed
 from modules.harness.ports.core import DocumentInfo as DocumentInfo
 from modules.harness.ports.core import DocumentText as DocumentText
 from modules.harness.ports.core import ExecOutcome as ExecOutcome
-from modules.harness.ports.core import FileStore as FileStore
 from modules.harness.ports.core import Gate as Gate
-from modules.harness.ports.core import GeneratedFile as GeneratedFile
 from modules.harness.ports.core import GeneratedFiles as GeneratedFiles
 from modules.harness.ports.core import HarnessScope as HarnessScope
 from modules.harness.ports.core import Library as Library
@@ -46,6 +44,8 @@ from modules.harness.ports.core import Webhooks as Webhooks
 from modules.harness.ports.core import WebhookSender as WebhookSender
 from modules.harness.ports.core import WebhookSettings as WebhookSettings
 from modules.harness.ports.core import run_job as run_job
+from modules.harness.ports.files import FileStore as FileStore
+from modules.harness.ports.files import GeneratedFile as GeneratedFile
 from modules.harness.ports.memory import PREF_GENERAL_CHAT as PREF_GENERAL_CHAT
 from modules.harness.ports.memory import PREF_OFF as PREF_OFF
 from modules.harness.ports.memory import PREF_REASONING as PREF_REASONING
