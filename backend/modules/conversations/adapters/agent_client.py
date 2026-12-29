@@ -72,7 +72,7 @@ class AgentServiceClient:
                 elif part.event == "custom" and payload is not None and payload.get("type") == "step":
                     yield ChatProgress(_step(payload, str(payload.get("tool", ""))))
                 elif part.event == "custom" and payload is not None and payload.get("type") == "queued":
-                    yield ChatQueued(int(payload.get("position") or 1))
+                    yield _queued(payload)
                 elif part.event == "custom" and payload is not None and payload.get("type") == "step_started":
                     if isinstance(payload.get("status"), str) and payload["status"].strip():
                         yield ChatStatus(payload["status"].strip())
@@ -137,6 +137,13 @@ def _summary(meta: dict[str, Any]) -> dict[str, Any]:
 def _problems(meta: dict[str, Any]) -> tuple[str, ...]:
     raw = _arr(_obj(meta.get("context")).get("problems"))
     return tuple(str(p)[:40] for p in raw[:50] if isinstance(p, str))
+
+
+def _queued(payload: dict[str, Any]) -> ChatQueued:
+    """Konum 0 "sıra geldi"dir (CAK), alanın yokluğu 1 sayılır; `reason` yoksa asistan sırası."""
+    position: object = payload.get("position")
+    reason: object = payload.get("reason")
+    return ChatQueued(position if isinstance(position, int) else 1, reason if isinstance(reason, str) else None)
 
 
 def _object(value: object) -> dict[str, Any] | None:

@@ -2,13 +2,16 @@
 done (ChatOut), error.
 
 İlk olay yanıt başlamadan beklenir: doğrulama, sınır ve agent-service'in açılış hataları normal HTTP
-hata yanıtı olur; akış başladıktan sonraki hata `error` olayıdır.
+hata yanıtı olur; akış başladıktan sonraki hata `error` olayıdır. Olay gelmeden `SILENCE_S` geçerse yanıt başlar ve
+veri gelene kadar aynı aralıkla yorum satırı gider (`paced`, CAK): aradaki vekil sessiz bağlantıyı kesmesin.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import aclosing
 
 from fastapi.responses import StreamingResponse
 
@@ -45,6 +48,8 @@ def step_out(s: ChatStep) -> ChatStepOut:
     return ChatStepOut.of(s, steps=[step_out(c) for c in s.children])
 
 
+SILENCE_S = 15
+SILENCE = b": bekliyor\n\n"          # sabit SSE yorumu: olay değil, istemci atlar
 _HEADERS = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}
 
 
@@ -55,6 +60,8 @@ def _encode(event: ChatEvent) -> bytes:
         payload = {"type": "step", **step_out(event.step).model_dump(mode="json", exclude_none=True)}
     elif isinstance(event, ChatQueued):
         payload = {"type": "queued", "position": event.position}
+        if event.reason is not None:            # asistan sırasında alan yok (biçim değişmez)
+            payload["reason"] = event.reason
     elif isinstance(event, ChatStatus):
         payload = {"type": "status", "text": event.text}
     else:
@@ -62,14 +69,47 @@ def _encode(event: ChatEvent) -> bytes:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
 
 
+async def paced(events: AsyncIterator[ChatEvent]) -> AsyncIterator[ChatEvent | None]:
+    """Olaylar; `SILENCE_S` boyunca olay yoksa None (çağıran `SILENCE` yazar). İlk olay burada beklenir: ondan önceki
+    hata çağırana yükselir ve normal HTTP yanıtı olur."""
+    beats = _beats(events)
+    first = await anext(beats)
+
+    async def rest() -> AsyncIterator[ChatEvent | None]:
+        async with aclosing(beats):
+            yield first
+            async for event in beats:
+                yield event
+    return rest()
+
+
+async def _beats(events: AsyncIterator[ChatEvent]) -> AsyncGenerator[ChatEvent | None]:
+    pending: asyncio.Future[ChatEvent] | None = None
+    try:
+        while True:
+            pending = pending or asyncio.ensure_future(anext(events))
+            done, _ = await asyncio.wait({pending}, timeout=SILENCE_S)
+            if not done:
+                yield None
+                continue
+            ready, pending = pending, None
+            try:
+                event = ready.result()
+            except StopAsyncIteration:
+                return
+            yield event
+    finally:
+        if pending is not None:             # istemci koptu: süren çağrı da iptal edilir
+            pending.cancel()
+
+
 async def sse_response(events: AsyncIterator[ChatEvent]) -> StreamingResponse:
-    first = await anext(events)
+    beats = await paced(events)
 
     async def body() -> AsyncIterator[bytes]:
-        yield _encode(first)
         try:
-            async for event in events:
-                yield _encode(event)
+            async for event in beats:
+                yield SILENCE if event is None else _encode(event)
         except AppError as exc:
             error: dict[str, object] = {"type": "error", "code": exc.code, "message": exc.message}
             if exc.details:

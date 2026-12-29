@@ -134,6 +134,15 @@ async def test_stream_maps_parts_and_final_values_is_authoritative():
     assert final.sources[0].document_id == D and final.usage.completion_tokens == 3
 
 
+@pytest.mark.parametrize("payload,expected", [
+    ({"position": 0, "reason": "code"}, ChatQueued(0, "code")), ({"position": 2, "reason": "code"}, ChatQueued(2, "code")),
+    ({"position": 0}, ChatQueued(0)), ({}, ChatQueued(1)), ({"position": None, "reason": None}, ChatQueued(1))])
+async def test_queue_event_keeps_zero_and_reason(payload, expected):
+    """CAK: 0 = sıra geldi (1'e dönmez); alanın yokluğu 1 sayılır."""
+    parts = [StreamPart("custom", {"type": "queued", **payload}), StreamPart("values", VALUES)]
+    assert (await _drain(AgentServiceClient(StubRuns(parts=parts)).stream("sk", "a", MSGS, {})))[0] == expected
+
+
 @pytest.mark.parametrize("parts,code", [
     ([StreamPart("messages", [{"content": "a"}, {}]), StreamPart("error", {"error": "content_blocked",
                                                                           "message": "koruma"})], "content_blocked"),

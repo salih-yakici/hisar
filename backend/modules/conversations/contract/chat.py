@@ -133,8 +133,10 @@ class ChatProgress:
 
 @dataclass(frozen=True)
 class ChatQueued:
-    """Akışta kurumun kapısı dolu, koşu sırada (ADR-087): sıradaki yer; sıra gelince koşu kendiliğinden başlar."""
+    """Akışta sıra (ADR-087): sıradaki yer; sıra gelince koşu kendiliğinden sürer. `reason` yoksa kurumun asistan
+    kapısı, "code" kod çalıştırma sırası (CAK; orada 0 = sıra geldi)."""
     position: int
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -144,6 +146,24 @@ class ChatStatus:
 
 
 ChatEvent = ChatDelta | ChatProgress | ChatQueued | ChatStatus | ChatAnswer   # son olay her zaman ChatAnswer
+
+
+async def single_answer(answer: ChatAnswer) -> AsyncIterator[ChatEvent]:
+    """Hazır cevap akış biçiminde: metin tek parça, ardından cevabın kendisi."""
+    if answer.answer:
+        yield ChatDelta(answer.answer)
+    yield answer
+
+
+async def whole_answer(events: AsyncIterator[ChatEvent]) -> AsyncIterator[ChatEvent]:
+    """Akışı kapalı asistanın iç akışı (CAK): yalnız sıra olayı geçer, cevap sonda yetkili hâliyle tek parça gelir;
+    ara metin, adım ve durum satırı çıkmaz."""
+    async for event in events:
+        if isinstance(event, ChatQueued):
+            yield event
+        elif isinstance(event, ChatAnswer):
+            async for part in single_answer(event):
+                yield part
 
 
 def clean_messages(messages: list[ChatMessage], max_chars: int = MAX_CONTENT) -> list[ChatMessage]:

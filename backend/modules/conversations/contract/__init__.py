@@ -24,6 +24,8 @@ from modules.conversations.contract.chat import (
     NotFound,
     PendingActionInfo,
     clean_messages,
+    single_answer,
+    whole_answer,
 )
 from modules.conversations.contract.images import (
     IMAGES_PREFIX,
@@ -178,6 +180,8 @@ __all__ = [
     "owned_by",
     "person_images_prefix",
     "person_segment",
+    "single_answer",
     "tenant_images_prefix",
     "tenant_of",
+    "whole_answer",
 ]
