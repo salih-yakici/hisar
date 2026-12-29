@@ -118,6 +118,9 @@ class BrowserTools:
         """Koşu bitince oturum kapanır (pod silinir; tarayıcı durumu gider). `keep`: koşu onayda durdu — konuşmaya
         bağlı tarayıcı süresi (sandbox oturum ömrü) dolana kadar açık kalır, karar gelince aynı sayfadan sürer."""
         if self._session is not None and not (keep and self.key):
-            await self._sandbox.close(self._tenant, self._session)
-            log.info("agent.browser_closed")
+            try:
+                await self._sandbox.close(self._tenant, self._session)
+                log.info("agent.browser_closed")
+            except AppError as exc:                      # oturum ömrü dolunca kendiliğinden biter; cevabı bozmaz
+                log.warning("agent.sandbox_close_failed", extra={"error_code": exc.code})
         self._session, self._endpoint = None, None

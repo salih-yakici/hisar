@@ -3,7 +3,6 @@ istekte kasada imzalı iş belirteci (SG F2 K3, `hisar_core.job_token`). İçeri
 from __future__ import annotations
 
 import base64
-import contextlib
 from typing import Any
 from uuid import UUID
 
@@ -18,6 +17,8 @@ from modules.sandbox.contract import ExecOutcome, SandboxSession, WorkspaceSpec
 SANDBOX_ERRORS = {"sandbox_busy": 429, "browser_not_configured": 409, "sandbox_session_not_found": 404,
                   "sandbox_file_not_found": 404, "sandbox_file_too_large": 413, "sandbox_write_failed": 422,
                   "payload_too_large": 413, "validation_error": 422}
+
+RENEW_S = 10                               # yenileme aralığından (15 sn) kısa
 
 
 class HttpSandboxes:
@@ -85,9 +86,22 @@ class HttpSandboxes:
                              params={"tenant_id": str(tenant_id), "path": path})
         return [(f["path"], int(f["size"])) for f in r.json()["files"]]
 
+    async def renew(self, tenant_id: UUID, session_id: str) -> None:
+        await self._call("POST", f"/v1/sessions/{session_id}/renew", tenant_id, wait_s=RENEW_S)
+
+    async def pack(self, tenant_id: UUID, session_id: str, max_bytes: int) -> bytes:
+        return (await self._call("GET", f"/v1/sessions/{session_id}/archive", tenant_id, wait_s=120.0,
+                                 params={"max_bytes": max_bytes})).content
+
+    async def unpack(self, tenant_id: UUID, session_id: str, data: bytes) -> None:
+        await self._call("PUT", f"/v1/sessions/{session_id}/archive", tenant_id, wait_s=120.0, content=data)
+
     async def close(self, tenant_id: UUID, session_id: str) -> None:
-        with contextlib.suppress(AppError):          # konteyner süre dolunca kendiliğinden biter
+        try:
             await self._call("DELETE", f"/v1/sessions/{session_id}", tenant_id, params={"tenant_id": str(tenant_id)})
+        except AppError as exc:
+            if exc.code != "sandbox_session_not_found":
+                raise
 
 
 def _json(r: httpx.Response) -> object:

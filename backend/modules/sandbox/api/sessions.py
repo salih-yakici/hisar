@@ -1,10 +1,11 @@
 """İç API (ADR-042): agent-service oturum açar, komut çalıştırır, dosya koyar / alır, kapatır. Kurum her istekte
 çağıranın imzalı bildiriminden (`get_tenant`, SG F0.2), gövdeden değil."""
+import asyncio
 import base64
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -168,6 +169,45 @@ async def list_files(session_id: str, path: str = ".", tenant_id: UUID | None = 
                      svc: Sessions = Depends(get_sessions), tenant: UUID = Depends(get_tenant)):
     same_tenant(tenant_id, tenant)
     return ListOut(files=[{"path": p, "size": s} for p, s in await svc.list_files(tenant, session_id, path)])
+
+
+@router.post("/sessions/{session_id}/renew", status_code=204)
+async def renew(session_id: str, svc: Sessions = Depends(get_sessions), tenant: UUID = Depends(get_tenant)):
+    """Süren koşunun oturumu (CAK): süreyi servis belirler, istekte alan yok."""
+    await svc.renew(tenant, session_id)
+    return Response(status_code=204)
+
+
+ARCHIVE_BODY_S = 60
+
+
+async def _body(request: Request, max_bytes: int) -> bytes:
+    """Gövde akışta sayılır (bildirilen boyuta bakılmaz) ve süreyle sınırlıdır: yavaş gövde aktarım yerini tutmaz."""
+    data = bytearray()
+    try:
+        async with asyncio.timeout(ARCHIVE_BODY_S):
+            async for chunk in request.stream():
+                data += chunk
+                if len(data) > max_bytes:
+                    raise AppError("sandbox_file_too_large", 413, "Dosya sınırı aşıldı")
+    except TimeoutError:
+        raise AppError("sandbox_unavailable", 502, "Kod çalıştırma ortamına ulaşılamadı") from None
+    return bytes(data)
+
+
+@router.get("/sessions/{session_id}/archive", response_class=Response)
+async def pack(session_id: str, max_bytes: int = Query(ge=1), svc: Sessions = Depends(get_sessions),
+               tenant: UUID = Depends(get_tenant)):
+    async with svc.archives.transfer():
+        return Response(await svc.pack(tenant, session_id, max_bytes), media_type="application/gzip")
+
+
+@router.put("/sessions/{session_id}/archive", status_code=204)
+async def unpack(session_id: str, request: Request, svc: Sessions = Depends(get_sessions),
+                 tenant: UUID = Depends(get_tenant)):
+    async with svc.archives.transfer():
+        await svc.unpack(tenant, session_id, await _body(request, svc.archives.max_bytes))
+    return Response(status_code=204)
 
 
 @router.delete("/sessions/{session_id}", status_code=204)

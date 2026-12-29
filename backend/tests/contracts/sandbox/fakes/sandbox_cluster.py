@@ -1,15 +1,18 @@
 """sandbox sözleşme sahtesi: `FakeSandboxCluster` (paket: `tests/contracts/sandbox/fakes/__init__.py`)."""
 from __future__ import annotations
 
+import shlex
+
 from hisar_core.errors import AppError
 from modules.sandbox.domain.spec import WORKSPACE
+from tests.contracts.sandbox.fakes.archive import pack_files, unpack_into
 
 
 class FakeSandboxCluster:
     """`SandboxCluster` (modules/sandbox/ports.py; gerçeği `K8sSandboxCluster`): claim kurumun alanında (namespace),
     başka alandan bulunmaz ve silinemez; dosyalar oturumun; askıdaki claim de sayılır (kota claim'i sayar). `result`
     sıradan komutun çıktısı; `stat` / `find` / `du` oturumun dosyalarından (`usage_kb` verilirse `du` onu döner).
-    Ayrıca sandbox-service'in süreç içi sözleşme testinde (`test_sandboxes.py`) küme yerine geçer."""
+    `ages`: claim'in yaşı (saniye). Ayrıca sandbox-service'in süreç içi sözleşme testinde (`test_sandboxes.py`) küme yerine geçer."""
 
     def __init__(self, active: int = 0) -> None:
         self.ensured: list = []
@@ -23,6 +26,7 @@ class FakeSandboxCluster:
         self.full = False
         self.env: dict[str, str] | None = None
         self.ttl: int | None = None
+        self.ages: dict[str, float | None] = {}
 
     def _mine(self, namespace: str, name: str) -> bool:
         return self.claims.get(name, (None,))[0] == namespace
@@ -49,6 +53,8 @@ class FakeSandboxCluster:
         self._check(namespace, name)
         self.commands.append(command)
         files = self.files[name]
+        if command.startswith("/usr/bin/env "):
+            return self._archive(files, shlex.split(command))
         if command.startswith("stat "):
             path = command.split()[-1].removeprefix(WORKSPACE + "/")
             return (0, f"{len(files[path])}\n", "", False) if path in files else (1, "", "yok", False)
@@ -69,9 +75,22 @@ class FakeSandboxCluster:
         self._check(namespace, name)
         self.files[name][path] = data
 
-    async def read(self, namespace, name, path):
+    def _archive(self, files, argv):
+        """`WorkspaceArchives` komutları: yalnız `tar` dosyaları değiştirir."""
+        if "/usr/bin/tar" not in argv:
+            return 0, "", "", False
+        path = argv[-1].removeprefix(WORKSPACE + "/")
+        if "-czf" in argv:
+            files[path] = pack_files(files)
+            return 0, "", "", False
+        return (0 if unpack_into(files, files.pop(path)) else 2), "", "kullanici-dosyasi.txt: bozuk", False
+
+    async def read(self, namespace, name, path, max_bytes):
         self._check(namespace, name)
-        return self.files[name].get(path)
+        data = self.files[name].get(path)
+        if data is not None and len(data) > max_bytes:
+            raise AppError("sandbox_file_too_large", 413, "Dosya sınırı aşıldı")
+        return data
 
     async def release(self, namespace, name):
         if self._mine(namespace, name):
@@ -88,6 +107,9 @@ class FakeSandboxCluster:
     async def renew(self, namespace, name, ttl_s):
         if self._mine(namespace, name):
             self.ttl = ttl_s
+
+    async def age_s(self, namespace, name):
+        return self.ages.get(name, 0.0) if self._mine(namespace, name) else None
 
     async def pod_ip(self, namespace, name):
         self._check(namespace, name)

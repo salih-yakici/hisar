@@ -164,7 +164,23 @@ class Sandboxes(Protocol):
 
     async def list_files(self, tenant_id: UUID, session_id: str, path: str) -> list[tuple[str, int]]: ...
 
-    async def close(self, tenant_id: UUID, session_id: str) -> None: ...
+    async def renew(self, tenant_id: UUID, session_id: str) -> None:
+        """Süren koşunun kod oturumunu yaşatır (CAK). Süreyi servis belirler; biten oturum
+        `sandbox_session_not_found`."""
+        ...
+
+    async def pack(self, tenant_id: UUID, session_id: str, max_bytes: int) -> bytes:
+        """Çalışma alanının sıkıştırılmış arşivi; platformun klasörleri (`input/`, `skills/`, `.hisar/`) girmez.
+        `max_bytes` aşılırsa `sandbox_file_too_large`."""
+        ...
+
+    async def unpack(self, tenant_id: UUID, session_id: str, data: bytes) -> None:
+        """Arşivi alana açar, var olan dosyanın üstüne yazmaz; bozuk ya da sığmayan arşiv `sandbox_write_failed`."""
+        ...
+
+    async def close(self, tenant_id: UUID, session_id: str) -> None:
+        """Olmayan oturum sessiz; kapatılamazsa hata (oturum ömrü dolunca kendiliğinden biter)."""
+        ...
 
 
 # --- Alan adı kuralı ------------------------------------------------------------------------------------------

@@ -22,4 +22,5 @@ async def agent_sandbox(settings: SandboxSettings, caps: Limits) -> AsyncGenerat
         if settings.sandbox_egress_addr and settings.sandbox_egress_secret else None
     async with in_cluster() as cluster:
         yield AgentSandboxSessions(cluster, images, caps, settings.max_output_bytes, settings.max_file_bytes,
-                                   pool=settings.sandbox_warm_pool, egress=egress)
+                                   pool=settings.sandbox_warm_pool, egress=egress,
+                                   code_life_s=settings.max_code_life_s)

@@ -29,8 +29,10 @@ from modules.sandbox.domain import k8s
 from modules.sandbox.domain.egress import sign
 from modules.sandbox.domain.spec import WORKSPACE, Limits, Network, PathError, clip, workspace_path
 from modules.sandbox.ports import SandboxCluster
+from modules.sandbox.services.workspace_archive import WorkspaceArchives
 
 log = logging.getLogger("hisar.sandbox")
+CODE_TTL_S = 90                                          # kod oturumunun ömrü; koşu yaşadıkça yenilenir (CAK)
 LIST_SCRIPT = ["find", "{path}", "-maxdepth", "4", "-type", "f", "-not", "-path", "*/.hisar/*", "-printf", "%s\t%P\n"]
 
 
@@ -63,10 +65,14 @@ class Egress:
 
 class AgentSandboxSessions:
     def __init__(self, cluster: SandboxCluster, images: k8s.Images, caps: Limits, max_output: int, max_file: int,
-                 pool: int = 1, egress: Egress | None = None, clock: Callable[[], float] = time.time) -> None:
+                 pool: int = 1, egress: Egress | None = None, clock: Callable[[], float] = time.time,
+                 code_life_s: int = 3000) -> None:
+        """`code_life_s`: kod oturumunun yenilemeyle de aşılamayan ömrü (platform ayarı, en uzun koşu)."""
         self._cluster, self._images, self._caps, self._pool = cluster, images, caps, pool
         self._egress, self._clock = egress, clock
         self._max_output, self._max_file = max_output, max_file
+        self._code_life = code_life_s
+        self.archives = WorkspaceArchives(cluster, max_file)
         self._ready: set[tuple[str, str, int, int]] = set()     # (kurum, şablon, eşzamanlılık, sayı): kuruldu
 
     @property
@@ -86,7 +92,7 @@ class AgentSandboxSessions:
     async def open(self, tenant_id: UUID, limits: Limits, concurrency: int,
                    domains: list[str] | None = None, workspace: WorkspaceSpec | None = None,
                    *, browser: bool = False, key: str | None = None) -> Opened:
-        clamped, tenant = limits.clamped(self._caps), str(tenant_id)
+        started, clamped, tenant = time.monotonic(), limits.clamped(self._caps), str(tenant_id)
         namespace, concurrency = k8s.namespace_of(tenant), max(1, concurrency)
         await self._space(tenant, clamped, concurrency, workspace)
         if await self._cluster.active(namespace) >= concurrency:
@@ -116,12 +122,31 @@ class AgentSandboxSessions:
             name = TRANSIENT_PREFIX + secrets.token_hex(TRANSIENT_ID_BYTES)
             await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network=network,
                                                                    browser=browser),
-                                      name, clamped.ttl_s, {k8s.TENANT_LABEL: tenant}, env)
+                                      name, clamped.ttl_s if browser else min(CODE_TTL_S, clamped.ttl_s),
+                                      {k8s.TENANT_LABEL: tenant}, env)
             opened = Opened(name, network)
-        log.info("sandbox.opened", extra={"runtime": self.runtime, "memory_mb": clamped.memory_mb, "network": network,
+        log.info("sandbox.opened", extra={"open_ms": round((time.monotonic() - started) * 1000),
+                                          "pooled": self._pool > 0 and not network and not opened.persistent,
+                                          "runtime": self.runtime, "memory_mb": clamped.memory_mb, "network": network,
                                           "domains": len(domains or []), "backend": "agent-sandbox",
                                           "persistent": opened.persistent, "browser": browser})
         return opened
+
+    async def renew(self, tenant_id: UUID, session_id: str) -> None:
+        """Süren koşunun kod oturumu (CAK): ömür yeniden `CODE_TTL_S`, açılıştan `code_life_s` sonrasını geçemez.
+        Süreyi çağıran belirlemez; silinen ya da ömrü dolan oturum dirilmez."""
+        namespace = self._ns(tenant_id, session_id)
+        age = await self._cluster.age_s(namespace, session_id) if session_id.startswith(TRANSIENT_PREFIX) else None
+        left = self._code_life - age if age is not None else 0
+        if left < 1:
+            raise AppError("sandbox_session_not_found", 404, "Sandbox oturumu yok ya da süresi doldu")
+        await self._cluster.renew(namespace, session_id, min(CODE_TTL_S, int(left)))
+
+    async def pack(self, tenant_id: UUID, session_id: str, max_bytes: int) -> bytes:
+        return await self.archives.pack(self._ns(tenant_id, session_id), session_id, max_bytes)
+
+    async def unpack(self, tenant_id: UUID, session_id: str, data: bytes) -> None:
+        await self.archives.unpack(self._ns(tenant_id, session_id), session_id, data)
 
     async def _resume_browser(self, namespace: str, name: str, *, network: bool, ttl_s: int) -> Opened | None:
         state = await self._cluster.state(namespace, name)
@@ -234,7 +259,7 @@ class AgentSandboxSessions:
             return None
         if size > self._max_file:
             raise AppError("sandbox_file_too_large", 413, "Dosya sınırı aşıldı")
-        return await self._cluster.read(namespace, session_id, _relative(full))
+        return await self._cluster.read(namespace, session_id, _relative(full), self._max_file)
 
     async def list_files(self, tenant_id: UUID, session_id: str, path: str) -> list[tuple[str, int]]:
         full = _checked(path or ".")

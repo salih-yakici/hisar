@@ -17,6 +17,7 @@ from modules.sandbox.contract import (
 )
 from modules.sandbox.domain.k8s import BROWSER_MIN
 from modules.sandbox.domain.spec import WORKSPACE, PathError, workspace_path
+from tests.contracts.sandbox.fakes.archive import pack_files, unpack_into
 
 
 @dataclass
@@ -53,7 +54,7 @@ class FakeSandboxes:
     altında göreli yolla, oturumun. Komutun sonucu `result` ya da `script(oturumun dosyaları, argv)`.
 
     Gözlem: `opened` (`OpenCall`), `closed`, `execs` (argv, zaman aşımı), `written` (bütün oturumlara yazılanlar;
-    oturum kapanınca da kalır). `workspace_full`: kurumun alan sayısı dolu (oturum geçici açılır)."""
+    oturum kapanınca da kalır), `renewed`. `workspace_full`: kurumun alan sayısı dolu (oturum geçici açılır)."""
 
     isolation = "runc-dev"
 
@@ -67,6 +68,7 @@ class FakeSandboxes:
         self.written: dict[str, bytes] = {}
         self.result = ExecOutcome(0, "", "", 1, False, False)
         self.workspace_full = False
+        self.renewed: list[str] = []
 
     async def open(self, tenant_id, limits, concurrency, domains=(), workspace=None, browser=False, key=None):
         try:
@@ -161,6 +163,25 @@ class FakeSandboxes:
             if rel and "/.hisar/" not in "/" + p and rel.count("/") < 4:  # gerçeğin find -maxdepth 4
                 found.append((p, len(data)))
         return found[:500]
+
+    async def renew(self, tenant_id, session_id):
+        if not session_id.startswith("s-"):
+            raise AppError(*_GONE)
+        self._box(tenant_id, session_id)
+        self.renewed.append(session_id)
+
+    async def pack(self, tenant_id, session_id, max_bytes):
+        data = pack_files(self._box(tenant_id, session_id).files)
+        if len(data) > min(max_bytes, self.max_file):
+            raise AppError("sandbox_file_too_large", 413, "Dosya sınırı aşıldı")
+        return data
+
+    async def unpack(self, tenant_id, session_id, data):
+        box = self._box(tenant_id, session_id)
+        if len(data) > self.max_file:
+            raise AppError("sandbox_file_too_large", 413, "Dosya sınırı aşıldı")
+        if not unpack_into(box.files, data):
+            raise AppError("sandbox_write_failed", 422, "Dosya yazılamadı (alan dolu olabilir)")
 
     async def close(self, tenant_id, session_id):
         self.closed.append(session_id)

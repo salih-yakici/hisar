@@ -224,7 +224,10 @@ class CodeTools:
             log.warning("agent.sandbox_outputs_failed", exc_info=True)
         finally:
             await self._persist(session)
-            await self._sandbox.close(self._t, session)
+            try:
+                await self._sandbox.close(self._t, session)
+            except AppError as exc:
+                log.warning("agent.sandbox_close_failed", extra={"error_code": exc.code})
         return saved
 
 

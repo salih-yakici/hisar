@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -32,6 +33,7 @@ from hisar_core.errors import AppError
 log = logging.getLogger("hisar.sandbox")
 GROUP, VERSION = "extensions.agents.x-k8s.io", "v1beta1"
 CORE_GROUP = "agents.x-k8s.io"
+OPEN_S = 55                                      # hazır olma beklemesi; çağıranın açılış payından (60 sn) kısa (CAK)
 FILE_IO_TIMEOUT_S = 120                          # sandbox'a dosya yazma / okuma (büyük çıktı dosyası)
 _MERGE = "application/merge-patch+json"          # istemci aksi hâlde JSON-Patch seçer (gövde liste ister)
 _PLURALS = {"SandboxTemplate": "sandboxtemplates", "SandboxWarmPool": "sandboxwarmpools"}
@@ -63,8 +65,34 @@ class _CustomApi(Protocol):
                                               name: str) -> dict: ...
 
 
+def _open_reason(exc: BaseException) -> str:
+    """Açılış hatasının günlükteki kodu (kapalı küme; hata metni yazılmaz)."""
+    match exc:
+        case asyncio.CancelledError():
+            return "cancelled"
+        case SandboxNotReadyError() | TimeoutError():
+            return "not_ready"
+        case SandboxClaimFailedError():
+            return "claim_failed"
+        case ApiException():
+            return "api_error"
+        case _:
+            return "error"
+
+
+class _Buffer:
+    """SDK'nın akış hedefi (`AsyncBinaryWriter`)."""
+
+    def __init__(self) -> None:
+        self.content = bytearray()
+
+    async def write(self, data: bytes, /) -> int:
+        self.content += data
+        return len(data)
+
+
 class K8sSandboxCluster:
-    def __init__(self, api: k8s.ApiClient, sandboxes: AsyncSandboxClient, ready_timeout_s: int = 60, *,
+    def __init__(self, api: k8s.ApiClient, sandboxes: AsyncSandboxClient, ready_timeout_s: int = OPEN_S, *,
                  core: _CoreApi | None = None, custom: _CustomApi | None = None) -> None:
         """`core` / `custom`: yalnızca testlerde (sahte Kubernetes API)."""
         # kubernetes_asyncio'nun üretilmiş istemcisi her ucu `async_req` birleşimiyle (ApplyResult | yanıt türleri)
@@ -125,15 +153,22 @@ class K8sSandboxCluster:
     # --- oturum ------------------------------------------------------------------------------------------------
     async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str],
                     env: dict[str, str] | None = None) -> None:
+        started = time.monotonic()
         try:
-            await self._sdk.create_sandbox(pool, namespace, sandbox_ready_timeout=self._ready, labels=labels,
-                                           claim_name=name, shutdown_after_seconds=ttl_s, env=env)
-        except (SandboxNotReadyError, SandboxClaimFailedError, TimeoutError):
-            await self.release(namespace, name)                          # kota dolu ya da düğüm meşgul
-            raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene") from None
-        except (SandboxError, ApiException):
-            log.error("sandbox.claim_failed", exc_info=True)
-            raise AppError(*_UNAVAILABLE) from None
+            async with asyncio.timeout(self._ready):
+                await self._sdk.create_sandbox(pool, namespace, sandbox_ready_timeout=self._ready, labels=labels,
+                                               claim_name=name, shutdown_after_seconds=ttl_s, env=env)
+        except BaseException as exc:              # iptal ve beklenmeyen hata dahil: claim sahipsiz kalmaz (CAK)
+            log.error("sandbox.open_failed", extra={"reason": _open_reason(exc),
+                                                    "open_ms": round((time.monotonic() - started) * 1000)})
+            await asyncio.shield(self._abandon(namespace, name))
+            if isinstance(exc, (SandboxError, ApiException, TimeoutError)):
+                raise AppError(*_UNAVAILABLE) from None
+            raise
+
+    async def _abandon(self, namespace: str, name: str) -> None:
+        with contextlib.suppress(AppError):       # silinemezse ömrü dolunca denetleyici siler; hata loglandı
+            await self.release(namespace, name)
 
     async def _handle(self, namespace: str, name: str):
         try:
@@ -158,14 +193,17 @@ class K8sSandboxCluster:
         except SandboxError:
             raise AppError("sandbox_write_failed", 422, "Dosya yazılamadı (alan dolu olabilir)") from None
 
-    async def read(self, namespace: str, name: str, path: str) -> bytes | None:
-        handle = await self._handle(namespace, name)
+    async def read(self, namespace: str, name: str, path: str, max_bytes: int) -> bytes | None:
+        handle, data = await self._handle(namespace, name), _Buffer()
         try:
-            return await handle.files.read(path, timeout=FILE_IO_TIMEOUT_S)
-        except SandboxRequestError as exc:
-            if exc.status_code == HTTPStatus.NOT_FOUND:
+            await handle.files.read_to(path, data, timeout=FILE_IO_TIMEOUT_S, max_bytes=max_bytes)
+        except SandboxError as exc:
+            if isinstance(exc, SandboxRequestError) and exc.status_code == HTTPStatus.NOT_FOUND:
                 return None
             raise AppError(*_UNAVAILABLE) from None
+        except RuntimeError:                                               # SDK: sınır aşıldı
+            raise AppError("sandbox_file_too_large", 413, "Dosya sınırı aşıldı") from None
+        return bytes(data.content)
 
     async def annotations(self, namespace: str, name: str) -> dict[str, str]:
         found = await self._claim_and_box(namespace, name)
@@ -182,8 +220,19 @@ class K8sSandboxCluster:
     async def renew(self, namespace: str, name: str, ttl_s: int) -> None:
         try:
             await self._renew(namespace, name, ttl_s)
-        except ApiException:
+        except ApiException as exc:
+            if exc.status == HTTPStatus.NOT_FOUND:
+                raise AppError(*_GONE) from None
             raise AppError(*_UNAVAILABLE) from None
+
+    async def age_s(self, namespace: str, name: str) -> float | None:
+        found = await self._claim_and_box(namespace, name)
+        if found is None or found[0]["metadata"].get("deletionTimestamp"):
+            return None
+        now, until = datetime.now(UTC), found[0].get("spec", {}).get("lifecycle", {}).get("shutdownTime")
+        if until and datetime.fromisoformat(until) <= now:
+            return None
+        return (now - datetime.fromisoformat(found[0]["metadata"]["creationTimestamp"])).total_seconds()
 
     async def pod_ip(self, namespace: str, name: str) -> str:
         handle = await self._handle(namespace, name)
@@ -193,7 +242,13 @@ class K8sSandboxCluster:
         return ip
 
     async def release(self, namespace: str, name: str) -> None:
-        await self._sdk.delete_sandbox(name, namespace)                    # SDK hata yutar ve loglar
+        try:
+            await self._custom.delete_namespaced_custom_object(GROUP, VERSION, namespace, "sandboxclaims", name)
+        except ApiException as exc:
+            if exc.status != HTTPStatus.NOT_FOUND:
+                log.error("sandbox.release_failed", extra={"status": exc.status})
+                raise AppError(*_UNAVAILABLE) from None
+        await self._sdk.delete_sandbox(name, namespace)      # açık bağlantıyı kapatır; silme hatasını yutar
 
     # --- kalıcı alan (M1 adım 5) ---------------------------------------------------------------------------
     async def _claim_and_box(self, namespace: str, name: str) -> tuple[dict, dict | None] | None:

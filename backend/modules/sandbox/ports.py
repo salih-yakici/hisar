@@ -67,7 +67,7 @@ class SandboxCluster(Protocol):
     async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str],
                     env: dict[str, str] | None = None) -> None:
         """Havuzdan sandbox; hazır olana kadar bekler. `env` (ağlı oturumun vekil belirteci) verilirse yeni pod.
-        Açılamazsa `sandbox_busy` ya da `sandbox_unavailable`."""
+        Açılamazsa ya da iptal edilirse bırakılır: `sandbox_unavailable`, `sandbox.open_failed` günlüğü (CAK)."""
         ...
 
     async def run(self, namespace: str, name: str, command: str, timeout_s: int) -> tuple[int, str, str, bool]:
@@ -76,9 +76,13 @@ class SandboxCluster(Protocol):
 
     async def write(self, namespace: str, name: str, path: str, data: bytes) -> None: ...
 
-    async def read(self, namespace: str, name: str, path: str) -> bytes | None: ...
+    async def read(self, namespace: str, name: str, path: str, max_bytes: int) -> bytes | None:
+        """Yoksa None; akışta sayılır, `max_bytes` aşılırsa `sandbox_file_too_large`."""
+        ...
 
-    async def release(self, namespace: str, name: str) -> None: ...
+    async def release(self, namespace: str, name: str) -> None:
+        """Claim silinir (yoksa sessiz); silinemezse `sandbox_unavailable`."""
+        ...
 
     async def annotations(self, namespace: str, name: str) -> dict[str, str]:
         """Claim'in üst verisi (tarayıcının MCP oturumu, TA); claim yoksa boş."""
@@ -87,7 +91,11 @@ class SandboxCluster(Protocol):
     async def annotate(self, namespace: str, name: str, values: dict[str, str]) -> None: ...
 
     async def renew(self, namespace: str, name: str, ttl_s: int) -> None:
-        """Claim'in ömrü şimdiden `ttl_s` (sürdürülen tarayıcı oturumu)."""
+        """Claim'in ömrü şimdiden `ttl_s` (sürdürülen tarayıcı oturumu, süren kod oturumu)."""
+        ...
+
+    async def age_s(self, namespace: str, name: str) -> float | None:
+        """Claim'in açılışından bu yana saniye; yoksa, siliniyorsa ya da ömrü dolduysa None."""
         ...
 
     async def pod_ip(self, namespace: str, name: str) -> str:

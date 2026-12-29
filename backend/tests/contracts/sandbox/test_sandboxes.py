@@ -9,13 +9,16 @@ denemesi kümede (M1 §7; `sandboxd`'ye ağ politikası gereği yalnızca servis
 Kullanıcı tarafı — harness (kod araçları `ToolSetup` / `AgentRunner`, tarayıcı `BrowserTools`; agent-service ve
 runs-worker) şuna dayanır:
 - oturum kurumun: başka kurumun oturumunda komut / dosya `sandbox_session_not_found` (404), kapatması etkisiz;
-  kapanan oturum bulunmaz; kapatma hiç hata vermez;
+  kapanan oturum bulunmaz; olmayan oturumu kapatmak sessizdir;
 - eşzamanlılık sınırı `sandbox_busy` (429): kurumun açık oturumları sayılır, başka kurumunkiler sayılmaz;
 - komutun çıkış kodu ve çıktısı döner; yazılan dosya okunur ve listelenir (/workspace'e göreli yol, boyut; iç
   `.hisar/` listelenmez); olmayan dosya None; büyük dosya `sandbox_file_too_large` (413), /workspace dışı yol
   `validation_error` (422); boş dosya kümesi sessiz;
 - kalıcı alan: oturum `w-<konuşma>`, `persistent`; aynı konuşmanın alanı açıkken ikinci açılış `sandbox_busy`;
   kapanınca askıya alınır, sonraki açılışta dosyalar yerinde; kurumun alan sayısı doluysa oturum geçici açılır;
+- kod oturumu yenilenir (süre istekte yok); kapanmış, başka kurumun ya da tarayıcı oturumu yenilenmez (CAK);
+- çalışma alanı arşivi: başka oturumda açılır, platform klasörleri (`input/`, `skills/`, `.hisar/`) taşınmaz, var olan
+  dosyanın üstüne yazılmaz; sınırı aşan arşiv `sandbox_file_too_large` (413), bozuk arşiv `sandbox_write_failed` (422);
 - tarayıcı: izin listesi şart ve sınır Chromium'a yetmeli, yoksa `browser_not_configured` (409); aynı anahtarla açık
   tarayıcı sürer (`resumed`), kapanınca yeniden açılır; geçersiz desen ya da anahtar `validation_error` (422); MCP
   ucu oturumun ve kurumun adresi, başlıklarında servis ve iş belirteci.
@@ -191,3 +194,36 @@ async def test_browser_needs_allowlist_and_resumes_by_key(side):
         await boxes.close(a, sid)
 
 
+
+
+async def test_running_code_session_is_renewed_but_finished_and_browser_sessions_are_not(side):
+    boxes, a, b = side.boxes, uuid4(), uuid4()
+    s = await boxes.open(a, LIMITS, 3)
+    await boxes.renew(a, s.id)
+    await fails(boxes.renew(b, s.id), "sandbox_session_not_found", 404)
+    tab = await boxes.open(a, LIMITS, 3, SITE, browser=True, key="cd" * 12)
+    await fails(boxes.renew(a, tab.id), "sandbox_session_not_found", 404)
+    await fails(boxes.renew(a, "baska-bir-ad"), "sandbox_session_not_found", 404)
+    await boxes.close(a, s.id)
+    await fails(boxes.renew(a, s.id), "sandbox_session_not_found", 404)
+    await boxes.close(a, tab.id)
+
+
+async def test_workspace_archive_moves_between_sessions_without_platform_folders(side):
+    boxes, a, b = side.boxes, uuid4(), uuid4()
+    old = await boxes.open(a, LIMITS, 3)
+    await boxes.put_files(a, old.id, {"output/rapor.txt": b"eski", "not.txt": b"not", "input/ek.csv": b"1",
+                                      "skills/x/k.py": b"2", ".hisar/run_1.py": b"3"})
+    data = await boxes.pack(a, old.id, MAX_FILE)
+    await fails(boxes.pack(a, old.id, 10), "sandbox_file_too_large", 413)
+    new = await boxes.open(a, LIMITS, 3)
+    await boxes.put_files(a, new.id, {"output/rapor.txt": b"yeni"})
+    await boxes.unpack(a, new.id, data)
+    assert sorted(await boxes.list_files(a, new.id, ".")) == [("not.txt", 3), ("output/rapor.txt", 4)]
+    assert await boxes.get_file(a, new.id, "output/rapor.txt") == b"yeni"          # üstüne yazılmadı
+    await fails(boxes.unpack(a, new.id, b"arsiv degil"), "sandbox_write_failed", 422)
+    await fails(boxes.unpack(a, new.id, b"x" * (MAX_FILE + 1)), "sandbox_file_too_large", 413)
+    await fails(boxes.pack(b, old.id, MAX_FILE), "sandbox_session_not_found", 404)
+    await fails(boxes.unpack(b, new.id, data), "sandbox_session_not_found", 404)
+    for sid in (old.id, new.id):
+        await boxes.close(a, sid)
