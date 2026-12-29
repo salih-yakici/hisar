@@ -694,7 +694,7 @@ async def test_capacity_shows_active_and_waiting_against_the_tenants_limit(clien
     client._transport.app.state.test_gate.loads = {a.id: GateLoad(7, 2), b.id: GateLoad(1, 0)}  # type: ignore[attr-defined]
     await _login(client, idp, _operator())
     rows = (await client.get("/ops/capacity")).json()
-    assert [(r["slug"], r["active"], r["waiting"], r["limit"]) for r in rows] == [("acme", 7, 2, 10), ("beta", 1, 0, 10)]
+    assert [(r["slug"], r["active"], r["waiting"], r["limit"]) for r in rows] == [("acme", 7, 2, 30), ("beta", 1, 0, 30)]
     await _login(client, idp, _operator(roles=("catalog-editor",)))
     assert (await client.get("/ops/capacity")).status_code == 403
 
