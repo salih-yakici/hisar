@@ -3,6 +3,7 @@
 - api.* (çerezsiz): müşteri arka ucu oturum açar (API anahtarı), iframe sayfası ve sohbeti (opak belirteç)
 """
 import json
+from collections.abc import AsyncIterator
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -197,6 +198,12 @@ def _error_frame(exc: AppError) -> dict[str, object]:
     return frame
 
 
+async def _joined(first: ChatEvent, rest: AsyncIterator[ChatEvent]) -> AsyncIterator[ChatEvent]:
+    yield first
+    async for event in rest:
+        yield event
+
+
 @router.post("/embed/v1/chat/stream", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}}})
 async def chat_stream(body: ChatIn, authorization: str | None = Header(default=None),
@@ -204,7 +211,8 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
     """Akışlı pencere sohbeti (SSE, ADR-022): delta / step / status / done / error. `done` iç kimlik taşımaz."""
     events = await svc.chat_stream(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages],
                                    _action(body))
-    beats = await paced(events)                          # ilk olaydan önceki hata HTTP yanıtı; sessizlikte yorum satırı
+    first = await anext(events)              # dış sözleşme: ilk olaydan önceki hata, ne kadar geç gelse de HTTP yanıtı
+    beats = await paced(_joined(first, events))          # sonraki sessizlikte yorum satırı
 
     async def stream():
         try:

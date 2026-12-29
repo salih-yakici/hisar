@@ -269,27 +269,28 @@ async def test_widget_stream_respects_assistant_switch(client, idp, world, gatew
     assert events[0]["text"] == events[1]["answer"]
 
 
-@pytest.mark.parametrize("silent_s", [0, 0.2])
-async def test_widget_silent_stream_sends_comments_and_reports_late_errors(client, idp, world, gateway, assistants,
-                                                                           monkeypatch, silent_s):
-    """Dış sözleşme (CAK): hemen gelen hata HTTP yanıtıdır; sessizlik süresini aşan beklemede yanıt yorum satırıyla
-    başlar, sonraki hata `error` olayıdır (iç mesaj çıkmaz)."""
+@pytest.mark.parametrize("started", [False, True], ids=["ilk olaydan once", "akista"])
+async def test_widget_comments_only_after_the_first_event(client, idp, world, gateway, assistants, monkeypatch, started):
+    """Dış sözleşme: ilk olaydan önceki hata geç gelse de HTTP yanıtıdır. Akış başladıktan sonraki sessizlikte yorum
+    satırı gider (CAK), hata `error` olayıdır (iç mesaj çıkmaz)."""
     _, a, key = await _ready(client, idp, world, gateway)
     auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
 
     async def fails(*_args, **_kwargs):
-        await asyncio.sleep(silent_s)
+        if started:
+            yield ChatQueued(1)
+        await asyncio.sleep(0.2)
         raise AppError("model_timeout", 504, "iç mesaj")
-        yield
 
     monkeypatch.setattr(chat_io, "SILENCE_S", 0.05)
     monkeypatch.setattr(assistants, "stream", fails)
     r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "x"}]}, headers=auth)
-    if not silent_s:
+    if not started:
         assert (r.status_code, r.json()["error"]["code"]) == (504, "model_timeout")
         return
-    *comments, last = r.text.removesuffix("\n\n").split("\n\n")
-    assert r.status_code == 200 and comments and set(comments) == {": bekliyor"}
+    first, *comments, last = r.text.removesuffix("\n\n").split("\n\n")
+    assert r.status_code == 200 and json.loads(first[6:]) == {"type": "queued", "position": 1}
+    assert comments and set(comments) == {": bekliyor"}
     assert json.loads(last[6:]) == {"type": "error", "code": "model_timeout"}
 
 
