@@ -3,9 +3,11 @@ sızsa da başka kurum adına oturum açılamaz; sandbox imza üretemez (yalnız
 from types import SimpleNamespace
 
 import httpx
+import pytest
 from fastapi import FastAPI
 
 from hisar_core import errors
+from hisar_core.errors import AppError
 from hisar_core.job_token import JOB_TOKEN_HEADER
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
@@ -90,3 +92,16 @@ def test_no_sandbox_without_vault_signer(monkeypatch):
     on = SimpleNamespace(sandbox_enabled=True, sandbox_service_url="http://s", sandbox_service_token="t")
     monkeypatch.setattr(infra, "make_signer", lambda key: None)
     assert infra.build_sandbox(on, None) is None
+
+
+@pytest.mark.parametrize(("call", "text"), [
+    (lambda b: b.open(TENANT, {}, 1), "Kod çalıştırma ortamına ulaşılamadı"),
+    (lambda b: b.open(TENANT, {}, 1, ("a.com",), browser=True), "İç servis yanıtı kullanılamadı (HTTP 502)"),
+    (lambda b: b.exec(TENANT, "s-1", ["ls"]), "İç servis yanıtı kullanılamadı (HTTP 502)")])
+async def test_code_space_that_cannot_open_says_the_environment_is_unreachable(call, text):
+    """CAK plan › Bozuk açılış: kullanıcıya var olan ileti; öteki çağrıların iletisi değişmedi."""
+    down = httpx.MockTransport(lambda r: httpx.Response(502, json={"error": {"code": "sandbox_unavailable"}}))
+    async with httpx.AsyncClient(transport=down) as client:
+        with pytest.raises(AppError) as exc:
+            await call(HttpSandboxes(client, "http://s", "t" * 32, jobs(), timeout_s=5.0, open_timeout_s=5.0))
+    assert (exc.value.code, exc.value.status, exc.value.message) == ("sandbox_unavailable", 502, text)

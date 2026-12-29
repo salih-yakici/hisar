@@ -12,6 +12,7 @@ from hisar_core.errors import AppError, relay
 from hisar_core.job_token import JOB_TOKEN_HEADER, JobTokens
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.sandbox.contract import ExecOutcome, SandboxSession
+from modules.sandbox.domain.spec import UNAVAILABLE
 
 # sandbox-service'in aktarılan kodları (ADR-095 aktarım kuralı); gerisi sandbox_unavailable 502
 SANDBOX_ERRORS = {"sandbox_busy": 429, "browser_not_configured": 409, "sandbox_session_not_found": 404,
@@ -38,7 +39,7 @@ class HttpSandboxes:
             r = await self._c.request(method, self._base + path, headers=await self._headers(tenant_id),
                                       timeout=wait_s or self._timeout, **kw)
         except httpx.HTTPError:
-            raise AppError("sandbox_unavailable", 502, "Kod çalıştırma ortamına ulaşılamadı") from None
+            raise AppError(*UNAVAILABLE) from None
         if r.is_error:
             raise relay(r.status_code, _json(r), "sandbox_unavailable", SANDBOX_ERRORS)
         return r
@@ -47,7 +48,13 @@ class HttpSandboxes:
                    domains: tuple[str, ...] = (), *, browser: bool = False, key: str | None = None) -> SandboxSession:
         payload: dict[str, Any] = {"tenant_id": str(tenant_id), "limits": limits, "concurrency": concurrency,
                          "domains": list(domains), "browser": browser, "key": key}
-        body = (await self._call("POST", "/v1/sessions", tenant_id, wait_s=self._open_timeout, json=payload)).json()
+        try:
+            r = await self._call("POST", "/v1/sessions", tenant_id, wait_s=self._open_timeout, json=payload)
+        except AppError as exc:
+            if browser or exc.code != "sandbox_unavailable":
+                raise
+            raise AppError(*UNAVAILABLE) from None      # açılamayan kod alanı: aktarımın genel metni değil (CAK)
+        body = r.json()
         return SandboxSession(body["id"], body["isolation"], resumed=bool(body.get("resumed")))
 
     async def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:

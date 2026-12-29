@@ -4,7 +4,7 @@ from __future__ import annotations
 import shlex
 
 from hisar_core.errors import AppError
-from modules.sandbox.domain.spec import WORKSPACE
+from modules.sandbox.domain.spec import WORKSPACE, SpaceFullError
 from tests.contracts.sandbox.fakes.archive import pack_files, unpack_into
 
 
@@ -41,7 +41,9 @@ class FakeSandboxCluster:
     async def active(self, namespace):
         return sum(1 for ns, _ in self.claims.values() if ns == namespace), len(self.claims)
 
-    async def claim(self, namespace, pool, name, ttl_s, labels, env=None):
+    async def claim(self, namespace, pool, name, ttl_s, labels, room, env=None):
+        if scope := room.full(*await self.active(namespace)):
+            raise SpaceFullError(scope)
         self.claims[name] = (namespace, pool)
         self.states[name] = ("Running", labels)
         self.files.setdefault(name, {})

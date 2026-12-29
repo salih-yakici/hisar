@@ -7,6 +7,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from modules.sandbox.contract import InternetMode, SandboxDomain
+from modules.sandbox.domain.spec import Room
 
 
 class DomainStore(Protocol):
@@ -65,8 +66,9 @@ class SandboxCluster(Protocol):
         ...
 
     async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str],
-                    env: dict[str, str] | None = None) -> None:
+                    room: Room, env: dict[str, str] | None = None) -> None:
         """Havuzdan sandbox; hazır olana kadar bekler. `env` (ağlı oturumun vekil belirteci) verilirse yeni pod.
+        Eşzamanlı açılışlarda `room` aşılmaz: sınırın dışında kalan claim geri verilir, `SpaceFullError`.
         Açılamazsa ya da iptal edilirse bırakılır: `sandbox_unavailable`, `sandbox.open_failed` günlüğü (CAK)."""
         ...
 

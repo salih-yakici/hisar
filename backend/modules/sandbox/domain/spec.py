@@ -13,6 +13,7 @@ USER = "10001:10001"
 WORKSPACE = "/workspace"
 TRANSIENT_PREFIX = "s-"                                   # geçici oturum: s-<24 onaltılık>
 BROWSER_PREFIX = "b-"                                     # konuşmaya bağlı tarayıcı: b-<24 onaltılık anahtar> (TA)
+UNAVAILABLE = ("sandbox_unavailable", 502, "Kod çalıştırma ortamına ulaşılamadı")
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,25 @@ class Limits:
             (self.cpu_millis, self.memory_mb, self.pids, self.disk_mb, self.exec_timeout_s, self.ttl_s),
             (caps.cpu_millis, caps.memory_mb, caps.pids, caps.disk_mb, caps.exec_timeout_s, caps.ttl_s),
             strict=True)))
+
+
+@dataclass(frozen=True)
+class Room:
+    """Açık alan sınırı (CAK): kurumun payı ve bütün kurumların toplamı."""
+    tenant: int
+    platform: int
+
+    def full(self, tenant: int, platform: int) -> str | None:
+        """Bu kadar alan açıkken yenisine yer yoksa dolan sınır (`platform` | `tenant`)."""
+        return "platform" if platform >= self.platform else "tenant" if tenant >= self.tenant else None
+
+
+class SpaceFullError(Exception):
+    """Açık alan sınırı dolu; `scope`: dolan sınır."""
+
+    def __init__(self, scope: str) -> None:
+        super().__init__(scope)
+        self.scope = scope
 
 
 @dataclass(frozen=True)

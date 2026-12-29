@@ -13,11 +13,13 @@ from apps.agent_service.config import AgentSettings
 from apps.agent_service.wiring.infra import sandbox_http
 from hisar_core.errors import AppError
 from modules.sandbox.adapters.k8s_cluster import K8sSandboxCluster
+from modules.sandbox.domain.spec import Room
 from modules.sandbox.services.agent_sessions import AgentSandboxSessions
 from tests.contracts.sandbox.fakes import FakeSandboxCluster
 from tests.modules.sandbox.test_agent_sandbox import CAPS, IMAGES, LIM
 
 T = uuid.uuid4()
+ROOM = Room(9, 9)
 SECRET = "musteri-verisi.xlsx"
 
 
@@ -31,6 +33,9 @@ class Api:
         if self.claim_ is None or plural != "sandboxclaims":
             raise ApiException(status=404)
         return self.claim_
+
+    async def list_cluster_custom_object(self, group, version, plural):
+        return {"items": []}
 
     async def delete_namespaced_custom_object(self, group, version, namespace, plural, name):
         if self.delete_status:
@@ -62,7 +67,7 @@ class Sdk:
 async def test_failed_open_is_logged_released_and_reported_as_unreachable(caplog, error, reason):
     api = Api()
     with caplog.at_level(logging.INFO), pytest.raises(AppError) as exc:
-        await K8sSandboxCluster(None, Sdk(error), core=api, custom=api).claim("ns", "havuz", "s-1", 90, {})
+        await K8sSandboxCluster(None, Sdk(error), core=api, custom=api).claim("ns", "havuz", "s-1", 90, {}, ROOM)
     assert (exc.value.code, exc.value.message) == ("sandbox_unavailable", "Kod çalıştırma ortamına ulaşılamadı")
     assert api.deleted == [("sandboxclaims", "s-1")]
     (record,) = [r for r in caplog.records if r.message == "sandbox.open_failed"]
@@ -72,11 +77,11 @@ async def test_failed_open_is_logged_released_and_reported_as_unreachable(caplog
 async def test_never_ready_unexpected_and_cancelled_opens_also_release_the_claim(caplog):
     api = Api()
     with pytest.raises(AppError) as exc:                                     # hazır olmadı: süre bizde dolar
-        await K8sSandboxCluster(None, Sdk(), ready_timeout_s=0.01, core=api, custom=api).claim("ns", "h", "s-1", 90, {})
+        await K8sSandboxCluster(None, Sdk(), ready_timeout_s=0.01, core=api, custom=api).claim("ns", "h", "s-1", 90, {}, ROOM)
     assert exc.value.code == "sandbox_unavailable"
     with pytest.raises(ValueError):
-        await K8sSandboxCluster(None, Sdk(ValueError()), core=api, custom=api).claim("ns", "h", "s-2", 90, {})
-    task = asyncio.create_task(K8sSandboxCluster(None, Sdk(), core=api, custom=api).claim("ns", "h", "s-3", 90, {}))
+        await K8sSandboxCluster(None, Sdk(ValueError()), core=api, custom=api).claim("ns", "h", "s-2", 90, {}, ROOM)
+    task = asyncio.create_task(K8sSandboxCluster(None, Sdk(), core=api, custom=api).claim("ns", "h", "s-3", 90, {}, ROOM))
     await asyncio.sleep(0)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):

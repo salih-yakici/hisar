@@ -34,6 +34,8 @@ from modules.sandbox.domain.spec import (
     Limits,
     Network,
     PathError,
+    Room,
+    SpaceFullError,
     clip,
     workspace_path,
 )
@@ -98,10 +100,9 @@ class AgentSandboxSessions:
         # Çağıranın sayısı ne olursa olsun bir kurum platformun yarısını aşamaz; kota da bu değerden (CAK Y2)
         namespace, concurrency = k8s.namespace_of(tenant), max(1, min(concurrency, self._open_max // 2))
         await self._space(tenant, clamped, concurrency)
-        mine, everyone = await self._cluster.active(namespace)
-        if mine >= concurrency or everyone >= self._open_max:
-            log.info("sandbox.full", extra={"scope": "platform" if everyone >= self._open_max else "tenant"})
-            raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene")
+        room = Room(concurrency, self._open_max)
+        if scope := room.full(*await self._cluster.active(namespace)):
+            raise _busy(scope)
         network = bool(domains) and self._egress is not None
         if browser and not self.browser_available:
             raise AppError("browser_disabled", 503,
@@ -116,18 +117,15 @@ class AgentSandboxSessions:
         opened = None
         if browser and key:                 # konuşmaya bağlı tarayıcı (TA): onay beklerken açık kalan pod sürer
             opened = await self._resume_browser(namespace, BROWSER_PREFIX + key, network=network, ttl_s=clamped.ttl_s)
-        if opened is None and browser and key:
-            name = BROWSER_PREFIX + key
-            await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network=network,
-                                                                   browser=browser),
-                                      name, clamped.ttl_s, {k8s.TENANT_LABEL: tenant}, env)
-            opened = Opened(name, network)
+        name = BROWSER_PREFIX + key if browser and key else TRANSIENT_PREFIX + secrets.token_hex(TRANSIENT_ID_BYTES)
         if opened is None:
-            name = TRANSIENT_PREFIX + secrets.token_hex(TRANSIENT_ID_BYTES)
-            await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network=network,
-                                                                   browser=browser),
-                                      name, clamped.ttl_s if browser else min(CODE_TTL_S, clamped.ttl_s),
-                                      {k8s.TENANT_LABEL: tenant}, env)
+            try:
+                await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network=network,
+                                                                       browser=browser),
+                                          name, clamped.ttl_s if browser else min(CODE_TTL_S, clamped.ttl_s),
+                                          {k8s.TENANT_LABEL: tenant}, room, env)
+            except SpaceFullError as full:                       # eşzamanlı açılış yeri aldı: çağıran sıraya döner
+                raise _busy(full.scope) from None
             opened = Opened(name, network)
         log.info("sandbox.opened", extra={"open_ms": round((time.monotonic() - started) * 1000),
                                           "pooled": self._pool > 0 and not network,
@@ -262,6 +260,11 @@ class AgentSandboxSessions:
                 or not session_id[2:].isalnum():
             raise AppError("sandbox_session_not_found", 404, "Sandbox oturumu yok ya da süresi doldu")
         return k8s.namespace_of(str(tenant_id))                 # başka kurumun oturumu kendi alanında aranır: yok
+
+
+def _busy(scope: str) -> AppError:
+    log.info("sandbox.full", extra={"scope": scope})
+    return AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene")
 
 
 def _checked(path: str) -> str:
