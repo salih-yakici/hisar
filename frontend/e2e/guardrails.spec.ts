@@ -91,7 +91,7 @@ test("koruma: varsayılan profil uygula + kelime kuralı → taslağı dene → 
 
     // Canlı: genel asistanın cevabında kimlik numarası görünmez (Koruma Servisi, kurum varsayılanı)
     const ask = async (text: string) => {
-      await page.goto("/chat")
+      await page.goto("/chat?assistant=general") // her soru yeni sohbette: parametresiz /chat son sohbete döner
       const input = page.getByRole("textbox", { name: "Mesajın" })
       await input.fill(text)
       await input.press("Enter")

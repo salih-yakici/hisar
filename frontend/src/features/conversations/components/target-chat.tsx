@@ -8,6 +8,7 @@ import { BudgetNotice } from "@/components/shared/chat/budget-notice"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { deleteAttachment, uploadAttachment, type ConversationTarget } from "@/lib/chat/api"
+import { ApiError } from "@/lib/api-error"
 import { useConversationChat } from "@/lib/chat/hooks"
 import type { ChatImages } from "@/lib/chat/images"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
@@ -17,7 +18,9 @@ import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 export function TargetChat({
   target,
   conversationId,
+  asked,
   onActive,
+  onMissing,
   intro,
   examples,
   notice,
@@ -38,7 +41,11 @@ export function TargetChat({
 }: {
   target: ConversationTarget
   conversationId: string | null
+  /** Hedefi kullanıcı bu ekranda seçti (sayfaya dönüş değil): boş sohbet açılır */
+  asked?: boolean
   onActive: (id: string) => void
+  /** Konuşma bulunamadı (silinmiş); verilmezse hata görünür */
+  onMissing?: () => void
   intro: string
   examples: string[]
   notice?: string
@@ -67,7 +74,7 @@ export function TargetChat({
 }) {
   const { t } = useTranslation()
   const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
-  const chat = useConversationChat(target, conversationId)
+  const chat = useConversationChat(target, conversationId, asked)
   const { activeId, open, startNew } = chat
 
   // URL → sohbet: geçmişten başka konuşma seçildi ya da "Yeni sohbet"
@@ -85,8 +92,15 @@ export function TargetChat({
   })
   useEffect(() => writeUrl(activeId), [activeId])
 
+  const { error } = chat.detail
+  const missing = !!onMissing && error instanceof ApiError && error.code === "not_found"
+  const reportMissing = useEffectEvent(() => onMissing?.())
+  useEffect(() => {
+    if (missing) reportMissing()
+  }, [missing])
+
   if (chat.initialTurns === undefined) {
-    return chat.detail.isError ? (
+    return chat.detail.isError && !missing ? (
       <ErrorState error={chat.detail.error} onRetry={() => void chat.detail.refetch()} />
     ) : (
       <LoadingSkeleton rows={3} />
@@ -105,7 +119,8 @@ export function TargetChat({
       initialTurns={chat.initialTurns}
       // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
       runKey={`chat.${target.kind !== "general" ? target.id : target.projectId ? `project-${target.projectId}` : "general"}.${activeId ?? "new"}`}
-      onConversation={onActive}
+      fresh={chat.fresh}
+      onConversation={chat.adopt}
       notice={[
         notice,
         !attach

@@ -334,7 +334,8 @@ function AssistantPlayground({
           maxChars={messageMax}
           runKey={trying ? `playground.${assistant.id}.trial` : `playground.${assistant.id}.${activeId ?? "new"}`}
           keepTurns={trying}
-          onConversation={conversation.open}
+          fresh={conversation.fresh}
+          onConversation={conversation.adopt}
           speaker={{
             name: assistant.name,
             avatar: (

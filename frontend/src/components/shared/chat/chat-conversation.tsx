@@ -10,7 +10,7 @@ import { useChatVoice } from "@/components/shared/voice-call/use-chat-voice"
 import { Button } from "@/components/ui/button"
 import type { ChatActionResult, ChatDecision, ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
 import { asString, useSessionState } from "@/lib/session-state"
-import type { ChatTurn } from "@/lib/chat/api"
+import type { ChatTurn as Turn } from "@/lib/chat/api"
 import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
 import { NextSteps } from "@/components/shared/chat/answer-summary-parts"
 import { ChatComposer, messageLength } from "./chat-composer"
@@ -24,7 +24,6 @@ import { STORAGE_KEYS } from "@/lib/storage"
 import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
-type Turn = ChatTurn
 export type { ChatActivity, ChatSpeaker, ChatVoice }
 /**
  * Asistanla sohbet (1.5, 1.6): cevap, kaynak atıfları ve adımlar. Veri çekmez — `send` dışarıdan gelir
@@ -48,6 +47,7 @@ export function ChatConversation({
   surface = "page",
   runKey,
   keepTurns = false,
+  fresh,
   onConversation,
   composerNotice,
   voice,
@@ -61,8 +61,7 @@ export function ChatConversation({
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
-   * `action`: onay kartındaki karar (ADR-040; yalnızca `approvals` açık sohbette)
-   * `signal`: Durdur'da kesilir; akış biter, tur kaydedilmez */
+   * `action`: onay kartındaki karar (ADR-040; `approvals` açıkken). `signal`: Durdur'da kesilir, tur kaydedilmez */
   send: (
     messages: ChatMessageIn[],
     onProgress?: (p: ChatProgress) => void,
@@ -78,8 +77,7 @@ export function ChatConversation({
   showMeta?: boolean
   /** Kayıtlı konuşmanın turları (yalnızca ilk kurulumda okunur) */
   initialTurns?: Turn[]
-  /** Sohbet altındaki bilgi notları, "Verilerin nasıl saklanır" penceresinde madde madde (ör. kurum soru konularını
-   * açtıysa çalışana aydınlatma, ADR-033) */
+  /** Bilgi notları, "Verilerin nasıl saklanır" penceresinde madde madde (ör. soru konuları aydınlatması, ADR-033) */
   notice?: readonly string[]
   /** Kayıtlı konuşmada cevap altında 👍/👎 (ADR-036) */
   feedback?: ChatFeedback
@@ -97,7 +95,9 @@ export function ChatConversation({
   runKey?: string
   /** Kayıtsız sohbet (taslak denemesi): bitmiş turlar da sekmede tutulur */
   keepTurns?: boolean
-  /** Kimse bakmazken biten koşu yeni konuşma açtıysa dönünce kimliği */
+  /** Yeni sohbet isteğinin kimliği: boş açılır (use-chat-run) */
+  fresh?: string
+  /** Biten koşunun konuşması (use-chat-run): çağıran etkin yapar ve adrese yazar */
   onConversation?: (id: string) => void
   /** Yazı kutusunun üstünde bildirim (ör. aylık kullanım sınırı, KK); koşu sürüyor mu bilgisiyle */
   composerNotice?: (pending: boolean) => ReactNode
@@ -131,7 +131,7 @@ export function ChatConversation({
   useImperativeHandle(composerRef, () => ({ insert: (text) => (addPrompt(text), inputRef.current?.focus()) }))
   // Durdurulan ya da girdi engelinde düşen (KSD) turun sorusu ve ekleri kutuya döner
   const giveBack = (turn: Extract<Turn, { role: "user" }>) => (setDraft(turn.content), restore(turn.attachments ?? []))
-  const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation, onDropped: giveBack })
+  const chat = useChatRun({ runKey, initialTurns, keepTurns, fresh, onConversation, onDropped: giveBack })
   const { turns, pending, live, error, stopped, deciding } = chat
   const endRef = useRef<HTMLDivElement>(null)
   const voiceMode = useChatVoice(voice, pending, onActivity) // sesli koşu da çalışma panelini doldurur

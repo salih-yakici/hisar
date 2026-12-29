@@ -98,7 +98,12 @@ export function AppShell({
                             tooltip={t(item.label)}
                             className="data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&>svg]:text-primary"
                           >
-                            <Link to={item.to} aria-current={isActive ? "page" : undefined}>
+                            <Link
+                              to={item.to}
+                              aria-current={isActive ? "page" : undefined}
+                              // Sohbet açıkken menüsü aynı sohbete döner; geri tuşu onu iki kez gezmesin (SSD)
+                              replace={item.to === "/chat" && pathname === "/chat"}
+                            >
                               <item.icon aria-hidden />
                               <span>{t(item.label)}</span>
                             </Link>

@@ -1,9 +1,10 @@
 /**
  * Sohbetin koşu durumu: turlar, canlı adım ve metin, hata, durdurma, onay kararı. `runKey` verilirse durum sekmede,
  * uygulama kökündeki `ChatRunProvider`'ın deposunda tutulur: başka sayfaya gidip dönünce süren koşu kaldığı yerden
- * görünür, bittiyse sonucu gelir. Kayıtlı konuşmada biten koşudan sonra sunucunun turları geçerlidir; `keepTurns`
- * (taslak denemesi) turları da korur. Depo React bağlamında (DZ3 B6): modül globali yok, `QueryClient` sunucu durumuna
- * ayrılmış kalır; her test kendi sağlayıcısıyla yalıtılır.
+ * görünür, bittiyse sonucu (cevap ya da hata) gelir. Konuşma kimliği belli olunca durum o konuşmanın anahtarına geçer.
+ * Kayıtlı konuşmada biten koşudan sonra sunucunun turları geçerlidir; `keepTurns` (taslak denemesi) turları da korur.
+ * Depo React bağlamında (DZ3 B6): modül globali yok, `QueryClient` sunucu durumuna ayrılmış kalır; her test kendi
+ * sağlayıcısıyla yalıtılır.
  */
 import {
   createContext,
@@ -35,17 +36,21 @@ interface RunState {
   deciding: ChatDecision | null
   /** Girdi engelinde geçmişten düşen kullanıcı turu: ekran metnini ve eklerini yazma kutusuna bir kez geri alır */
   dropped: UserTurn | null
+  /** Biten koşunun henüz ekrana verilmemiş sonucu: cevapta konuşmanın kimliği, hatada `null`. Koşunun sohbeti ekrandaysa
+   * hemen, değilse dönünce bir kez alınır; alınana kadar turlar, hata ve onay kararı korunur */
+  outcome: { conversationId: string | null } | null
 }
 
 class RunStore {
   state: RunState
   controller: AbortController | null = null
-  mounted = 0
-  /** Kimse bakmazken biten koşunun cevabı (döndüğünde konuşma açılır) */
-  unclaimed: ChatReply | null = null
   private listeners = new Set<() => void>()
 
-  constructor(turns: Turn[]) {
+  /** Hangi "Yeni sohbet" isteğiyle açıldı (`fresh`) */
+  readonly request: string | undefined
+
+  constructor(turns: Turn[], request?: string) {
+    this.request = request
     this.state = {
       turns,
       pending: false,
@@ -54,6 +59,7 @@ class RunStore {
       stopped: false,
       deciding: null,
       dropped: null,
+      outcome: null,
     }
   }
   get = () => this.state
@@ -66,19 +72,7 @@ class RunStore {
     return () => this.listeners.delete(listener)
   }
   reset(turns: Turn[]) {
-    // Ekran yokken girdi engeline takılan tur varsa engel iletisi kalır: kullanıcı metinle birlikte nedeni de görür
-    const error = this.state.dropped ? this.state.error : null
-    this.state = { ...this.state, turns, error, stopped: false, deciding: null, live: { text: "", steps: [] } }
-  }
-  /** Ekran bağlandı: kimse bakmazken biten koşunun cevabı (bir kez) döner. */
-  attach(): ChatReply | null {
-    this.mounted += 1
-    const reply = this.unclaimed
-    this.unclaimed = null
-    return reply
-  }
-  detach() {
-    this.mounted -= 1
+    this.state = new RunStore(turns).state
   }
   abort(): boolean {
     if (!this.controller) return false
@@ -97,6 +91,12 @@ class RunStore {
     const turn = this.state.dropped
     if (turn) this.set({ dropped: null })
     return turn
+  }
+  /** Biten koşunun sonucunu bir kez verir. */
+  takeOutcome(): RunState["outcome"] {
+    const outcome = this.state.outcome
+    if (outcome) this.set({ outcome: null })
+    return outcome
   }
   async run(
     history: Turn[],
@@ -120,12 +120,16 @@ class RunStore {
       }))
     try {
       const result = await send(onProgress, controller.signal)
-      this.set({ turns: [...history, { role: "assistant", content: result.answer, result }], deciding: null })
-      if (this.mounted === 0) this.unclaimed = result
+      this.set({
+        turns: [...history, { role: "assistant", content: result.answer, result }],
+        deciding: null,
+        outcome: { conversationId: result.conversation_id ?? null },
+      })
     } catch (e) {
-      if (controller.signal.aborted) this.set({ stopped: true })
-      else if (isInputBlock(e)) this.dropBlocked(history, e, !action || action.decision === "respond")
+      if (controller.signal.aborted) return this.set({ stopped: true })
+      if (isInputBlock(e)) this.dropBlocked(history, e, !action || action.decision === "respond")
       else this.set({ error: e })
+      this.set({ outcome: { conversationId: null } })
     } finally {
       this.controller = null
       this.set({ pending: false })
@@ -139,20 +143,28 @@ const KEEP = 20 // sekmede tutulan en çok sohbet durumu
 class ChatRuns {
   private stores = new Map<string, RunStore>()
 
-  resolve(key: string, initialTurns: Turn[], keepTurns: boolean): RunStore {
-    // Aynı anahtar hep aynı nesne (StrictMode ilk değeri iki kez kurar): boştaysa sunucunun turlarıyla tazelenir
+  resolve(key: string, initialTurns: Turn[], keepTurns: boolean, fresh?: string): RunStore {
+    // Aynı anahtar hep aynı nesne (StrictMode ilk değeri iki kez kurar): boştaysa sunucunun turlarıyla tazelenir.
+    // Ekrana verilmemiş sonuç korunur. Kullanıcı yeni sohbet istediyse (`fresh`) yeni depo açılır: eskisinin süren
+    // koşusu ekransız biter, konuşması geçmişte görünür
     const found = this.stores.get(key)
-    if (found) {
-      if (!found.state.pending && !found.unclaimed && !keepTurns) found.reset(initialTurns)
+    if (found && (keepTurns || !fresh || found.request === fresh)) {
+      if (!found.state.pending && !keepTurns && !found.state.outcome) found.reset(initialTurns)
       return found
     }
-    const fresh = new RunStore(initialTurns)
-    this.stores.set(key, fresh)
+    const created = new RunStore(initialTurns, fresh)
+    this.stores.set(key, created)
     for (const oldest of this.stores.keys()) {
       if (this.stores.size <= KEEP) break
       this.stores.delete(oldest)
     }
-    return fresh
+    return created
+  }
+  /** Koşunun sohbeti konuşma oldu: durum yeni anahtarda bulunur, eskisi boşalır. */
+  move(store: RunStore, key: string) {
+    if (this.stores.get(key) === store) return
+    for (const [old, value] of this.stores) if (value === store) this.stores.delete(old)
+    this.stores.set(key, store)
   }
 }
 
@@ -164,12 +176,15 @@ export function ChatRunProvider({ children }: { children: ReactNode }) {
   return createElement(ChatRunsContext.Provider, { value: runs }, children)
 }
 
-function useRunStore(key: string | undefined, initialTurns: Turn[], keepTurns: boolean): RunStore {
+function useRunStore(key: string | undefined, initialTurns: Turn[], keepTurns: boolean, fresh?: string): RunStore {
   const runs = useContext(ChatRunsContext)
   if (key && !runs) throw new Error("useChatRun with runKey needs ChatRunProvider at the app root")
   const [store] = useState(() =>
-    key && runs ? runs.resolve(key, initialTurns, keepTurns) : new RunStore(initialTurns)
+    key && runs ? runs.resolve(key, initialTurns, keepTurns, fresh) : new RunStore(initialTurns)
   )
+  useEffect(() => {
+    if (key && runs) runs.move(store, key)
+  }, [runs, store, key])
   return store
 }
 
@@ -177,27 +192,29 @@ export function useChatRun({
   runKey,
   initialTurns,
   keepTurns = false,
+  fresh,
   onConversation,
   onDropped,
 }: {
   runKey?: string
   initialTurns: Turn[]
   keepTurns?: boolean
-  /** Kimse bakmazken biten koşu yeni konuşma açtıysa, dönünce kimliği (çağıran adrese yazar) */
+  /** Kullanıcı yeni sohbet istedi (isteğin kimliği): önceki yeni sohbetin süren ya da biten koşusu bu ekrana gelmez */
+  fresh?: string
+  /** Koşu bitti, konuşması belli: yalnızca koşunun sohbetini gösteren ekrana, kimse yoksa dönünce; bir kez */
   onConversation?: (id: string) => void
   /** Girdi engelinde düşen kullanıcı turu (KSD): çağıran metni ve ekleri yazma kutusuna geri koyar */
   onDropped?: (turn: UserTurn) => void
 }) {
-  const store = useRunStore(runKey, initialTurns, keepTurns)
+  const store = useRunStore(runKey, initialTurns, keepTurns, fresh)
   const state = useSyncExternalStore(store.subscribe, store.get)
 
-  // Bağlanınca biten koşunun konuşması bildirilir; geri çağırma olay (son hâliyle), efektin girdisi yalnızca depo
+  // Sonuç burada tüketilir, `resolve` içinde değil; geri çağırma olay (son hâliyle)
   const conversationOpened = useEffectEvent((id: string) => onConversation?.(id))
   useEffect(() => {
-    const reply = store.attach()
-    if (reply?.conversation_id) conversationOpened(reply.conversation_id)
-    return () => store.detach()
-  }, [store])
+    const outcome = state.outcome && store.takeOutcome()
+    if (outcome?.conversationId) conversationOpened(outcome.conversationId)
+  }, [store, state.outcome])
 
   // Düşen tur bir kez verilir; ekran yokken engellendiyse dönünce
   const droppedTurn = useEffectEvent((turn: UserTurn) => onDropped?.(turn))

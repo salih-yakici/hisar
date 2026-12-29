@@ -536,6 +536,13 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 (Panel ve Playground yalnızca yönetici). Kişisel projeler kendi adresinde (PJY): `/projects` (Tüm projeler),
 `/projects/<projeId>` (proje sayfası), `/projects/<projeId>?conversation=<konuşmaId>` (proje sohbeti). Eski adresler
 (`/chat?view=projects`, `/chat?project=<projeId>` ve sohbetli hâli) yönlenir; geri tuşu eski adrese dönmez.
+- **Kaldığı yer (SSD):** parametresiz `/chat` (menü, Panel, girişteki yönlendirme) sekmede en son ekranda olanı açar:
+  konuşma ya da "Yeni sohbet" / asistan seçimiyle kalan boş sohbet. Adreste asistan ya da konuşma varsa adres geçerlidir.
+  Sohbet açıkken menüde Sohbet'e basmak açık olanda kalır, geri tuşuna kayıt eklemez. Hatırlanan konuşma silinmişse
+  (404) hata değil boş sohbet açılır; aynı konuşmaya bağlantıyla gelen hatayı görür, öteki hatalarda "Tekrar dene" çıkar
+  ve hatırlanan silinmez. Hatırlanan asistan artık yoksa varsayılan asistanın boş sohbeti açılır; koleksiyon hedefi de
+  öyle, ama konuşması duruyorsa konuşma okunur. Hatırlanan yalnız kimliklerdir; sekme kapanınca, çıkışta ve sekmede
+  başka kullanıcı girince silinir.
 - **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi (genel asistanda yok, SBN), yazma
   alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
   yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; içinde yalnızca ekle, mikrofon, sesli görüşme ve gönder.
@@ -558,7 +565,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   durumu sekmede hatırlanır (`STORAGE_KEYS.chatHistoryOpen`), yeni oturumda kapalı. Panelde **Yeni sohbet**, geçmişte
   arama ve kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
   Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Geniş ekranda panel kapalıyken başlıkta Geçmiş'in
-  yanında **+ Yeni sohbet** (SBN): açık sohbet yoksa pasif; panel açıkken başlıkta yok (panelde var). Yazma alanında
+  yanında **+ Yeni sohbet** (SBN): açık sohbet yoksa pasif (ilk cevap sürerken de), panelde ve
+  çekmecede aynı kural; panel açıkken başlıkta yok (panelde var). Yazma alanında
   Yeni sohbet düğmesi yok; Dene ve koleksiyon sohbetinde çubuktaki Yeni sohbet. Mobilde geçmiş düğmesi ("Geçmişi aç")
   çekmeceyi açar, başlık satırında ayrıca Yeni sohbet ("+"; açık sohbet yoksa o da pasif).
   Sohbetleri yalnızca kişi görür (ADR-032).
@@ -731,12 +739,19 @@ belleğinde (`lib/session-state`, sessionStorage; sekme kapanınca gider): gönd
 yeni asistan sihirbazı formu, liste arama kutuları (asistanlar, katalog, koleksiyonlar); koleksiyon sohbetinde açık konuşma.
 Taslak anahtarı oturum sahibiyle (kurum + e-posta) önek alır: aynı sekmede başka kullanıcı girerse (çıkış yapılmadan süresi
 dolan oturum dahil) öncekinin taslağını görmez, öncekinin taslakları silinir; çıkışta bütün taslaklar silinir (DZ3 B6). Süren koşu sekmede tutulur (`use-chat-run`; depo
-uygulama kökündeki `ChatRunProvider` bağlamında, modül globali yok): başka sayfaya gidip dönünce canlı
-adımlar ve metin kaldığı yerden; kimse bakmazken bittiyse konuşma açılır. Asistan düzenlerken kaydedilmemiş değişiklikle
-başka sayfaya geçmek ya da sekmeyi kapatmak sorar (`UnsavedGuard`). Taslak denemesinin turları sekmede kalır, yenilemede gider.
+uygulama kökündeki `ChatRunProvider` bağlamında, modül globali yok): sohbetin ilk iletisinde de sonrakilerde de başka
+sayfaya gidip dönünce soru, canlı adımlar ve metin kaldığı yerden; kimse bakmazken bittiyse konuşma açılır, sonraki
+ileti aynı konuşmaya gider. Kimse bakmazken hata aldıysa dönünce soru, hata ve (yazmadan sonra ve girdi engelinde değilse)
+"Tekrar dene" bir kez görünür; soru metni sekme belleğine yazılmaz, yenilemede gider. Cevap sürerken yeni sohbete ya da
+başka konuşmaya geçildiyse geç gelen cevap ekranı değiştirmez, kendi konuşmasına yazılır; yeni sohbetin
+ilk cevabı da öyledir: "Yeni sohbet" boş açılır, biten konuşma geçmişte görünür (SSD).
+Asistan düzenlerken kaydedilmemiş değişiklikle başka sayfaya geçmek ya da sekmeyi kapatmak sorar (`UnsavedGuard`). Taslak denemesinin turları sekmede kalır, yenilemede gider.
 Bütün depolama anahtarları `lib/storage.ts` `STORAGE_KEYS`'te (`hisar.<alan>.<ad>`, İngilizce; local ve session tek
 kayıt); kalıcı tercih `readLocal` / `writeLocal` (tema, dil, son e-posta, kılavuzu gizle). Anahtar adı değişince tercih bir
 kez varsayılana döner (DZ5, TL 2026-11-22; geçiş kodu yok): eski anahtarlar okunmaz, silinmez.
+
+**Kaldığı yer (SSD):** Sohbet ve Playground son asistanı ve açık konuşmayı sekmede hatırlar (yalnız kimlikler;
+`lib/chat/last-selection`); adreste seçim yokken rota oraya yönlendirir. Ayrıntı: Sohbet.
 
 ### Playground (1.10.5)
 `/playground?asistan=<id>` — **yalnızca yönetici** (üyeye "Sohbete git" boş durumu). Yalnızca yayındaki asistanlar.

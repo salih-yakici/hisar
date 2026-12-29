@@ -38,12 +38,15 @@ export function ChatHome({
   value,
   conversationId,
   onNavigate,
+  onMissing,
   onOpenProjectChat,
   ...settings
 }: ChatSettings & {
   value: string
   conversationId: string | null
   onNavigate: (next: ChatLocation) => void
+  /** Verilirse açık konuşma bulunamayınca hata yerine çağrılır (`TargetChat`) */
+  onMissing?: () => void
   /** Geçmişten proje sohbeti: kendi projesinde açılır (KPA, PJY) */
   onOpenProjectChat: (projectId: string, conversationId: string) => void
 }) {
@@ -69,6 +72,13 @@ export function ChatHome({
   // Kurumda projeler kapalıysa proje adı gösterilmez; eski proje sohbeti bu ekranda, hedef adıyla
   const projectsOn = useProjectsEnabled()
   const target = parseTarget(value)
+  // Hedef bu ekranda değişti: önceki hedefin yarım kalan yeni sohbeti geri seçilince gelmez (sayfadan dönünce gelir)
+  const [seen, setSeen] = useState(value)
+  const [asked, setAsked] = useState(false)
+  if (seen !== value) {
+    setSeen(value)
+    setAsked(true)
+  }
   const openConversation = (c: Conversation) => {
     if (c.project_id && projectsOn) onOpenProjectChat(c.project_id, c.id)
     else onNavigate({ assistant: valueOf(targetOf(c)), conversation: c.id })
@@ -86,12 +96,14 @@ export function ChatHome({
     target.kind === "collection"
       ? { value, label: t("Koleksiyon: {{name}}", { name: collectionName ?? t("Doküman asistanı") }) }
       : undefined
+  const canStartNew = conversationId !== null
   const sidebar = (
     <ChatSidebar
       onNew={() => {
         startNew()
         setDrawerOpen(false)
       }}
+      canStartNew={canStartNew}
       history={
         <ChatHistory activeId={conversationId} labelOf={labelOf} onOpen={openConversation} onCleared={startNew} />
       }
@@ -137,7 +149,7 @@ export function ChatHome({
           sidebar={sidebar}
           crumbs={[{ label: title }]}
           onNew={startNew}
-          canStartNew={conversationId !== null}
+          canStartNew={canStartNew}
         />
 
         {/* Yalnızca yazışma kayar; başlık satırı (geçmiş, yeni sohbet) ekranda kalır */}
@@ -147,6 +159,8 @@ export function ChatHome({
             {...settings}
             value={value}
             conversationId={conversationId}
+            asked={asked}
+            onMissing={onMissing}
             onActive={(id) => onNavigate({ assistant: value, conversation: id })}
             intro={introOf(t, target, assistants)}
             examples={
