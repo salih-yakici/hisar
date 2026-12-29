@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -242,11 +243,21 @@ def host_allowed(host: str, patterns: list[str] | tuple[str, ...]) -> bool:
     return any(p == "*" or _matches(name, p) for p in patterns if not p.startswith("!"))
 
 
+def workspace_key(tenant_id: UUID, conversation_id: UUID) -> str:
+    """Konuşmanın çalışma alanı arşivi (CAK, ADR-053 ek): anahtar yalnız burada, kimliklerden kurulur."""
+    return f"workspaces/{tenant_id}/{conversation_id}.tgz"
+
+
 class SandboxFiles(Protocol):
-    """Sandbox dosyaları (ADR-042): ham ek yaz / sil, üretilen dosyayı oku (portal; kiracı öneki çağıranda)."""
+    """Sandbox dosyaları (ADR-042): ham ek yaz / sil, üretilen dosyayı oku (portal; kiracı öneki çağıranda); silinen
+    konuşmaların çalışma alanı arşivini sil (CAK)."""
 
     async def put_raw(self, key: str, data: bytes, content_type: str) -> None: ...
 
     async def delete_raw(self, key: str) -> None: ...
 
     async def read_generated(self, key: str) -> bytes | None: ...
+
+    async def delete_workspaces(self, tenant_id: UUID, conversation_ids: Sequence[UUID]) -> None:
+        """Olmayan arşiv sorun değil; depo erişilemezse `storage_unavailable` (kalanı süpürücü siler)."""
+        ...

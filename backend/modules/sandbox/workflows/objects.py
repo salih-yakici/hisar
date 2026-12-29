@@ -1,9 +1,9 @@
 """Sandbox kovası süpürmesi (ADR-042): nesne yaşına göre, kiracı öneki altında.
 
 - ham sohbet eki (`attachments/`): `chat_attachment_raw_ttl_h`;
-- üretilen dosya (`generated/`): `sandbox_output_retention_days` (kaydını runs-worker siler).
+- üretilen dosya (`generated/`): `sandbox_output_retention_days` (kaydını runs-worker siler);
+- konuşmanın çalışma alanı arşivi (`workspaces/`, CAK): `sandbox_workspace_ttl_min` (son kayıttan sonra).
 
-Konuşmanın çalışma alanı nesne deposunda değil, sandbox kümesinde (M1 adım 5: claim'in diski, ömrüyle silinir).
 Kayda değil nesne yaşına bakar: konuşma ya da kayıt silinmiş olsa da nesne yetim kalmaz. Silme yetkisi yalnızca
 ingest-worker'ın kullanıcısında (security Z7; süreç bağlar); ajan süreci yalnızca yazar ve okur.
 """
@@ -32,7 +32,9 @@ class SandboxObjectSweep:
                     *await self._objects.expired(
                         f"attachments/{tenant_id}/", timedelta(hours=limits[Limit.CHAT_ATTACHMENT_RAW_TTL_H])),
                     *await self._objects.expired(
-                        f"generated/{tenant_id}/", timedelta(days=limits[Limit.SANDBOX_OUTPUT_RETENTION_DAYS]))]
+                        f"generated/{tenant_id}/", timedelta(days=limits[Limit.SANDBOX_OUTPUT_RETENTION_DAYS])),
+                    *await self._objects.expired(
+                        f"workspaces/{tenant_id}/", timedelta(minutes=limits[Limit.SANDBOX_WORKSPACE_TTL_MIN]))]
                 await self._objects.delete(doomed)
                 deleted += len(doomed)
             except Exception:

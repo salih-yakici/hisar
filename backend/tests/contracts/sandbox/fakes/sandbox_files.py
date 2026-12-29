@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from hisar_core.errors import AppError
+from modules.sandbox.contract import workspace_key
 
 
 class FakeSandboxFiles:
@@ -32,3 +33,9 @@ class FakeSandboxFiles:
     async def read_generated(self, key):
         self._check()
         return self.objects.get(key)
+
+    async def delete_workspaces(self, tenant_id, conversation_ids):
+        if conversation_ids:
+            self._check()
+        for conversation_id in conversation_ids:
+            self.objects.pop(workspace_key(tenant_id, conversation_id), None)
