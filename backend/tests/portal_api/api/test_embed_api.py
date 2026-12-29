@@ -8,7 +8,7 @@ from hisar_core.errors import AppError
 from hisar_core.gateway_errors import block_error
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.conversations.contract import ChatProgress, ChatStep
+from modules.conversations.contract import ChatAnswer, ChatProgress, ChatQueued, ChatStep
 from scripts.openapi import schema
 from tests.contracts.platform.fakes import claims
 
@@ -228,6 +228,23 @@ async def test_widget_stream_sends_deltas_and_embed_safe_done(client, idp, world
                      headers=CSRF)
     r = await client.post("/embed/v1/chat/stream", json=msg, headers=auth)
     assert (r.status_code, r.json()["error"]["code"]) == (403, "embed_disabled")
+
+
+async def test_widget_stream_passes_the_turn(client, idp, world, gateway, assistants, monkeypatch):
+    """Dış sözleşme (CAK): sıra olayı yalnız `{type, position}`; 0 (sıra geldi) pencereye iletilir."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+
+    async def queued(*_args, **_kwargs):
+        yield ChatQueued(2)
+        yield ChatQueued(0)
+        yield ChatAnswer("Tamam.", (), ())
+
+    monkeypatch.setattr(assistants, "stream", queued)
+    r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "x"}]}, headers=auth)
+    events = [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")]
+    assert events[:2] == [{"type": "queued", "position": 2}, {"type": "queued", "position": 0}]
+    assert events[2]["type"] == "done"
 
 
 async def test_widget_stream_respects_assistant_switch(client, idp, world, gateway, assistants):

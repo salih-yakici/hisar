@@ -37,6 +37,10 @@ var fetch = async function (path, options) {
     return { ok: false, json: async function () { return { error: { code: "embed_session_invalid" } } } }
   }
   return { ok: true, body: { getReader: function () { return { read: async function () {
+    if (Array.isArray(reply)) {                                   // ham parçalar; bitince akış açık kalır
+      if (!reply.length) return new Promise(function () {})
+      return { value: new TextEncoder().encode(reply.shift()) }
+    }
     if (read) return { done: true }
     read = true
     return { value: new TextEncoder().encode("data: " + JSON.stringify(reply) + "\\n\\n") } } } } } }
@@ -167,3 +171,22 @@ async def test_empty_answer_with_a_file_leaves_no_bubble_and_no_history(client):
                            ["msg bot", "Tamam."]]
     assert seen["sent"][1]["body"]["messages"] == [{"role": "user", "content": "rapor yaz"},
                                                    {"role": "user", "content": "sonra"}]
+
+
+@pytest.mark.parametrize(("frames", "shown"), [
+    (['data: {"type": "queued", "position": 3}\n\n'],
+     "Şu an yoğun; sıradasın (3. sıra). Sıran gelince kendiliğinden başlar."),
+    (['data: {"type": "queued", "position": 1}\n\n', ": bekliyor\n\n", 'data: {"type": "queued", "position": 0}\n\n'],
+     "Araç kullanıyor…"),
+])
+async def test_queue_text_ends_when_the_turn_comes(client, frames, shown):
+    """CAK: `position: 0` = sıra geldi; yazı komut boyunca "sıradasın"da kalmaz. SSE yorum satırı atlanır."""
+    seen = await _play(client, [frames], ("say", "topla"))
+    assert seen["log"] == [["msg user", "topla"], ["typing", shown]]
+
+
+async def test_queue_after_answer_text_leaves_the_answer_alone(client):
+    frames = ['data: {"type": "delta", "text": "Topluyorum."}\n\n', 'data: {"type": "queued", "position": 2}\n\n',
+              'data: {"type": "queued", "position": 0}\n\n', 'data: {"type": "delta", "text": " Bitti."}\n\n']
+    seen = await _play(client, [frames], ("say", "topla"))
+    assert seen["log"] == [["msg user", "topla"], ["msg bot", "Topluyorum. Bitti."]]

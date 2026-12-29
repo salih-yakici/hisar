@@ -299,7 +299,7 @@
       } else if (event.type === "status") {
         typing.textContent = event.text + "…"
       } else if (event.type === "queued") {
-        typing.textContent = T.queued.replace("{n}", String(event.position))
+        typing.textContent = event.position ? T.queued.replace("{n}", String(event.position)) : T.tool // 0: sıra geldi (CAK)
       } else if (event.type === "delta") {
         if (!live) {
           typing.remove()
