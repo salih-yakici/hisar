@@ -510,21 +510,21 @@
     },
     {
       "type": "timeseries",
-      "title": "Kod çalıştırma olayları (agent-service logu)",
+      "title": "Sandbox açma isteği (duruma göre; 5xx: açılamadı, 429: açık alan sınırı dolu)",
       "description": "",
       "datasource": {
-        "type": "loki",
-        "uid": "loki"
+        "type": "prometheus",
+        "uid": "prometheus"
       },
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "loki"
+            "type": "prometheus",
+            "uid": "prometheus"
           },
-          "expr": "sum by (event) (count_over_time({service=\"agent-service\"} | json | event=~\"agent.sandbox_.*|agent.workspace_.*\" [$__auto]))",
+          "expr": "sum by (status) (increase(hisar_http_request_duration_seconds_count{service=\"sandbox-service\",method=\"POST\",route=\"/v1/sessions\"}[5m]))",
           "refId": "A",
-          "legendFormat": "{{event}}"
+          "legendFormat": "{{status}}"
         }
       ],
       "fieldConfig": {
@@ -556,12 +556,171 @@
     },
     {
       "type": "row",
-      "title": "Kaynak (kurum pod'ları)",
+      "title": "Kod çalıştırma (agent-service ve runs-worker günlüğü)",
       "id": 13,
       "collapsed": false,
       "gridPos": {
         "x": 0,
         "y": 21,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Kod sırası (sonuç / en son beklenen yer)",
+      "description": "direct: beklemedi; waited: bekledi ve girdi; timeout: süre doldu (sandbox_busy); failed: kapıya ulaşılamadı. tenant: kurumun payı, platform: platformun toplamı, open: açık alan sınırı.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (outcome, scope) (count_over_time({service=~\"agent-service|runs-worker\"} |= \"agent.code_queue\" | json | event=\"agent.code_queue\" [$__auto]))",
+          "refId": "A",
+          "legendFormat": "{{outcome}} / {{scope}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Kod sırasında bekleme p95",
+      "description": "",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service=~\"agent-service|runs-worker\"} |= \"agent.code_queue\" | json | event=\"agent.code_queue\" | unwrap waited_ms [$__auto]) by (scope)",
+          "refId": "A",
+          "legendFormat": "{{scope}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Alan ve sohbet dosyası olayları",
+      "description": "",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (event) (count_over_time({service=~\"agent-service|runs-worker\"} | json | event=~\"agent.sandbox_.*|agent.workspace_.*\" [$__auto]))",
+          "refId": "A",
+          "legendFormat": "{{event}}"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (event) (count_over_time({service=\"portal-api\"} |= \"conversations.workspace_\" | json | event=\"conversations.workspace_delete_failed\" [$__auto]))",
+          "refId": "B",
+          "legendFormat": "{{event}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "Kaynak (kurum pod'ları)",
+      "id": 17,
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 37,
         "w": 24,
         "h": 1
       }
@@ -604,10 +763,10 @@
           "mode": "multi"
         }
       },
-      "id": 14,
+      "id": 18,
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 38,
         "w": 12,
         "h": 8
       }
@@ -650,10 +809,10 @@
           "mode": "multi"
         }
       },
-      "id": 15,
+      "id": 19,
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 38,
         "w": 12,
         "h": 8
       }

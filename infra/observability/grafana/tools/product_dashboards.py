@@ -131,9 +131,27 @@ def sandbox():
     grid.add(timeseries("Hazır havuz (duruma göre)",
                      [(f"sum by (sandbox_status) (agent_sandbox_warmpool_size{{{kurum}}})", "{{sandbox_status}}")]),
           12, 8)
-    grid.add(timeseries("Kod çalıştırma olayları (agent-service logu)",
-                     [('sum by (event) (count_over_time({service="agent-service"} | json '
-                       '| event=~"agent.sandbox_.*|agent.workspace_.*" [$__auto]))', "{{event}}")], ds=LOKI), 24, 7)
+    # Kümedeki sandbox-service'in günlüğü Loki'ye gelmez (Alloy yalnızca Compose'u toplar): açılış sonucu HTTP
+    # durumundan; başarısızlığın nedeni `sandbox.open_failed`'de (docs/08 › Sandbox)
+    grid.add(timeseries("Sandbox açma isteği (duruma göre; 5xx: açılamadı, 429: açık alan sınırı dolu)",
+                     [('sum by (status) (increase(hisar_http_request_duration_seconds_count'
+                       '{service="sandbox-service",method="POST",route="/v1/sessions"}[5m]))', "{{status}}")]), 24, 7)
+    grid.row("Kod çalıştırma (agent-service ve runs-worker günlüğü)")
+    agents = '{service=~"agent-service|runs-worker"}'
+    queue = f'{agents} |= "agent.code_queue" | json | event="agent.code_queue"'
+    grid.add(timeseries("Kod sırası (sonuç / en son beklenen yer)",
+                     [(f"sum by (outcome, scope) (count_over_time({queue} [$__auto]))", "{{outcome}} / {{scope}}")],
+                     desc="direct: beklemedi; waited: bekledi ve girdi; timeout: süre doldu (sandbox_busy); failed: "
+                          "kapıya ulaşılamadı. tenant: kurumun payı, platform: platformun toplamı, open: açık alan "
+                          "sınırı.", ds=LOKI), 12, 8)
+    grid.add(timeseries("Kod sırasında bekleme p95",
+                     [(f"quantile_over_time(0.95, {queue} | unwrap waited_ms [$__auto]) by (scope)", "{{scope}}")],
+                     "ms", ds=LOKI), 12, 8)
+    grid.add(timeseries("Alan ve sohbet dosyası olayları",
+                     [(f'sum by (event) (count_over_time({agents} | json '
+                       '| event=~"agent.sandbox_.*|agent.workspace_.*" [$__auto]))', "{{event}}"),
+                      ('sum by (event) (count_over_time({service="portal-api"} |= "conversations.workspace_" | json '
+                       '| event="conversations.workspace_delete_failed" [$__auto]))', "{{event}}")], ds=LOKI), 24, 7)
     grid.row("Kaynak (kurum pod'ları)")
     grid.add(timeseries("Bellek (kuruma göre)",
                      [(f'sum by (namespace) (container_memory_working_set_bytes{{{kurum},container!=""}})',
