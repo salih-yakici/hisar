@@ -1,6 +1,17 @@
 import type { components } from "@/lib/api-types.gen"
 import type { PlatformSkill, TenantSkill } from "./api"
 
+export type SkillSource = components["schemas"]["SkillOut"]["source"] | "all"
+
+/** Skill'ler sayfasının süzgeci (adreste tutulur). */
+export interface SkillsQuery {
+  q: string
+  source: SkillSource
+  /** "" = bütün türler */
+  kind: components["schemas"]["SkillKind"] | ""
+  category: string
+}
+
 /** Platform ve kurum skill'leri tek biçimde (kart, önizleme, süzgeç). */
 export interface SkillItem {
   key: string

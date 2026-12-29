@@ -79,7 +79,6 @@
   "Skill'leri kurum yöneticisi yönetir.": "Skills are managed by your organization's admin.",
   "Bu skill bulunamadı: silinmiş olabilir.": "This skill wasn't found: it may have been deleted.",
   "Skill'lere dön": "Back to skills",
-  "Asistanların bir işi nasıl yapacağını anlatan yönergeler. Platformun hazır skill'lerini kullan ya da kurumuna özel skill yaz.": "Instructions that tell agents how to do a job. Use the platform's ready-made skills or write your own.",
   "Alt görevde görebileceği araçlar": "Tools it can see in a sub-task",
   "Asistan bu skill'le alt görev açtığında alt ajan yalnızca seçtiğin araç gruplarını görür; asistanda olmayan araç eklenmez. Hiçbiri seçili değilse okuma araçları.": "When the assistant opens a sub-task with this skill, the sub-agent sees only the tool groups you select; it never gains tools the assistant lacks. If none is selected: read tools.",
   "Belgeler": "Documents",
@@ -93,7 +92,6 @@
   "Daha fazla göster ({{count}})": "Show more ({{count}})",
   "Skill'lerde ara": "Search skills",
   "Skill'lerde ara (ör. Jira, rapor, özet)": "Search skills (e.g. Jira, report, summary)",
-  "Bu aramayla eşleşen skill yok. Süzgeci temizle ya da kendi skill'ini yaz.": "No skills match this search. Clear the filters or write your own skill.",
   "{{count}} dosya": "{{count}} files",
   "Kendi skill'ini yaz": "Write your own skill",
   "İç süreçlerini, kayıt kurallarını, yazışma kalıplarını yaz; asistanlar gerektiğinde yükleyip uygular.": "Write your internal processes, ticket rules and correspondence patterns; agents load and apply them when needed.",
@@ -104,5 +102,15 @@
   "Ad en çok {{max}} karakter.": "Name can be up to {{max}} characters.",
   "Kategori en çok {{max}} karakter.": "Category can be up to {{max}} characters.",
   "Açıklama en çok {{max}} karakter.": "Description can be up to {{max}} characters.",
-  "En çok {{max}} ek dosya.": "Up to {{max}} extra files."
+  "En çok {{max}} ek dosya.": "Up to {{max}} extra files.",
+  "Bir işin nasıl yapılacağını bir kez yaz, bütün asistanların aynı şekilde yapsın.": "Write how a job is done once, and all your agents do it the same way.",
+  "Bütün kategoriler": "All categories",
+  "Bütün türler": "All kinds",
+  "Kurumunun skill'leri": "Your organization's skills",
+  "Yalnızca senin kurumunda görünür.": "Visible only in your organization.",
+  "Hazır skill'ler": "Ready-made skills",
+  "Platformla gelir, asistana doğrudan eklenir.": "Included with the platform; add them to an agent directly.",
+  "Kurumunun henüz skill'i yok": "Your organization has no skills yet",
+  "Bu aramayla eşleşen skill yok": "No skills match this search",
+  "{{name}}: düzenle": "{{name}}: edit"
 }

@@ -13,7 +13,9 @@ import {
 } from "lucide-react"
 import { cn } from "cn"
 
-/** Kategori simgesi (resim yok, SGT); kategori katalog verisinden, bilinmeyende genel simge. */
+import { lookup } from "@/lib/lookup"
+
+/** Kategori simgesi (resim yok, SGT); kategori katalog verisinden, bilinmeyende `fallback`. */
 const ICON = "size-5"
 const CATEGORY_ICONS: Record<string, ReactNode> = {
   Finans: <LandmarkIcon className={ICON} />,
@@ -27,8 +29,17 @@ const CATEGORY_ICONS: Record<string, ReactNode> = {
   "Proje yönetimi": <KanbanIcon className={ICON} />,
 }
 
-/** Kategori simgesi kutusu (kart ve panel başlığı). */
-export function CategoryIcon({ category, className }: { category: string; className?: string }) {
+/** Kategori simgesi kutusu (kart ve panel başlığı). Dekoratif: kategori yanında yazılı. */
+export function CategoryIcon({
+  category,
+  fallback = <LayoutTemplateIcon className={ICON} />,
+  className,
+}: {
+  category: string
+  /** Ortak listede olmayan kategorinin simgesi */
+  fallback?: ReactNode
+  className?: string
+}) {
   return (
     <span
       aria-hidden
@@ -37,7 +48,7 @@ export function CategoryIcon({ category, className }: { category: string; classN
         className
       )}
     >
-      {CATEGORY_ICONS[category] ?? <LayoutTemplateIcon className={ICON} />}
+      {lookup(CATEGORY_ICONS, category) ?? fallback}
     </span>
   )
 }

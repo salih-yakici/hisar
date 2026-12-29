@@ -26,7 +26,7 @@ Token'lar shadcn adlarıyla (`--primary`, `--muted-foreground` …). Açık/koyu
 | card | beyaz | `oklch(0.168 0 0)` | Kart yüzeyi |
 | muted-foreground | gri-lacivert | gri-lacivert | İkincil metin, etiket |
 | accent / accent-soft | açık mavi tonu | koyu mavi tonu | Üzerine gelme, seçili satır, yumuşak vurgu zemini |
-| chart-1…5 | mavi, camgöbeği, limon, yeşil, mercan | (koyu modda daha parlak) | Grafikler, üretilmiş kart görselleri |
+| chart-1…5 | mavi, camgöbeği, limon, yeşil, mercan | (koyu modda daha parlak) | Grafikler, üretilmiş kart görselleri; skill kategori simgesi (dekoratif, 1, 2, 4, 5 + nötr) |
 | success / warning / destructive / info | yeşil / amber / kırmızı / mavi | | **Yalnızca durum** (hazır, işleniyor, hata, bilgi) |
 | on-media / scrim | beyaz / siyah | aynı | Görsel, degrade ya da doygun dolgu üstündeki metin ve kenar (`text-on-media`); görsel üstü karartma (`bg-scrim/35`) |
 | logo-plate / on-light | beyaz / koyu lacivert | aynı | Satıcı logosunun beyaz zemini; açık grafik bloğu üstündeki metin |
@@ -111,7 +111,7 @@ arası 32px. Buton/input 36px (mobilde 44px dokunma hedefi). Kenar çubuğu 256p
 
 | Kalıp | Nerede | Anatomi |
 |---|---|---|
-| **Göz atma** | Skill'ler, Katalog, Araçlar › Hazır sistemler | Kartta arama + veriden süzgeç çipleri + sıralama; kart ızgarası, "Daha fazla göster", ayrıntı sağdan çekmecede (`components/shared/browse`) |
+| **Göz atma** | Skill'ler, Katalog, Araçlar › Hazır sistemler | Kartta arama + veriden süzgeç çipleri + sıralama; kart ızgarası, "Daha fazla göster", ayrıntı sağdan çekmecede (`components/shared/browse`). Skill'ler: çip yerine tek satır (arama, kaynak sekmesi, kategori ve tür listesi), bölüm başına bir ızgara; kategori simgesi kutusu (`CategoryIcon`) şablonda tek ton, skill'de grafik paletinden |
 | **Görsel kart ızgarası** | Koleksiyonlar, Katalog, MCP marketplace | Üstte üretilmiş görsel (addan, `GeneratedArt`) + durum rozeti + mono kod + başlık; altında 2 sütun ölçü, ilerleme çubuğu |
 | **Sade kart ızgarası** | Asistanlar | avatar + ad + kalite ve durum rozeti, iki satır açıklama, bilgi satırı, varsa uyarı satırı |
 | **Panel** | Genel bakış | Karşılama satırı, 4 özet kart (sayı + değişim rozeti + küçük trend), ana grafik, hızlı erişim kutuları, servis durumu, son etkinlik |
