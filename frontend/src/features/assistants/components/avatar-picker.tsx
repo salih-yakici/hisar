@@ -1,9 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react"
-import { CheckIcon, RotateCcwIcon, UploadIcon } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { RotateCcwIcon, UploadIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { cn } from "cn"
 
-import { AssistantAvatar, PRESET_AVATARS } from "@/components/shared/assistant-avatar"
+import { AssistantAvatar } from "@/components/shared/assistant-avatar"
+import { AvatarGrid } from "@/components/shared/avatar-grid"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { k, translate } from "@/lib/i18n"
@@ -81,7 +81,6 @@ export function AvatarPicker({
   onReset: () => void
 }) {
   const { t } = useTranslation()
-  const groupId = useId()
   const fileInput = useRef<HTMLInputElement>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const selected = value?.startsWith("preset:") ? value.slice(7) : null
@@ -93,16 +92,6 @@ export function AvatarPicker({
     const problem = await checkAvatarFile(file)
     setFileError(problem)
     if (!problem) onUpload(file)
-  }
-
-  function onKey(e: React.KeyboardEvent<HTMLDivElement>, index: number) {
-    const cols = 10
-    const move = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key]
-    if (move === undefined) return
-    e.preventDefault()
-    const next = (index + move + PRESET_AVATARS.length) % PRESET_AVATARS.length
-    onPreset(PRESET_AVATARS[next])
-    document.getElementById(`${groupId}-${next}`)?.focus()
   }
 
   return (
@@ -150,45 +139,13 @@ export function AvatarPicker({
           )}
         </div>
       </div>
-      <div
-        role="radiogroup"
-        aria-label={t("Hazır avatarlar")}
-        className="grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-10"
-      >
-        {PRESET_AVATARS.map((preset, i) => {
-          const active = preset === selected
-          const focusable = active || (!selected && i === 0)
-          return (
-            <div
-              key={preset}
-              id={`${groupId}-${i}`}
-              role="radio"
-              aria-checked={active}
-              aria-label={t("Hazır avatar {{n}}", { n: i + 1 })}
-              tabIndex={focusable ? 0 : -1}
-              onClick={() => onPreset(preset)}
-              onKeyDown={(e) => {
-                if (e.key === " " || e.key === "Enter") {
-                  e.preventDefault()
-                  onPreset(preset)
-                } else onKey(e, i)
-              }}
-              className={cn(
-                "relative flex aspect-square cursor-pointer items-center justify-center rounded-lg border outline-none hover:border-border-strong focus-visible:ring-3 focus-visible:ring-ring/50",
-                active && "border-primary ring-1 ring-primary"
-              )}
-            >
-              <AssistantAvatar avatar={`preset:${preset}`} seed={preset} name={name || t("Asistan")} size="md" />
-              {active && (
-                <CheckIcon
-                  aria-hidden
-                  className="absolute top-1 right-1 size-3.5 rounded-full bg-primary p-0.5 text-primary-foreground"
-                />
-              )}
-            </div>
-          )
-        })}
-      </div>
+      <AvatarGrid
+        value={selected}
+        name={name || t("Asistan")}
+        label={t("Hazır avatarlar")}
+        itemLabel={(n) => t("Hazır avatar {{n}}", { n })}
+        onChange={onPreset}
+      />
     </fieldset>
   )
 }
