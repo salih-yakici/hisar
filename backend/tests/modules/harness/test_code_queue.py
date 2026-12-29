@@ -283,6 +283,33 @@ async def test_parallel_calls_end_the_queue_only_when_none_waits():
     assert [e["position"] for e in events] == [1, 0]             # ilki girince 0 yok, ikinci hâlâ sırada
 
 
+async def test_opening_left_by_its_starter_stops_counting_in_the_queue_when_it_ends():
+    """Açılışı başlatan çağrı gitti, paralel çağrı onu bekliyor. Açık alan sınırı dolu olduğu için açılış, gidenin
+    adına sıra yazmayı sürdürür; açılış düşünce yazı kalkar. Kalmasa sonraki çağrının sırası gelince 0 yayımlanmazdı."""
+    code_gates, events = gates(), []
+    q = queue(code_gates, per_tenant=1, wait_s=0.15, events=events)
+
+    async def full():
+        raise AppError("sandbox_busy", 429, BUSY)
+    session = code_session.CodeSession(code_sandbox(), TENANT, q, full, None, None)
+    first, second = q.wait(), q.wait()
+    starter = asyncio.create_task(session.ready(first))
+    await asyncio.sleep(0.01)
+    other = asyncio.create_task(session.ready(second))
+    await asyncio.sleep(0.01)
+    starter.cancel()
+    await asyncio.wait({starter})
+    q.leave(first)                                               # `CodeTools` bitişte bırakır; açılış yeniden yazar
+    with pytest.raises(AppError):
+        await other
+    held = await code_gates.tenant.enter(TENANT, 1)
+    events.clear()
+    asyncio.get_running_loop().call_later(0.03, lambda: FREEING.append(
+        asyncio.ensure_future(code_gates.tenant.leave(TENANT, held))))
+    await holds(q, 0, [], "sonraki")
+    assert events[-1]["position"] == 0
+
+
 async def test_last_event_repeats_while_waiting_in_both_queues(monkeypatch):
     monkeypatch.setattr(gate_queue, "HEARTBEAT_S", 0.03)
     monkeypatch.setattr(code_queue, "HEARTBEAT_S", 0.03)

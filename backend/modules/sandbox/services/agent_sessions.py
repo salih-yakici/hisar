@@ -19,7 +19,7 @@ import logging
 import secrets
 import shlex
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -147,8 +147,8 @@ class AgentSandboxSessions:
     async def pack(self, tenant_id: UUID, session_id: str, max_bytes: int) -> bytes:
         return await self.archives.pack(self._ns(tenant_id, session_id), session_id, max_bytes)
 
-    async def unpack(self, tenant_id: UUID, session_id: str, data: bytes) -> None:
-        await self.archives.unpack(self._ns(tenant_id, session_id), session_id, data)
+    async def unpack(self, tenant_id: UUID, session_id: str, receive: Callable[[], Awaitable[bytes]]) -> None:
+        await self.archives.unpack(self._ns(tenant_id, session_id), session_id, receive)
 
     async def _resume_browser(self, namespace: str, name: str, *, network: bool, ttl_s: int) -> Opened | None:
         state = await self._cluster.state(namespace, name)

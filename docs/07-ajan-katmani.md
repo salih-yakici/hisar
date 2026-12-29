@@ -525,7 +525,8 @@ onayda dururken saklanır; açıklamaya "çalışma alanı bu konuşma boyunca k
   ezilmeden birleştirilir, aynı adda son bitiren kazanır. Oku, birleştir, yaz konuşma başına kısa kilit altındadır;
   kilit alınamazsa yazılmaz.
 - Açılışta varken şimdi yoksa sohbet silinmiştir, yazılmaz. Süpürücü süren koşunun kaydını silmesin diye açılışta okunan
-  arşiv aynı içerikle yeniden yazılır (saklama süresi baştan başlar).
+  arşiv aynı içerikle yeniden yazılır (saklama süresi baştan başlar). Kısa bir pencere kalır: sohbet tam bu tazeleme
+  sırasında silinirse kaydı geri gelebilir; süpürücü en çok 24 saatte siler.
 - Okunamayan, bozuk ya da sığmayan arşivde koşu boş alanla sürer ve kaydetmez; önceki kayıt kalır.
 - `sandbox_workspace_mb` sıkıştırılmış arşivin sınırıdır (en çok 25; 0: hiç saklanmaz). Aşan alan yazılmaz, önceki kayıt
   kalır; kişiye bildirilmez, günlükte görünür (`agent.workspace_save_failed`; bilinen sınır).

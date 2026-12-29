@@ -1,8 +1,10 @@
 """Kod çalıştırma oturumunun yaşamı (CAK): kilide yol açan yedi yolun her birinde sonraki mesaj çalışır ve açık alan
 kalmaz; bozuk açılış doğru iletiyle döner ve sırayı tıkamaz; kapanış iptalden bağımsız tamamlanır."""
 import asyncio
+import gc
 import logging
 import uuid
+import weakref
 
 import anyio
 import pytest
@@ -320,6 +322,34 @@ async def test_the_close_job_carries_no_user_token_only_log_ids():
                       code_gates=code_gates).handle(PORTAL_USER, ask(conv))
     request_id_var.reset(marked)
     assert seen == [(None, "req-1")]
+
+
+async def test_the_close_job_releases_the_request_while_it_is_still_saving(monkeypatch):
+    """`security` Y3: cevap döndükten sonra süren kaydetme, isteğin araçlarını (ekler, girdiler) bellekte tutmaz."""
+    monkeypatch.setattr(code_session, "ANSWER_WAIT_S", 0.05)
+    made, build = [], code_tools.CodeTools.__init__
+
+    def tracked(self, *args, **kw):
+        made.append(weakref.ref(self))
+        build(self, *args, **kw)
+    monkeypatch.setattr(code_tools.CodeTools, "__init__", tracked)
+    sandbox, code_gates, files = code_sandbox(), gates(), FakeFiles()
+    saving, go = asyncio.Event(), asyncio.Event()
+
+    async def slow(*args):
+        saving.set()
+        await go.wait()
+    files.save_workspace = slow
+    await code_runner(ScriptedModel(run_code(), answer("Tamam.")), sandbox, files,
+                      code_gates=code_gates).handle(PORTAL_USER, ask(uuid.uuid4()))
+    await saving.wait()
+    for _ in range(300):                    # asyncio iptal edilen zamanlayıcıyı bağlamıyla tutar; çoğalınca hepsini atar
+        asyncio.get_running_loop().call_later(60, int).cancel()
+    await asyncio.sleep(0)
+    gc.collect()
+    assert made and [ref() for ref in made] == [None] * len(made) and sandbox.closed == []
+    go.set()
+    await settled(sandbox, code_gates)
 
 
 async def test_failed_close_is_logged_and_does_not_change_the_answer(caplog):

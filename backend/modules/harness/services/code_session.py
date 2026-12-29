@@ -44,13 +44,17 @@ def _background(work: Coroutine[Any, Any, Any], context: Context | None = None) 
     return task
 
 
-def _detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
-    """Koşudan sonra da sürebilen iş: isteğin bağlamını (kullanıcı belirteci, koşu ayarları) taşımaz, yalnızca günlük
-    kimlikleri geçer."""
+def _log_context() -> Context:
+    """Koşudan sonra da sürebilen işin bağlamı: isteğinki (kullanıcı belirteci, koşu ayarları) taşınmaz, yalnızca
+    günlük kimlikleri geçer."""
     context = Context()
     for var in (request_id_var, tenant_id_var, job_id_var):
         context.run(var.set, var.get())
-    return _background(work, context)
+    return context
+
+
+def _detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
+    return _background(work, _log_context())
 
 
 def _finished(task: asyncio.Task[Any]) -> None:
@@ -187,7 +191,8 @@ class CodeSession:
                 raise
             started = time.monotonic()
             # Ömür claim anından işler: yenileme hemen başlar. Süren iş sayılmaz (`drain` beklemez), başvurusu `_keeper`
-            self._keeper = keeper = asyncio.get_running_loop().create_task(self._keep_alive(opened.id))
+            self._keeper = keeper = asyncio.get_running_loop().create_task(self._keep_alive(opened.id),
+                                                                           context=_log_context())
             try:
                 if stored is not None and self._workspace is not None:
                     try:
