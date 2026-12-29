@@ -143,7 +143,7 @@ async def test_ask_saves_turns_lists_and_deletes(chat):
 
         listed = await s.list(owner, None)
         assert [(c.id, c.target_name, c.message_count) for c in listed] == [
-            (general.conversation_id, None, 2), (on_assistant.conversation_id, a.name, 2),
+            (general.conversation_id, "Genel asistan", 2), (on_assistant.conversation_id, a.name, 2),
             (first.conversation_id, await _collection_name(side), 4)]
         assert [c.id for c in await s.list(owner, on_collection)] == [first.conversation_id]
         assert [c.id for c in await s.list(owner, GENERAL)] == [general.conversation_id]

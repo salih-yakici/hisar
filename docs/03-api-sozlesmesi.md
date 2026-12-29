@@ -463,7 +463,9 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
 - En çok bir süzgeç (`assistant_id`, `collection_id`, `kind`, `project_id`); birden çoğu 422 `validation_error`.
   `project_id`: o projedeki kendi sohbetlerin (KPA, PPY; projeye erişimin yoksa 404 `project_not_found`, kurumda
   projeler kapalıysa 403 `projects_disabled`). `project_id` alanı proje dışı sohbette `null`.
-- Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı ya da "Genel asistan".
+- Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı; genel sohbette kurumun
+  verdiği ad, yoksa "Genel asistan" (IKK; tek konuşma yanıtında da). Kullanım, sağlık, değer, koşu izi ve kullanım
+  deseni yanıtlarındaki genel asistan adı da böyledir; operatörün kurumlar arası listesinde sabit ad kalır.
 - `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
   pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
   yalnızca cevap başarılıysa yazılır; akışta son olayda. `messages` biçimi (durumsuz) taslak deneme ve eski

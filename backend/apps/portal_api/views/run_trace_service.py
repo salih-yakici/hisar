@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from apps.shared.views.assistant_health import name_of
+from apps.shared.views.assistant_health import assistant_names, name_of
 from apps.shared.views.days import Clock, tenant_today
 from apps.shared.views.ports import ViewScope
 from hisar_core.errors import AppError
@@ -39,7 +39,7 @@ class RunTraceService:
             start, end = clean_range(start, end, today)
             start = max(start, today - timedelta(days=self._retention - 1))
             end = max(end, start)
-            names = {a.slug: a.name for a in await uow.assistants.list()}
+            names = assistant_names(await uow.assistants.list(), await uow.general_assistant.get())
             rows = await uow.runs.list_runs(start, end, slug, channel, finish, PAGE, before, timezone=tz)
         return [{**r, "assistant_name": name_of(r["assistant_slug"], names)} for r in rows]
 
@@ -57,5 +57,5 @@ class RunTraceService:
             row = await uow.runs.get_run(run_id)
             if row is None:
                 raise AppError("not_found", 404, "Koşu bulunamadı (saklama süresi dolmuş olabilir)")
-            names = {a.slug: a.name for a in await uow.assistants.list()}
+            names = assistant_names(await uow.assistants.list(), await uow.general_assistant.get())
         return {**row, "assistant_name": name_of(row["assistant_slug"], names)}

@@ -47,7 +47,7 @@ class Conversation:
     message_count: int
     created_at: datetime
     updated_at: datetime
-    target_name: str | None = None    # asistan / koleksiyon adı (liste için); general'de yok
+    target_name: str | None = None    # listede asistan / koleksiyon adı; genel sohbette her zaman
     project_id: UUID | None = None    # kişisel projenin sohbeti (KPA; yalnızca genel hedef)
     # servis doldurur (PPY): kişinin artık erişemediği projenin sohbetinde kimlik ve ad boş, `project_lost` doğru
     project_name: str | None = None

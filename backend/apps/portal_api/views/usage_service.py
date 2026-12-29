@@ -6,7 +6,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from apps.shared.views.assistant_health import BUILTIN_NAMES
+from apps.shared.views.assistant_health import assistant_names
 from apps.shared.views.days import Clock, tenant_today
 from apps.shared.views.ports import ViewScope
 from hisar_core.identity import Principal
@@ -59,7 +59,7 @@ class UsageService:
         async with self._scope(actor.tenant_id) as uow:
             start, end = clean_range(start, end, tenant_today(await uow.tenants.timezone(), self._now()))
             team = await uow.tenants.litellm_team()
-            assistants = await uow.assistants.list()
+            slugs = assistant_names(await uow.assistants.list(), await uow.general_assistant.get())
             billing = await uow.billing.get()
         if team is None:
             empty = fill_days([], start, end)
@@ -74,7 +74,6 @@ class UsageService:
         portal = {k.id for k in keys if k.purpose == PORTAL_CHAT_PURPOSE}
         embed = frozenset(k.id for k in keys if k.purpose == EMBED_PURPOSE)
         # Yerleşik asistanlar (genel, doküman — ADR-037) da kendi etiketleriyle sayılır
-        slugs = {**BUILTIN_NAMES, **{a.slug: a.name for a in assistants}}
         tags = {assistant_tag(actor.tenant_id, slug): (slug, name) for slug, name in slugs.items()}
         tag_totals = await self._usage.tag_totals(list(tags), start, end)
         per_assistant = sorted((NamedUsage(tags[t][1], m.priced(billing.price_factor), ref=tags[t][0])

@@ -13,6 +13,7 @@ from apps.shared.views.assistant_health import (
     HealthReport,
     RecentError,
     Reliability,
+    assistant_names,
     name_of,
 )
 from apps.shared.views.days import Clock, day_bounds, tenant_today
@@ -43,7 +44,7 @@ class AssistantHealthService:
             start = max(start, today - timedelta(days=self._retention - 1))     # saklama süresinden eskisi yok
             end = max(end, start)
             assistants = await uow.assistants.list()
-            names = {a.slug: a.name for a in assistants}
+            names = assistant_names(assistants, await uow.general_assistant.get())
             rows = await uow.runs.per_assistant(start, end, slug, timezone=tz)
             categories = await uow.runs.errors_by_category(start, end, slug, timezone=tz)
             guards = await uow.runs.guard_blocks(start, end, slug, timezone=tz)

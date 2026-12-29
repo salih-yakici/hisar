@@ -9,7 +9,7 @@ from uuid import UUID
 
 from apps.portal_api.views.assistant_insights import EVAL_HISTORY, AssistantInsights, EvalScore, QuestionTopic
 from apps.portal_api.views.usage_service import assistant_tag
-from apps.shared.views.assistant_health import BUILTIN_NAMES
+from apps.shared.views.assistant_health import assistant_names
 from apps.shared.views.assistant_health_service import AssistantHealthService
 from apps.shared.views.days import Clock, day_bounds, tenant_today
 from apps.shared.views.ports import ViewScope
@@ -43,8 +43,10 @@ class AssistantInsightsService:
             tz = await uow.tenants.timezone()
             start, end = clean_range(start, end, tenant_today(tz, self._now()))
             since, until = day_bounds(start, end, tz)
-            assistant = next((a for a in await uow.assistants.list() if a.slug == slug), None)
-            if assistant is None and slug not in BUILTIN_NAMES:
+            assistants = await uow.assistants.list()
+            names = assistant_names(assistants, await uow.general_assistant.get())
+            assistant = next((a for a in assistants if a.slug == slug), None)
+            if slug not in names:
                 raise AppError(*_NOT_FOUND)
             billing = await uow.billing.get()
             runs, enabled = [], False
@@ -64,7 +66,7 @@ class AssistantInsightsService:
         filled = fill_days(days, start, end)
         report = await self._health.report_for_tenant(actor.tenant_id, start, end, slug)
         return AssistantInsights(
-            assistant.id if assistant else None, slug, assistant.name if assistant else BUILTIN_NAMES[slug],
+            assistant.id if assistant else None, slug, names[slug],
             start, end, filled, total(filled),
             report.assistants[0] if report.assistants else None, report.guard_blocks, report.connections,
             report.recent_errors,

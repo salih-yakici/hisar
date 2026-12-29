@@ -30,14 +30,12 @@ from modules.conversations.contract import (
     Target,
     TargetKind,
 )
-from modules.studio.contract import GENERAL_NAME
 
 router = APIRouter(prefix="/conversations")
 
 
 def _out(c: Conversation) -> ConversationOut:
-    name = GENERAL_NAME if c.target.kind == TargetKind.GENERAL else c.target_name
-    return ConversationOut.of(c, target_kind=c.target.kind, target_id=c.target.id, target_name=name)
+    return ConversationOut.of(c, target_kind=c.target.kind, target_id=c.target.id)
 
 
 @router.get("", response_model=list[ConversationOut])

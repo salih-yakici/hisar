@@ -185,7 +185,7 @@ class ConversationOut(OutModel):
     id: UUID
     target_kind: TargetKind
     target_id: UUID | None            # general'de yok
-    target_name: str | None = None    # yalnızca listede: asistan / koleksiyon adı, "Genel asistan"
+    target_name: str | None = None    # listede asistan / koleksiyon adı; genelde kurumun adı
     title: str
     message_count: int
     created_at: datetime

@@ -6,13 +6,16 @@ etiketi, bağlı sistemin (MCP) adı ve istek kimliği (destek referansı). Değ
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
+from modules.studio.contract import GENERAL_NAME, GENERAL_SLUG, Assistant, GeneralAssistantSettings
+
 RECENT_ERRORS = 20
-BUILTIN_NAMES = {"document-assistant": "Doküman asistanı", "general-assistant": "Genel asistan"}
+BUILTIN_NAMES = {"document-assistant": "Doküman asistanı", GENERAL_SLUG: GENERAL_NAME}
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,12 @@ class HealthReport:
     daily: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])   # asistan × gün (ısı haritası)
     pending_candidates: int = 0                          # kurumda bekleyen değerlendirme adayı (Panel özeti)
     reliability: list[Reliability] = field(default_factory=list[Reliability])   # DG: yakalanıp yeniden denenen sorunlar
+
+
+def assistant_names(assistants: Iterable[Assistant], general: GeneralAssistantSettings) -> dict[str, str]:
+    """slug → kurumun gördüğü ad: yerleşikler (genel asistanda kurumun verdiği ad, IKK) ve kurumun asistanları."""
+    named = {GENERAL_SLUG: general.name} if general.name else {}
+    return {**BUILTIN_NAMES, **named, **{a.slug: a.name for a in assistants}}
 
 
 def name_of(slug: str, names: dict[str, str]) -> str:

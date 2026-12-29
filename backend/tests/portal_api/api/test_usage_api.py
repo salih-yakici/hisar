@@ -22,6 +22,9 @@ async def test_usage_report_for_own_team_and_assistant_tags(client, idp, world, 
     assert body["by_model"][0]["name"] == get_model_catalog().name("strong")   # eski rol adı → güncel hisar- adı
     assert sorted((a["name"], a["ref"]) for a in body["by_assistant"]) == [
         ("Doküman asistanı", "document-assistant"), ("Genel asistan", "general-assistant"), ("İK Asistanı", "ik-asistani")]
+    await client.put("/tenants/me/general-assistant", json={"enabled": True, "name": "Ada"}, headers=CSRF)
+    renamed = (await client.get("/usage", params={"start": "2026-10-01", "end": "2026-10-04"})).json()["by_assistant"]
+    assert {a["ref"]: a["name"] for a in renamed}["general-assistant"] == "Ada"            # kurumun verdiği ad (IKK)
 
 
 async def test_member_cannot_see_usage_and_range_validated(client, idp, world):

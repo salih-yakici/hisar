@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID
 
-from apps.shared.views.assistant_health import name_of
+from apps.shared.views.assistant_health import assistant_names, name_of
 from apps.shared.views.days import Clock, day_bounds, tenant_today
 from apps.shared.views.ports import ViewScope, ViewUnit
 from hisar_core.errors import AppError
@@ -77,7 +77,7 @@ class ValueService:
             custom = await uow.assistants.value_minutes()
             default = (await uow.effective_limits())[Limit.VALUE_MINUTES_PER_RUN]
             ids = {a.slug: a.id for a in assistants}
-            names = {a.slug: a.name for a in assistants}
+            names = assistant_names(assistants, await uow.general_assistant.get())
             current = await self._period(uow, start, end, tz, ids, names, custom, default)
             previous = await self._period(uow, prev_start, prev_end, tz, ids, names, custom, default)
         rows = sorted(current[1], key=lambda a: (-a.hours, -a.done, a.name))

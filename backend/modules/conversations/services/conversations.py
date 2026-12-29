@@ -45,6 +45,7 @@ from modules.conversations.services.actors import current_user_id
 from modules.conversations.services.image_upload import release_images
 from modules.conversations.services.project_access import accessible_project
 from modules.conversations.services.project_turn import ProjectTurn, project_to_save, project_turn, with_projects
+from modules.studio.contract import GENERAL_NAME
 
 _NOT_FOUND = "Konuşma bulunamadı"
 _NO_PROJECT = ProjectTurn()
@@ -69,8 +70,8 @@ class ConversationService:
                 require_open(limits)
                 await accessible_project(uow, actor, user_id, limits, project_id)
             found = await uow.conversations.list(user_id, target, LIST_LIMIT, project_id)
-            return [replace(c, target_name=await _target_name(uow, c.target))
-                    for c in await with_projects(uow, actor, user_id, found)]
+            names = {target: await _target_name(uow, target) for target in {c.target for c in found}}
+            return [replace(c, target_name=names[c.target]) for c in await with_projects(uow, actor, user_id, found)]
 
     async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]:
         async with self._scope(actor.tenant_id) as uow:
@@ -79,6 +80,8 @@ class ConversationService:
             if conversation is None:
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             [conversation] = await with_projects(uow, actor, user_id, [conversation])
+            if conversation.target.kind == TargetKind.GENERAL:
+                conversation = replace(conversation, target_name=await _target_name(uow, conversation.target))
             return conversation, await uow.conversations.messages(conversation.id)
 
     async def delete(self, actor: Principal, conversation_id: UUID) -> None:
@@ -302,7 +305,10 @@ def _check_action(target: Target, action: dict[str, Any] | None) -> None:
 
 
 async def _target_name(uow: ConversationsUnit, target: Target) -> str | None:
-    """Liste için hedefin adı (asistan: studio, koleksiyon: knowledge; aynı işlemde). Silinmişse yok."""
+    """Hedefin adı (asistan ve genel asistan: studio, koleksiyon: knowledge; aynı işlemde). Silinmişse yok. Genel
+    asistanda kurumun verdiği ad (IKK), yoksa "Genel asistan"."""
+    if target.kind == TargetKind.GENERAL:
+        return (await uow.general_assistant.get()).name or GENERAL_NAME
     if target.kind not in (TargetKind.ASSISTANT, TargetKind.COLLECTION):
         return None
     assistant = target.kind == TargetKind.ASSISTANT

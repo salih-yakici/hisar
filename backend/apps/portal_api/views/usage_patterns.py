@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from apps.shared.views.assistant_health import name_of
+from apps.shared.views.assistant_health import assistant_names, name_of
 from apps.shared.views.days import Clock, tenant_today
 from apps.shared.views.ports import ViewScope
 from hisar_core.identity import Principal
@@ -62,11 +62,11 @@ class UsagePatternsService:
             start = max(start, today - timedelta(days=self._retention - 1))     # koşu özetinin saklama süresi
             end = max(end, start)
             assistants = await uow.assistants.list()
+            names = assistant_names(assistants, await uow.general_assistant.get())
             activity = await uow.runs.activity(start, end, tz, slug)
             channels = await uow.runs.channels_daily(start, end, slug, timezone=tz)
             enabled = await uow.questions.enabled()
             topics = await uow.questions.all_topics(TOPICS_MAX) if enabled else []
-        names = {a.slug: a.name for a in assistants}
         events = sorted(
             (PatternEvent(a.published_at.date(), "publish", f"{a.name} v{a.published_version}", a.slug)
              for a in assistants

@@ -1,6 +1,9 @@
 """HTTP sözleşmesi: genel asistan ve Sohbet ekranı (ADR-037) — yerleşik asistan, konuşma geçmişiyle; yetenekleri
 kurum anahtarlarıyla (GY); kurum kapatabilir / talimat ekler (owner/admin); geçmiş bütün hedefleri adlarıyla
 listeler; geri bildirim paylaşılmaz."""
+import pytest
+
+from apps.shared.views.assistant_health import assistant_names, name_of
 from hisar_core.identity import Role
 from modules.studio.contract import GeneralAssistantSettings
 from tests.contracts.platform.fakes import claims
@@ -174,3 +177,33 @@ async def test_general_chat_switches_reach_the_call(client, idp, world, assistan
             r = await client.post(path, json={"message": "Eke bak", "attachment_ids": [att["id"]]}, headers=CSRF)
             assert (r.status_code, r.json()["error"]["code"]) == (403, "general_attachments_disabled")
     assert len(assistants.calls) == n                                                      # agent'a gitmedi
+
+
+@pytest.mark.parametrize("given", ["Ada", None])
+async def test_tenant_given_name_is_shown_everywhere_in_portal(client, idp, world, assistants, given):
+    """IKK: kurumun genel asistana verdiği ad geçmişte ve raporlarda görünür; vermediyse "Genel asistan"."""
+    from datetime import UTC, datetime
+
+    t = await _setup(client, idp, world)
+    await client.put("/tenants/me/general-assistant", json={"enabled": True, "name": given}, headers=CSRF)
+    name, slug, now = given or "Genel asistan", "general-assistant", datetime.now(UTC)
+    cid = (await client.post("/chat", json={"message": "Merhaba"}, headers=CSRF)).json()["conversation_id"]
+    assert [c["target_name"] for c in (await client.get("/conversations")).json()] == [name]
+    assert (await client.get(f"/conversations/{cid}")).json()["conversation"]["target_name"] == name
+    world.run_stats = {t.id: {
+        "per_assistant": [{"assistant_slug": slug, "runs": 1, "answered": 1, "not_found": 0, "errors": 0, "avg_ms": 9,
+                           "p95_ms": 9}],
+        "recent": [{"started_at": now, "assistant_slug": slug, "error_code": "x", "error_category": "internal",
+                    "guard_rule": None, "request_id": "ab"}],
+        "value": [{"assistant_slug": slug, "done": 1, "task_runs": 0, "people": 1}]}}
+    health = (await client.get("/usage/assistant-health")).json()
+    assert (health["assistants"][0]["name"], health["recent_errors"][0]["assistant_name"]) == (name, name)
+    assert (await client.get(f"/usage/assistants/{slug}")).json()["name"] == name
+    assert [a["name"] for a in (await client.get("/usage/value")).json()["assistants"]] == [name]
+
+
+def test_assistant_names_prefer_the_tenants_own():
+    """Koşu izi, kullanım deseni ve harcama raporu da bu eşlemeyi kullanır."""
+    named = assistant_names([], GeneralAssistantSettings(name="Ada"))
+    assert (name_of("general-assistant", named), name_of("document-assistant", named)) == ("Ada", "Doküman asistanı")
+    assert name_of("general-assistant", assistant_names([], GeneralAssistantSettings())) == "Genel asistan"
