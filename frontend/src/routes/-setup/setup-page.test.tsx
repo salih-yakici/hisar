@@ -2,6 +2,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { generalAssistantQueryOptions } from "@/features/tenant/api"
 import { ApiError } from "@/lib/api-error"
 import { setLanguage } from "@/lib/i18n"
 import { apiError, me, PENDING, renderRoute, stubApi, type Routes } from "@/test/app-router"
@@ -175,6 +176,23 @@ describe("form açılırken", () => {
 })
 
 describe("adımlar", () => {
+  it("talimat arka planda yeniden okunurken hata alırsa form yerinde kalır", async () => {
+    let broken = false
+    const general = { enabled: true, name: null, avatar: null, instructions: TODAY }
+    stub({ [GENERAL]: () => (broken ? apiError(500, "internal_error") : general) })
+    const { queryClient } = await openWizard()
+    const name = screen.getByRole("textbox", { name: "Adı" })
+    broken = true
+    const { queryKey } = generalAssistantQueryOptions
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey, exact: true })
+      await new Promise((resolve) => setTimeout(resolve)) // sorgu bildirimi bir sonraki turda çizilir
+    })
+    expect(queryClient.getQueryState(queryKey)?.status).toBe("error")
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(name).toBeInTheDocument()
+  })
+
   it("ad ve kimlik zorunlu; dokunulmayan kimlik yeni adla yenilenir, dokunulan kalır", async () => {
     stub()
     await openWizard()
@@ -269,6 +287,29 @@ describe("belgeler", () => {
       ["POST", "/collections", { name: "Kurum belgeleri 2", api_access: false }],
       ["PUT", LINK, { collection_ids: ["k1", "k2"] }],
     ])
+  })
+
+  it("ad bu sırada alındıysa ve koleksiyon ölçüte uyuyorsa o kullanılır, ikincisi açılmaz", async () => {
+    let taken = false
+    const fetch = stub({
+      "/collections": () => (taken ? [collection()] : []),
+      [LINK]: () => linkedTo(...(taken ? ["k1"] : [])),
+      "/collections/k1/archive-impact": { assistants: [] },
+      "/collections/k1/documents": [],
+    })
+    const usual = fetch.getMockImplementation()
+    fetch.mockImplementation((...args: [string, RequestInit?]) => {
+      if (!args[0].endsWith("/collections") || args[1]?.method !== "POST") return usual!(args[0])
+      if (taken) return Promise.resolve(new Response(JSON.stringify(collection({ id: "k2" }))))
+      taken = true
+      const { status, body } = apiError(409, "collection_name_taken")
+      return Promise.resolve(new Response(JSON.stringify(body), { status }))
+    })
+    await toDocuments()
+    choose("izin.pdf")
+    await waitFor(() => expect(upload).toHaveBeenCalled())
+    expect(upload.mock.calls[0][0]).toBe("/collections/k1/documents")
+    expect(writes(fetch)).toEqual([["POST", "/collections", { name: "Kurum belgeleri", api_access: false }]])
   })
 
   it("kurulumun kendi koleksiyonu yeniden kullanılır; başka asistana bağlıysa kullanılmaz", async () => {

@@ -35,8 +35,13 @@ async function findCollection(queryClient: QueryClient): Promise<string | null> 
   return null
 }
 
-/** Ad doluysa (listede görünmeyen koleksiyon dahil) sıradaki sayı denenir. */
-async function createNamed(create: (name: string) => Promise<Collection>, taken: Collection[]): Promise<string> {
+/** Ad bu sırada alındıysa önce ona bakılır (öteki yöneticinin kurulumu açmış olabilir); uymuyorsa ya da ad doluysa
+ * (listede görünmeyen koleksiyon dahil) sıradaki sayı denenir. */
+async function createNamed(
+  create: (name: string) => Promise<Collection>,
+  find: () => Promise<string | null>,
+  taken: Collection[]
+): Promise<string> {
   const names = new Set(taken.map((c) => c.name))
   for (let n = 1; ; n++) {
     const name = n === 1 ? SETUP_COLLECTION : `${SETUP_COLLECTION} ${n}`
@@ -45,6 +50,8 @@ async function createNamed(create: (name: string) => Promise<Collection>, taken:
       return (await create(name)).id
     } catch (error) {
       if (!(error instanceof ApiError && error.code === "collection_name_taken")) throw error
+      const existing = await find()
+      if (existing) return existing
     }
   }
 }
@@ -70,13 +77,14 @@ export function useSetupDocuments() {
     if (existing) return existing
     unlinked.current ??= await createNamed(
       (name) => create.mutateAsync({ name, api_access: false }),
+      () => findCollection(queryClient),
       await queryClient.ensureQueryData(collectionsListQueryOptions)
     )
     const { collection_ids } = await queryClient.fetchQuery({
       ...generalAssistantCollectionsQueryOptions,
       staleTime: 0,
     })
-    await link.mutateAsync([...collection_ids, unlinked.current])
+    if (!collection_ids.includes(unlinked.current)) await link.mutateAsync([...collection_ids, unlinked.current])
     return unlinked.current
   }
   const collection = () => {

@@ -64,7 +64,8 @@ export function SetupFlow({ org }: { org: string }) {
   return (
     <SetupStage view={view} leaving={leaving}>
       {view === "wizard" ? (
-        general.isSuccess ? (
+        // Arka planda yeniden okuma hata alsa da veri durdukça sihirbaz sökülmez: süren yüklemeler kaybolmasın
+        general.data ? (
           <SetupWizard
             org={org}
             general={general.data}
