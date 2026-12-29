@@ -74,6 +74,16 @@ def build_scaling(state: AppState, settings: AgentSettings) -> None:
     state.code_gates = CodeGates(*(RedisGate(state.redis, space=f"gate:{name}") for name in ("code", "total", "files")))
 
 
+SANDBOX_IDLE_S = 2.0        # sandbox-service boştaki bağlantıyı 5 sn'de kapatır (uvicorn varsayılanı)
+
+
+def sandbox_http(settings: AgentSettings) -> httpx.AsyncClient:
+    """sandbox-service istemcisi. Boştaki bağlantı sunucudan önce bırakılır: iki taraf aynı anda (5 sn) bıraktığında
+    komutlar arasında bekleyen bağlantı isteğin ortasında kapanıp `ReadError` veriyordu (CAK)."""
+    return httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s, limits=httpx.Limits(
+        max_connections=100, max_keepalive_connections=20, keepalive_expiry=SANDBOX_IDLE_S))
+
+
 def build_sandbox(settings: AgentSettings, client: httpx.AsyncClient,
                   job_key: str = "sandbox-agent") -> HttpSandboxes | None:
     """Kod çalıştırma (ADR-042): açıksa ve adres, belirteç ve kasa (iş belirteci imzası, SG F2 K3; `job_key` sürecin

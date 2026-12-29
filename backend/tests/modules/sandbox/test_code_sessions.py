@@ -5,9 +5,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import uvicorn
 from k8s_agent_sandbox.exceptions import SandboxClaimFailedError, SandboxError, SandboxNotReadyError
 from kubernetes_asyncio.client.exceptions import ApiException
 
+from apps.agent_service.config import AgentSettings
+from apps.agent_service.wiring.infra import sandbox_http
 from hisar_core.errors import AppError
 from modules.sandbox.adapters.k8s_cluster import K8sSandboxCluster
 from modules.sandbox.services.agent_sessions import AgentSandboxSessions
@@ -121,3 +124,10 @@ async def test_code_session_life_is_short_renewed_and_capped():
         with pytest.raises(AppError) as exc:
             await svc.renew(T, opened.id)
         assert exc.value.code == "sandbox_session_not_found" and cluster.ttl == 50
+
+
+async def test_client_drops_idle_connections_before_the_server_does():
+    """İki taraf aynı anda bırakırsa istek kapanan bağlantıya yazılır: `ReadError` (yerelde 800 istekte 87)."""
+    async with sandbox_http(AgentSettings()) as client:
+        idle_s = client._transport._pool._keepalive_expiry
+    assert idle_s < uvicorn.Config("app").timeout_keep_alive

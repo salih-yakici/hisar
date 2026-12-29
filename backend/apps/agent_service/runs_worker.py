@@ -26,6 +26,7 @@ from apps.agent_service.wiring.infra import (
     build_sandbox,
     build_scaling,
     build_web_search,
+    sandbox_http,
 )
 from hisar_core import durable
 from hisar_core.config import get_settings, required
@@ -71,7 +72,7 @@ async def main() -> None:
     state.image_reader = build_image_reader(settings, state)                 # GR; sır yoksa None
     state.marketplace_source = build_marketplace_source(settings, state)
     state.http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
-    state.sandbox_http = httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s)
+    state.sandbox_http = sandbox_http(settings)
     state.sandbox = build_sandbox(settings, state.sandbox_http, "sandbox-runs")
     state.guard_tokens = build_guard_tokens("runs-worker")                     # KS; kasa yoksa None
     build_web_search(settings, state)                                          # WA; kurulumda kapalıysa None
