@@ -174,6 +174,7 @@ describe("Skill'ler sayfası", () => {
     await userEvent.click(title)
     const dialog = await screen.findByRole("dialog", { name: "Teklif hazırlama" })
     expect(within(dialog).getByRole("link", { name: "Düzenle" })).toHaveAttribute("href", "/skills/teklif")
+    expect(within(dialog).getByText("teklif")).toBeInTheDocument() // kısa ad
     await userEvent.keyboard("{Escape}")
     await waitFor(() => expect(title).toHaveFocus())
 
@@ -183,12 +184,13 @@ describe("Skill'ler sayfası", () => {
   })
 
   it("hazır skill önizlemesi: dosyalar ve önerilen bağlantılar kalır, Düzenle yok", async () => {
-    await open(PAGE, [ready("JQL yazımı", { files: ["ornek.md"], suggested_for: ["Atlassian Cloud"] })])
+    await open(PAGE, [ready("JQL yazımı", { files: ["ornek.md"], suggested_for: ["Atlassian Cloud"], version: 4 })])
     expect(section(READY_TITLE).getByText("1 dosya")).toBeInTheDocument()
     await userEvent.click(section(READY_TITLE).getByRole("button", { name: "JQL yazımı" }))
     const dialog = within(await screen.findByRole("dialog", { name: "JQL yazımı" }))
     expect(dialog.getByText("ornek.md")).toBeInTheDocument()
     expect(dialog.getByText("Atlassian Cloud")).toBeInTheDocument()
+    expect(dialog.getByText("v4")).toBeInTheDocument()
     expect(dialog.queryByRole("link", { name: "Düzenle" })).toBeNull()
   })
 

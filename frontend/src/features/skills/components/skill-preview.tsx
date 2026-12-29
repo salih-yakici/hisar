@@ -35,6 +35,7 @@ export function SkillPreview({ skill, onClose }: { skill: SkillItem | null; onCl
               <StatusBadge tone="neutral">{skill.source === "platform" ? t("Platform") : t("Kurumun")}</StatusBadge>
               {skill.category && <StatusBadge tone="neutral">{skill.category}</StatusBadge>}
               <KindBadge kind={skill.kind} />
+              {skill.platform && <span className="text-xs text-muted-foreground">v{skill.platform.version}</span>}
               {skill.tenant && <PublishBadge skill={skill.tenant} />}
             </div>
             {skill.tenant && (
@@ -45,6 +46,7 @@ export function SkillPreview({ skill, onClose }: { skill: SkillItem | null; onCl
                   </Link>
                 </Button>
                 <span className="text-xs text-muted-foreground">
+                  <code>{skill.slug}</code> ·{" "}
                   {t("Son değişiklik: {{date}}", { date: formatDateTime(skill.tenant.changed_at) })}
                 </span>
               </div>
