@@ -2,7 +2,8 @@
  *
  * Sayfa bileşenleri `getRouteApi(...)` ile kendi rotasının arama parametresini okur; bu yüzden yalnız bileşen değil,
  * rota ağacının kendisi çizilir. Oturum (`/auth/me`) önceden yazılır; listelenmeyen uç hiç dönmez (bekler), böylece
- * sayfanın test edilmeyen panelleri yükleniyor durumunda kalır ve testi etkilemez. */
+ * sayfanın test edilmeyen panelleri yükleniyor durumunda kalır ve testi etkilemez. Kurum bilgisi (`/tenants/me`)
+ * listelenmediyse de öyledir; yalnız kabuğun ilk kurulum kilidi onu beklemez (IKK). Kilidi sınayan test ucu listeler. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
 import { render, waitFor, within } from "@testing-library/react"
@@ -12,6 +13,7 @@ import { ThemeProvider } from "@/app/theme-provider"
 import { ChatRunProvider } from "@/components/shared/chat/use-chat-run"
 import { authKeys } from "@/features/auth/api"
 import type { Me } from "@/features/auth/types"
+import { tenantMeKeys } from "@/lib/tenant-limits/api"
 import { routeTree } from "@/routeTree.gen"
 
 /** Yanıt: gövde (200), `{ status, body }` ya da hiç dönmeyen istek için `PENDING`. */
@@ -42,6 +44,9 @@ const json = (status: number, body: unknown) =>
 const isStatus = (r: unknown): r is { status: number; body: unknown } =>
   typeof r === "object" && r !== null && "status" in r && "body" in r && Object.keys(r).length === 2
 
+/** Sahte fetch'in yolları: `renderRoute` kurum bilgisinin listelenip listelenmediğine bakar. */
+const stubbedRoutes = new WeakMap<object, Routes>()
+
 /** `routes` anahtarı `/api`'siz yol (sorgu dizesi hariç, tam eşleşme). Dönen sahte fetch çağrıları incelemek için. */
 export function stubApi(routes: Routes) {
   const fetch = vi.fn((input: string) => {
@@ -52,6 +57,7 @@ export function stubApi(routes: Routes) {
     return Promise.resolve(isStatus(reply) ? json(reply.status, reply.body) : json(200, reply))
   })
   vi.stubGlobal("fetch", fetch)
+  stubbedRoutes.set(fetch, routes)
   return fetch
 }
 
@@ -87,6 +93,11 @@ export async function renderRoute(url: string, user: Me) {
   stubBrowser()
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   queryClient.setQueryData(authKeys.me, user)
+  // Yanıt gelmeyeceği belli: sorgu yanıtsız açılır, kilit (`setupPending`) yarım saniye beklemez; istek yine gider
+  const routes = stubbedRoutes.get(globalThis.fetch)
+  if (routes && !("/tenants/me" in routes)) {
+    queryClient.getQueryCache().build(queryClient, { queryKey: tenantMeKeys.me })
+  }
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [url] }),
