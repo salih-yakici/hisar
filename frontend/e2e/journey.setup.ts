@@ -72,7 +72,7 @@ setup("kayıt → doğrulama → başvuru → onay → giriş → ilk kurulum", 
   await expect(page).toHaveURL(/\/setup$/)
 
   // 7. Kurulum: ad ve kimlik yazılır; üslup, görünüm ve belgeler geçilir. Açılış geçişi kendiliğinden biter
-  const step = (name: string) => page.getByRole("heading", { level: 2, name })
+  const step = (name: string) => page.getByRole("heading", { level: 1, name })
   await expect(step("Asistanının adı ne olsun?")).toBeVisible({ timeout: 15_000 })
   await page.getByRole("textbox", { name: "Adı", exact: true }).fill(ASSISTANT_NAME)
   await page
