@@ -102,7 +102,7 @@ async def test_repository_and_cascades(app_sessions, superuser_engine, pair):  #
         await conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": other})
     async with tenant_session(app_sessions, t) as s:
         assert await PgProjectShareRepository(s, t).for_projects([project, second]) == {project: [org]}
-        assert await PgProjectRepository(s, t).delete(owner, project)
+        assert await PgProjectRepository(s, t).delete(owner, project) == []
         assert (await s.execute(text("SELECT count(*) FROM project_shares WHERE tenant_id = :t"),
                                 {"t": t})).scalar() == 0
 

@@ -60,7 +60,7 @@ async def test_storage_limits_and_cascade(app_sessions, pair):  # noqa: F811
             async with tenant_session(app_sessions, t) as s:
                 await PgProjectPromptRepository(s, t).create(project.id, name, body)
     async with tenant_session(app_sessions, t) as s:
-        assert await PgProjectRepository(s, t).delete(owner, project.id)
+        assert await PgProjectRepository(s, t).delete(owner, project.id) == []
         assert (await s.execute(text("SELECT count(*) FROM project_prompts WHERE tenant_id = :t"),
                                 {"t": t})).scalar() == 0
 

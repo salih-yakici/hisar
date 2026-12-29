@@ -86,7 +86,7 @@ async def test_repository_scope_and_conversation_binding(app_sessions, superuser
         repo = PgProjectRepository(s, t)
         project = await repo.create(owner, "Bütçe", "Madde madde yaz")
         assert (await repo.find(project.id, other)).owner_id == owner       # yetki kararı serviste
-        assert await repo.list(other) == [] and not await repo.delete(other, project.id)
+        assert await repo.list(other) == [] and await repo.delete(other, project.id) is None
         assert await repo.update(project.id, owner, "x", "", version=project.version + 1, by_other=False) is None
         cid = await _conversation(s, t, owner, project.id)
         await _conversation(s, t, other, project.id)          # başka kullanıcının projesindeki sohbet bağlanır
