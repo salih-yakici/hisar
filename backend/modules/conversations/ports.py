@@ -116,7 +116,9 @@ class ConversationRepository(Protocol):
 
     async def delete(self, user_id: UUID, conversation_id: UUID) -> bool: ...
 
-    async def delete_all(self, user_id: UUID) -> int: ...
+    async def delete_all(self, user_id: UUID) -> list[UUID]:
+        """Silinen konuşmaların kimlikleri (silen ifadeden; nesne temizliği için)."""
+        ...
 
 
 class ProjectRepository(Protocol):
@@ -175,8 +177,9 @@ class ProjectRepository(Protocol):
 
     async def others_conversation_count(self, owner_id: UUID, project_id: UUID) -> int: ...
 
-    async def delete(self, owner_id: UUID, project_id: UUID) -> bool:
-        """Proje ve sahibinin sohbetleri; başkalarının sohbetleri projesiz kalır. Yoksa False."""
+    async def delete(self, owner_id: UUID, project_id: UUID) -> list[UUID] | None:
+        """Proje ve sahibinin sohbetleri; başkalarının sohbetleri projesiz kalır. Silinen sohbetlerin kimlikleri
+        (silen ifadeden); proje yoksa None."""
         ...
 
 

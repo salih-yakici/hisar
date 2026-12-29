@@ -120,9 +120,11 @@ class PgProjectRepository:
             SELECT count(*) FROM conversations WHERE tenant_id = :t AND user_id <> :u AND project_id = :p"""),
             {"t": self._t, "u": owner_id, "p": project_id})).scalar_one()
 
-    async def delete(self, owner_id: UUID, project_id: UUID) -> bool:
+    async def delete(self, owner_id: UUID, project_id: UUID) -> list[UUID] | None:
         params = {"t": self._t, "u": owner_id, "id": project_id}
-        await self._s.execute(text(
-            "DELETE FROM conversations WHERE tenant_id = :t AND user_id = :u AND project_id = :id"), params)
-        return bool(await affected(self._s, text(
-            "DELETE FROM projects WHERE tenant_id = :t AND user_id = :u AND id = :id"), params))
+        gone = list((await self._s.execute(text(
+            "DELETE FROM conversations WHERE tenant_id = :t AND user_id = :u AND project_id = :id RETURNING id"),
+            params)).scalars())
+        deleted = await affected(self._s, text(
+            "DELETE FROM projects WHERE tenant_id = :t AND user_id = :u AND id = :id"), params)
+        return gone if deleted else None

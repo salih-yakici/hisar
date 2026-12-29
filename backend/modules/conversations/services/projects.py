@@ -42,6 +42,7 @@ from modules.conversations.ports import ConversationsScope
 from modules.conversations.services.actors import current_user_id
 from modules.conversations.services.image_upload import release_images
 from modules.conversations.services.project_access import accessible_project
+from modules.conversations.services.workspace_release import release_workspaces
 from modules.guard.contract import (
     KEYWORD_BLOCK_LABEL,
     CheckResult,
@@ -53,6 +54,7 @@ from modules.guard.contract import (
     Source,
     Verdict,
 )
+from modules.sandbox.contract import SandboxFiles
 
 IDEMPOTENCY_SCOPE = "conversations.project_create"
 log = logging.getLogger("hisar.conversations")
@@ -77,10 +79,11 @@ def _check_room(count: int, limit: int) -> None:
 
 
 class ProjectService:
-    def __init__(self, scope: ConversationsScope, guard: GuardChecks, images: ImageStore | None = None) -> None:
+    def __init__(self, scope: ConversationsScope, guard: GuardChecks, images: ImageStore | None = None,
+                 files: SandboxFiles | None = None) -> None:
         """`guard`: kurumun koruma denetimi (guard sözleşmesi; portalda guard-service'e HTTP). `images`: proje
-        sohbetlerinin resim nesneleri (GR)."""
-        self._scope, self._guard, self._images = scope, guard, images
+        sohbetlerinin resim nesneleri (GR). `files`: onların çalışma alanı arşivleri (CAK)."""
+        self._scope, self._guard, self._images, self._files = scope, guard, images, files
 
     async def _screened(self, tenant_id: UUID, instructions: str) -> str:
         if not instructions:
@@ -194,10 +197,12 @@ class ProjectService:
             conversations = await uow.projects.conversation_ids(user_id, project_id)
             keys = await uow.attachments.image_keys(user_id, conversation_ids=conversations) if conversations else []
             others = await uow.projects.others_conversation_count(user_id, project_id)
-            if not await uow.projects.delete(user_id, project_id):
+            gone = await uow.projects.delete(user_id, project_id)
+            if gone is None:
                 raise AppError(*PROJECT_NOT_FOUND)
             await uow.audit.append("project.deleted", resource=str(project_id), actor_type="user", user_id=user_id,
-                                   detail={"by": actor.subject, "conversations": len(conversations),
+                                   detail={"by": actor.subject, "conversations": len(gone),
                                            "other_conversations": others})
         await release_images(self._images, keys)
-        return len(conversations)
+        await release_workspaces(self._files, actor.tenant_id, gone)
+        return len(gone)

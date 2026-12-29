@@ -71,4 +71,4 @@ class FakeConversations:
         mine = [e["conv"].id for e in self._mine(user_id)]
         for cid in mine:
             del self._w.conversations[cid]
-        return len(mine)
+        return mine

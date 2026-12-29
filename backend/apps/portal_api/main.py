@@ -54,7 +54,7 @@ from apps.portal_api.api.voice import lexicon as voice_lexicon
 from apps.portal_api.api.voice import library as voice_library
 from apps.portal_api.api.voice import studio as voice_studio
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import image_store
+from apps.portal_api.dependencies import image_store, sandbox_files
 from apps.portal_api.wiring.connections import build_provisioning, build_team_sync
 from apps.portal_api.wiring.evaluation import build_eval_runner
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES, build_schedules
@@ -224,7 +224,8 @@ async def _workers(app: FastAPI, engine: AsyncEngine, settings: PortalSettings) 
                  TeamSyncWorkflows(team_sync), ConnectionEvents(team_sync),
                  ProvisionWorkflows(build_provisioning(app.state)),
                  TaskWorkflows(build_task_fire(app.state)),      # otonom görevler (OT O1)
-                 ConversationEvents(image_store(app.state)), EvaluationEvents(), StudioEvents()]
+                 ConversationEvents(image_store(app.state), sandbox_files(app.state)),
+                 EvaluationEvents(), StudioEvents()]
     # Bütün kuyrukların göstergeleri tek yerden (portal-api kazınıyor)
     collector = durable.JobsCollector(app.state.jobs_client, JOB_QUEUES)
     REGISTRY.register(collector)

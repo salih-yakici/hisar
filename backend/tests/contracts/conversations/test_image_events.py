@@ -4,13 +4,14 @@ Postgres + DBOS, portal-api'nin `conversations.events` sınıfı, resim deposu b
 - `platform.user_removed` → çıkarılan kişinin `images/<kurum>/<kişi>/` öneki silinir; aynı kurumda başka kişinin ve
   başka kurumda aynı konunun öneki kalır; abonelik portal-api olay kuyruğunda (bileşim).
 - `studio.assistant_deleted` → asistanla açılan konuşma satırlarıyla birlikte resim nesneleri de gider; koleksiyonla
-  açılan konuşmanın resmi kalır.
+  açılan konuşmanın resmi kalır. Asistan / koleksiyon silinince o konuşmaların çalışma alanı arşivi de gider (CAK).
 """
 from __future__ import annotations
 
 import uuid
 from contextlib import asynccontextmanager
 
+import pytest
 from dbos import DBOS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -22,12 +23,15 @@ from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents, Queue
 from hisar_core.processes import PORTAL_APP
-from modules.conversations.contract import ON_ASSISTANT_DELETED, ON_USER_REMOVED, image_key
+from modules.conversations.contract import ON_ASSISTANT_DELETED, ON_COLLECTION_DELETED, ON_USER_REMOVED, image_key
 from modules.conversations.workflows.events import ConversationEvents
+from modules.knowledge.contract import CollectionDeleted
 from modules.platform.contract import UserRemoved
+from modules.sandbox.contract import workspace_key
 from modules.studio.contract import AssistantDeleted
 from tests.contracts.conversations.fakes import FakeImageStore
 from tests.contracts.deletion_support import tidy, world
+from tests.contracts.sandbox.fakes import FakeSandboxFiles
 from tests.workflow_instances import fresh
 
 
@@ -38,9 +42,9 @@ def _only(workflow: str):
 
 
 @asynccontextmanager
-async def _consumer(app_engine, store):
+async def _consumer(app_engine, store, files=None):
     await durable.launch(PORTAL_APP, app_engine, [Queue(EVENTS_QUEUE, worker_concurrency=2)],
-                         instances=[fresh(ConversationEvents, store)])
+                         instances=[fresh(ConversationEvents, store, files)])
     try:
         yield
     finally:
@@ -98,3 +102,38 @@ async def test_assistant_deleted_releases_images_of_its_conversations(app_engine
         client.destroy()
     assert set(store.objects_by_key) == {keys["by_collection"]}
     await tidy(sessions, t, ids)
+
+
+@pytest.mark.parametrize("kind", ["assistant", "collection"])
+async def test_deleted_target_releases_workspaces_of_its_conversations(app_engine, urls, tenants, kind):
+    acme, files = tenants["acme"], FakeSandboxFiles()
+    t, sessions = acme["tenant"], async_sessionmaker(app_engine, expire_on_commit=False)
+    ids = await world(sessions, t, acme["user"])
+    keys = {conv: workspace_key(t, ids[conv]) for conv in ("by_assistant", "by_collection")}
+    other = workspace_key(tenants["globex"]["tenant"], ids[f"by_{kind}"])                 # başka kurumun öneki
+    for key in (*keys.values(), other):
+        await files.put_raw(key, b"arsiv", "application/gzip")
+    event, workflow = {"assistant": (AssistantDeleted(t, ids["assistant"]), ON_ASSISTANT_DELETED),
+                       "collection": (CollectionDeleted(t, ids["collection"]), ON_COLLECTION_DELETED)}[kind]
+    client = durable.make_client(urls["app"], instances=WORKFLOW_CLASSES)
+    try:
+        async with _consumer(app_engine, FakeImageStore(), files):
+            assert await _publish(sessions, client, t, event, workflow,
+                                  f"DELETE FROM {kind}s WHERE tenant_id = :t AND id = :id", ids[kind]) == 1
+    finally:
+        client.destroy()
+    assert set(files.objects) == {other, *keys.values()} - {keys[f"by_{kind}"]}
+    await tidy(sessions, t, ids)
+
+
+async def test_recorded_result_without_ids_is_still_read():
+    """CAK'tan önce yarıda kalmış iş akışı: kayıtlı işlem sonucu [sayı, resim anahtarları]; kurtarmada düşmez."""
+    store, files = FakeImageStore(), FakeSandboxFiles()
+    tenant, chat = uuid.uuid4(), uuid.uuid4()
+    await store.put("images/eski", b"webp")
+    await files.put_raw(workspace_key(tenant, chat), b"arsiv", "application/gzip")
+    events = fresh(ConversationEvents, store, files)
+    assert await events._released(str(tenant), *[2, ["images/eski"]]) == 2
+    assert store.objects_by_key == {} and len(files.objects) == 1
+    assert await events._released(str(tenant), *[1, [], [str(chat)]]) == 1
+    assert files.objects == {}

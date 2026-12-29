@@ -132,7 +132,7 @@ async def test_deletes_cascade_and_retention_keeps_project(app_sessions, superus
         await s.execute(text("UPDATE conversations SET updated_at = now() - interval '100 days' WHERE id = :c"),
                         {"c": old})
     async with tenant_session(app_sessions, t) as s:          # proje silinince sahibin sohbeti ve iletileri
-        assert await PgProjectRepository(s, t).delete(owner, gone.id)
+        assert await PgProjectRepository(s, t).delete(owner, gone.id) == [cid]
         assert (await s.execute(text("SELECT count(*) FROM conversations WHERE id = :c"), {"c": cid})).scalar() == 0
         assert (await s.execute(text("SELECT count(*) FROM conversation_messages WHERE conversation_id = :c"),
                                 {"c": cid})).scalar() == 0

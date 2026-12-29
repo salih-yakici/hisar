@@ -169,16 +169,20 @@ def get_embed_session_store(request: Request) -> EmbedSessionStore:
     return RedisEmbedSessionStore(request.app.state.redis)
 
 
-def get_sandbox_files(request: Request) -> SandboxFiles | None:
+def sandbox_files(state: AppState) -> SandboxFiles | None:
     """Sandbox dosyaları (ADR-042); sır tanımsızsa None (kod çalıştırması için ham ek saklanmaz)."""
     s = get_portal_settings()
     if not s.sandbox_files_secret:
         return None
-    if getattr(request.app.state, "sandbox_bucket", None) is None:
-        request.app.state.sandbox_bucket = S3Bucket(
+    if getattr(state, "sandbox_bucket", None) is None:
+        state.sandbox_bucket = S3Bucket(
             S3Config(s.objectstore_endpoint, s.sandbox_files_user, s.sandbox_files_secret, s.objectstore_secure),
             s.sandbox_bucket)
-    return S3SandboxFiles(request.app.state.sandbox_bucket)
+    return S3SandboxFiles(state.sandbox_bucket)
+
+
+def get_sandbox_files(request: Request) -> SandboxFiles | None:
+    return sandbox_files(request.app.state)
 
 
 def image_store(state: AppState) -> ImageStore | None:

@@ -128,6 +128,8 @@ class PgConversationRepository:
             {"t": self._t, "u": user_id, "id": conversation_id})
         return bool(result)
 
-    async def delete_all(self, user_id: UUID) -> int:
-        return await affected(self._s, text("DELETE FROM conversations WHERE tenant_id = :t AND user_id = :u"),
-                                     {"t": self._t, "u": user_id})
+    async def delete_all(self, user_id: UUID) -> list[UUID]:
+        gone = await self._s.execute(text(
+            "DELETE FROM conversations WHERE tenant_id = :t AND user_id = :u RETURNING id"),
+            {"t": self._t, "u": user_id})
+        return list(gone.scalars())

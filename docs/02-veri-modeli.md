@@ -872,6 +872,9 @@ Kurum silinirken (uygulama kurum silemez; yalnızca sahip rol, elle) satırlar C
 yoksa) toptan siler; beklemeden silmek için operatör aynı öneki nesne deposunun kök kullanıcısıyla elle siler
 (docs/08 › Nesne deposu). Önek kurum kimliğiyle başladığı için başka kurumun nesnesine dokunmaz.
 
+**Kurum silinirken sohbet dosyaları (CAK).** `sandbox` kovasında `workspaces/<kurum>/` önekini süpürücü toplamaz
+(yalnız dizindeki kurumları gezer); operatör elle siler (docs/08 › Nesne deposu).
+
 Yedekleme politikası 30 gün saklıyorsa "hemen silindi" diyemezsiniz. Sözleşmede
 saklama ve silme süreleri açıkça yazılmalı.
 
@@ -900,6 +903,7 @@ kayıtlar var:
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
 | `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz; resimde metin yok, nesne anahtarı (GR) | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
 | Sohbet resmi (nesne deposu `conversations/images/<kurum>/<kişi>/`) | kişinin sohbete eklediği resim, temizlenmiş (meta verisiz WebP; GR) | konuşmayla (tekil / toplu silme, asistan / koleksiyon silinmesi, saklama işi); kişi çıkarılınca olayla (`conversations.on_user_removed`); süpürücü `conversation_retention_days` + 1 günden eskiyi ve yetimi siler; yedekte `BACKUP_KEEP` süresince kalır |
+| Sohbetin çalışma alanı (nesne deposu `sandbox/workspaces/<kurum>/<konuşma>.tgz`; CAK) | kod çalıştırmanın sohbette ürettiği ve değiştirdiği dosyalar; platformun koyduğu ekler (`input/`) ve skill'ler girmez | sohbet silinince (tekil, toplu, proje, asistan / koleksiyon silinmesi) işlem sonrası; kişi çıkarılınca yalnız süpürücüyle: son kayıttan `sandbox_workspace_ttl_min` (varsayılan ve en çok 24 saat) sonra. Silme sırasında süren koşu arşivi yeniden yazabilir, depo o an silemeyebilir; kalanı aynı süpürücü siler. Yedekte `BACKUP_KEEP` süresince kalır |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
 | `store` / `store_vectors` (AM5) | kişinin bellek notları, bellek ayarı ve genel sohbette düşünme seviyesi (GDS; ayarla aynı kayıt) | üye silinince olayla (`harness.on_user_removed`); kişi notları Belleğim'den silebilir (ayar kaydı kalır); `memory_retention_days` sonunda saklama işi |
 | `mcp_pending_actions` / `checkpoints*` | karar bekleyen kartın argümanı, durmuş koşunun iletileri | üye silinince karar bekleyenler ve onların checkpoint'i olayla; karar verilmiş kart denetim için kalır |

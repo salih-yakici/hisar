@@ -45,6 +45,8 @@ from modules.conversations.services.actors import current_user_id
 from modules.conversations.services.image_upload import release_images
 from modules.conversations.services.project_access import accessible_project
 from modules.conversations.services.project_turn import ProjectTurn, project_to_save, project_turn, with_projects
+from modules.conversations.services.workspace_release import release_workspaces
+from modules.sandbox.contract import SandboxFiles
 from modules.studio.contract import GENERAL_NAME
 
 _NOT_FOUND = "Konuşma bulunamadı"
@@ -53,9 +55,11 @@ _NO_PROJECT = ProjectTurn()
 
 class ConversationService:
     def __init__(self, scope: ConversationsScope, chat: Chat, masker: StorageMasker | None = None,
-                 images: ImageStore | None = None) -> None:
+                 images: ImageStore | None = None, files: SandboxFiles | None = None) -> None:
         """`masker`: soru konuları açıksa soru saklanmadan önce maskelenir (ADR-033); yoksa soru saklanmaz.
-        `images`: sohbet resmi deposu (GR); silinen konuşmaların resim nesneleri."""
+        `images`: sohbet resmi deposu (GR); silinen konuşmaların resim nesneleri. `files`: sandbox dosyaları;
+        silinen konuşmaların çalışma alanı arşivleri (CAK)."""
+        self._files = files
         self._scope, self._chat, self._masker, self._images = scope, chat, masker, images
 
     # --- okuma / silme ----------------------------------------------------------------------------------
@@ -92,16 +96,18 @@ class ConversationService:
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             await uow.audit.append("conversation.deleted", detail={"count": 1}, actor_type="user", user_id=user_id)
         await release_images(self._images, keys)
+        await release_workspaces(self._files, actor.tenant_id, [conversation_id])
 
     async def delete_all(self, actor: Principal) -> int:
         async with self._scope(actor.tenant_id) as uow:
             user_id = await current_user_id(uow, actor)
             keys = await uow.attachments.image_keys(user_id)
-            n = await uow.conversations.delete_all(user_id)
-            await uow.audit.append("conversation.deleted", detail={"count": n, "all": True}, actor_type="user",
+            gone = await uow.conversations.delete_all(user_id)
+            await uow.audit.append("conversation.deleted", detail={"count": len(gone), "all": True}, actor_type="user",
                                    user_id=user_id)
         await release_images(self._images, keys)
-        return n
+        await release_workspaces(self._files, actor.tenant_id, gone)
+        return len(gone)
 
     # --- sohbet -------------------------------------------------------------------------------------------
     async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,

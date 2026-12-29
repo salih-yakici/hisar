@@ -95,12 +95,14 @@ class FakeProjects:
     async def delete(self, user_id, project_id):
         e = self._row(project_id)
         if e is None or e["user"] != user_id:
-            return False
+            return None
+        gone = []
         for cid, chat in self._chats(project_id):
             if chat["user"] == user_id:
+                gone.append(cid)
                 del self._w.conversations[cid]
             else:
                 chat["project"], chat["conv"] = None, replace(chat["conv"], project_id=None)
         self._shares.pop(project_id, None)
         del self._rows[project_id]
-        return True
+        return gone

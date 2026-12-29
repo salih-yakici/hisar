@@ -139,7 +139,10 @@ asıl koruma ağ katmanında olmalı.
   iç IP'ler bize bildirilmeli; yalnızca onlardan gelen başlığa güvenilir. Hız sınırları buna dayanır.
 - **Akışlı cevaplar:** Asistan cevapları yazıldıkça gelir (Server-Sent Events, `text/event-stream`). WAF bu
   cevapları tamponlamamalı ve sıkıştırmamalı.
-- **Zaman aşımı:** Bir asistan cevabı 180 sn'ye kadar sürebilir; okuma / boşta zaman aşımı en az 300 sn.
+- **Zaman aşımı:** Okuma / boşta zaman aşımı (iki veri arasındaki süre) en az 300 sn; cevabın toplam süresine sınır
+  konmamalı. Kod çalıştıran uzun koşu varsayılan ayarlarla 2.910 sn'ye kadar sürebilir. Portal sohbeti veri yokken
+  15 sn'de bir yorum satırı yollar; API'de akışsız istek ve `/v1/runs` akışı bir kod çağrısında yaklaşık 4 dakika
+  sessiz kalabilir.
 - **İstek boyutu:** Doküman yükleme en çok 50 MB; gövde sınırı en az 55 MB.
 - **Yöntemler ve başlıklar:** GET, POST, PUT, PATCH, DELETE; `Authorization` ve çerezler değiştirilmeden geçmeli.
 - **Önbellek:** `/api`, `/v1` ve giriş sayfaları önbelleğe alınmamalı.

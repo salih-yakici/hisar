@@ -58,8 +58,9 @@ def get_chat_service(
 
 def get_conversation_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                              chat: ChatService = Depends(get_chat_service),
-                             images: ImageStore | None = Depends(get_image_store)) -> ConversationService:
-    return ConversationService(scope, chat, storage_masker(request.app.state.guardrail_pack), images)
+                             images: ImageStore | None = Depends(get_image_store),
+                             files: SandboxFiles | None = Depends(get_sandbox_files)) -> ConversationService:
+    return ConversationService(scope, chat, storage_masker(request.app.state.guardrail_pack), images, files)
 
 
 def get_feedback_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> FeedbackService:
@@ -89,9 +90,10 @@ def get_image_input_settings(scope: PgTenantScope = Depends(get_scope)) -> Image
 
 
 def get_project_service(scope: PgTenantScope = Depends(get_scope), guard: GuardChecks = Depends(get_guard_checks),
-                        images: ImageStore | None = Depends(get_image_store)) -> ProjectService:
+                        images: ImageStore | None = Depends(get_image_store),
+                        files: SandboxFiles | None = Depends(get_sandbox_files)) -> ProjectService:
     """Kişisel projeler (KPA): talimat kayıtta guard-service'e B3 HTTP ile denetlenir (Dene'yle aynı taşıma)."""
-    return ProjectService(scope, guard, images)
+    return ProjectService(scope, guard, images, files)
 
 
 def get_project_prompt_service(scope: PgTenantScope = Depends(get_scope)) -> ProjectPromptService:
