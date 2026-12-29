@@ -27,6 +27,7 @@ from modules.studio.contract import (
     Definition,
     EmbedSettings,
     GeneralAssistantSettings,
+    GeneralIdentityField,
     GeneralSwitch,
     PublishRules,
     SkillContent,
@@ -150,13 +151,20 @@ class GeneralAssistantRepository(Protocol):
 
     async def get(self) -> GeneralAssistantSettings: ...
 
-    async def save(self, *, enabled: bool, instructions: str, actor: str,
+    async def save(self, *, enabled: bool, instructions: str | None, actor: str,
                    switches: Mapping[GeneralSwitch, bool] | None = None,
                    reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False,
-                   voice: str | None = None, voice_set: bool = False) -> None:
-        """`switches`: yalnızca verilen anahtarlar yazılır; satır yoksa öbürleri sütun varsayılanını alır.
+                   voice: str | None = None, voice_set: bool = False,
+                   identity: Mapping[GeneralIdentityField, str | None] | None = None) -> None:
+        """`instructions` None → değişmez (satır yoksa varsayılan metin). `identity`: yalnızca verilen alan yazılır.
+        Aynı yazımda talimat ya da ad değiştiyse `reminder` → `done` (IKK).
+        `switches`: yalnızca verilen anahtarlar yazılır; satır yoksa öbürleri sütun varsayılanını alır.
         `reasoning_effort` yalnızca `reasoning_set` ise yazılır (None → boş: gönderilmez; RE). `voice` yalnızca
         `voice_set` ise yazılır (None → boş: görüşme sesi; GSS); uygunluğu servis denetler."""
+        ...
+
+    async def complete_setup(self, *, name: str, instructions: str, avatar: str | None, actor: str) -> bool:
+        """Kurulumu tek koşullu yazımla bitirir; durum zaten `done` ise yazmaz ve False döner (IKK)."""
         ...
 
     async def collection_ids(self) -> tuple[UUID, ...]:

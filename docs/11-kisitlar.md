@@ -234,6 +234,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `presentation_templates_per_tenant` | tenant | 10 | kurumun sunum şablonları; yükleme dosya docgen-service'e gitmeden reddedilir (`template_limit_reached`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
 | `presentation_template_max_bytes` | tenant | 20 971 520 | yüklenen .pptx / .potx (20 MB); aşan dosya docgen-service'e gitmez (`template_too_large`, 413). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
 | `presentation_logo_max_bytes` | tenant | 2 097 152 | şablon logosu (PNG / JPEG, 2 MB; `logo_invalid`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
+| `tenant_logo_max_bytes` | tenant | 2 097 152 | kurum logosu, yüklenen dosya (PNG / JPEG / WebP, 2 MB; `payload_too_large`, 413); saklanan görsel en çok 64 KB. Önerilen varsayılan | **IKK — uygulanıyor** |
 | `presentation_template_unpacked_max_bytes` | tenant | 104 857 600 | şablon paketinin akışla sayılan açılmış boyutu (100 MB, sıkıştırma bombası; `template_too_large`). Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
 | `presentation_slides_max` | tenant | 40 | bir sunumda en çok slayt; aşan yapı modele araç hatası. Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
 | `presentation_render_timeout_s` | tenant | 60 | tek sunum çiziminin üst süresi (sn). Önerilen varsayılan | **SM — adım 6 (docgen-service)** |

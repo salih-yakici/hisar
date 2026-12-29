@@ -3622,9 +3622,9 @@ export interface paths {
         get: operations["general_assistant_tenants_me_general_assistant_get"];
         /**
          * Save General Assistant
-         * @description `studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
-         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) ve görüşmenin sesi (GSS)
-         *     yalnızca anahtar gönderildiyse değişir; `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`).
+         * @description `studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını, adını, simgesini ve yetenek
+         *     anahtarlarını değiştir (gönderilmeyen alan değişmez; talimatı "" boşaltır). Ad, simge, düşünme seviyesi (RE) ve
+         *     görüşmenin sesinde (GSS) `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`).
          */
         put: operations["save_general_assistant_tenants_me_general_assistant_put"];
         post?: never;
@@ -3659,6 +3659,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/general-assistant/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete General Setup
+         * @description `studio.assistants.manage`: ilk kurulumu bitir (IKK). Ad, talimat ve verildiyse simge tek yazımda kaydedilir;
+         *     kurulum zaten bitmişse 409 `general_setup_done` ve hiçbir şey yazılmaz.
+         */
+        post: operations["complete_general_setup_tenants_me_general_assistant_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/image-input": {
         parameters: {
             query?: never;
@@ -3672,6 +3693,52 @@ export interface paths {
          * @description Kurumun bütün yollarında sohbette resmi açar ya da kapatır (kapalıyken resim hiçbir yoldan modele gitmez).
          */
         put: operations["set_image_input_tenants_me_image_input_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Logo
+         * @description Kurum logosu (`platform.settings.manage`): PNG / JPEG / WebP, en çok `tenant_logo_max_bytes`. Oranı korunarak
+         *     küçültülür ve WebP'ye çevrilir (meta veri silinir). Gövde boyutu okunmadan denetlenir.
+         */
+        put: operations["save_logo_tenants_me_logo_put"];
+        post?: never;
+        /**
+         * Delete Logo
+         * @description Logoyu kaldır (`platform.settings.manage`); logo yoksa da 204.
+         */
+        delete: operations["delete_logo_tenants_me_logo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/logo.webp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Logo Image
+         * @description Kurum logosu (`conversations.chat.use`). Tarayıcı her seferinde ETag ile sorar: kurum değiştirince eskisi
+         *     görünmez.
+         */
+        get: operations["logo_image_tenants_me_logo_webp_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8059,6 +8126,8 @@ export interface components {
         };
         /** GeneralAssistantIn */
         GeneralAssistantIn: {
+            /** Avatar */
+            avatar?: string | null;
             /** Charts */
             charts?: boolean | null;
             /** Code Exec */
@@ -8069,11 +8138,10 @@ export interface components {
             enabled: boolean;
             /** File Upload */
             file_upload?: boolean | null;
-            /**
-             * Instructions
-             * @default
-             */
-            instructions: string;
+            /** Instructions */
+            instructions?: string | null;
+            /** Name */
+            name?: string | null;
             /** Plan Mode Allowed */
             plan_mode_allowed?: boolean | null;
             /** Presentations */
@@ -8093,6 +8161,8 @@ export interface components {
          * @description Herkese açık (Sohbet ekranı): bağlı koleksiyonlar burada yok, ayrı uçta ve izinle (GY TN1).
          */
         GeneralAssistantOut: {
+            /** Avatar */
+            avatar?: string | null;
             /** Changed At */
             changed_at: string | null;
             /** Changed By */
@@ -8111,6 +8181,8 @@ export interface components {
             image_input?: boolean | null;
             /** Instructions */
             instructions: string;
+            /** Name */
+            name?: string | null;
             /** Plan Mode Allowed */
             plan_mode_allowed?: boolean | null;
             /** Presentations */
@@ -8128,6 +8200,18 @@ export interface components {
             web_search?: boolean | null;
         };
         /**
+         * GeneralAssistantSetupIn
+         * @description Kurumun ilk kurulumu (IKK): ekranda görünen son metin talimata aynen yazılır.
+         */
+        GeneralAssistantSetupIn: {
+            /** Avatar */
+            avatar?: string | null;
+            /** Instructions */
+            instructions: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * GeneralChatIn
          * @description Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır).
          */
@@ -8141,6 +8225,12 @@ export interface components {
             /** Project Id */
             project_id?: string | null;
         };
+        /**
+         * GeneralSetupState
+         * @description Kurumun ilk kurulumu (IKK, göç 0138). Yalnızca portal ekranının akışıdır, yetki sınırı değildir.
+         * @enum {string}
+         */
+        GeneralSetupState: "pending" | "reminder" | "done";
         /** GrantOut */
         GrantOut: {
             /**
@@ -11456,6 +11546,11 @@ export interface components {
         } & {
             [key: string]: number;
         };
+        /** TenantLogoOut */
+        TenantLogoOut: {
+            /** Logo */
+            logo: string | null;
+        };
         /** TenantMeOut */
         TenantMeOut: {
             /**
@@ -11463,12 +11558,18 @@ export interface components {
              * @default true
              */
             general_assistant: boolean;
+            /** General Assistant Avatar */
+            general_assistant_avatar?: string | null;
+            /** General Assistant Name */
+            general_assistant_name?: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             limits: components["schemas"]["TenantLimitsOut"];
+            /** Logo */
+            logo?: string | null;
             /** Name */
             name: string;
             /**
@@ -11476,6 +11577,7 @@ export interface components {
              * @default false
              */
             question_insights: boolean;
+            setup_state?: components["schemas"]["GeneralSetupState"] | null;
             /** Slug */
             slug: string;
             status: components["schemas"]["TenantStatus"];
@@ -20019,6 +20121,39 @@ export interface operations {
             };
         };
     };
+    complete_general_setup_tenants_me_general_assistant_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralAssistantSetupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralAssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_image_input_tenants_me_image_input_put: {
         parameters: {
             query?: never;
@@ -20048,6 +20183,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_logo_tenants_me_logo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantLogoOut"];
+                };
+            };
+        };
+    };
+    delete_logo_tenants_me_logo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    logo_image_tenants_me_logo_webp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
                 };
             };
         };
@@ -23102,6 +23302,7 @@ export const feedbackInRatingValues: ReadonlyArray<FlattenedDeepRequired<compone
 export const feedbackInReasonAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeedbackIn"]["reason"]> = ["wrong", "incomplete", "bad_source", "irrelevant", "other"];
 export const fieldTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FieldType"]> = ["integer", "choice", "boolean", "text", "date", "datetime", "money"];
 export const findingKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FindingKind"]> = ["category", "entity", "custom", "topic"];
+export const generalSetupStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GeneralSetupState"]> = ["pending", "reminder", "done"];
 export const guardCustomRuleIOKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardCustomRuleIO"]["kind"]> = ["keyword", "pattern"];
 export const guardRulesIOInputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["input"][string]> = ["off", "flag", "block"];
 export const guardRulesIOOutputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["output"][string]> = ["off", "flag", "block"];

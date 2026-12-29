@@ -19,6 +19,7 @@ from modules.studio.contract.records import (
     AssistantLevels,
     AssistantVersion,
     GeneralAssistantSettings,
+    GeneralIdentityField,
     GeneralSwitch,
     Issue,
     PublishCheck,
@@ -179,8 +180,12 @@ class GeneralAssistant(Protocol):
     async def save(self, actor: Principal, *, enabled: bool, instructions: str | None,
                    switches: Mapping[GeneralSwitch, bool] | None = None,
                    reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False,
-                   voice: str | None = None, voice_set: bool = False) -> GeneralAssistantSettings:
-        """`switches`: yalnızca verilen anahtarlar değişir (verilmeyen saklı değerini korur). Düşünme seviyesi (RE)
+                   voice: str | None = None, voice_set: bool = False,
+                   identity: Mapping[GeneralIdentityField, str | None] | None = None) -> GeneralAssistantSettings:
+        """`instructions` None → değişmez, boş metin boşaltır. `identity` (IKK): yalnızca verilen alan değişir, None
+        boşaltır; ad 1–40 karakter (422 `validation_error`), simge hazır listeden (422 `avatar_invalid`). Talimat ya da
+        ad gerçekten değişirse kurulum hatırlatması kapanır (`reminder` → `done`).
+        `switches`: yalnızca verilen anahtarlar değişir (verilmeyen saklı değerini korur). Düşünme seviyesi (RE)
         yalnızca `reasoning_set` ise değişir (None → boş, gönderilmez); genel sohbetin rolünün (`GENERAL_ROLE`)
         modelinin listesinde değilse 422 `validation_error` (`field: reasoning_effort`). Görüşme sesi (GSS) yalnızca
         `voice_set` ise değişir (None → boş: görüşme sesi); genel sohbete uygun değilse (örneksiz hazır ses, bilinmeyen
@@ -188,6 +193,12 @@ class GeneralAssistant(Protocol):
         (`field: voice`), neden ayırt edilmez ve kayıt değişmez. Kayıtlı sese eşit değer (sonradan uygunsuz olsa da)
         denetlenmez ve değişmez: öteki alanlar kaydedilir (bilette görüşme sesine düşüş aynen). Kurum sesi kimliği
         kanonik UUID biçiminde saklanır."""
+        ...
+
+    async def complete_setup(self, actor: Principal, *, name: str, instructions: str,
+                             avatar: str | None = None) -> GeneralAssistantSettings:
+        """İlk kurulum (IKK): ad, talimat ve verildiyse simge tek yazımda, durum `done`. Zaten bitmişse 409
+        `general_setup_done` ve hiçbir şey yazılmaz (iki yöneticiden ilki geçerli). Öteki ayarlara dokunmaz."""
         ...
 
     async def collections(self, actor: Principal) -> tuple[UUID, ...]:

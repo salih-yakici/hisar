@@ -67,6 +67,7 @@ from modules.platform.services.roles import RolesService
 from modules.platform.services.signup import SignupService
 from modules.platform.services.sso import SsoService
 from modules.platform.services.tenant import TenantService
+from modules.platform.services.tenant_logo import TenantLogoService
 from modules.platform.services.users import UsersService
 from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.publishing import AssistantPublishingService
@@ -195,6 +196,10 @@ def get_access_service(scope: PgTenantScope = Depends(get_scope)) -> AccessServi
 
 def get_tenant_service(scope: PgTenantScope = Depends(get_scope)) -> TenantService:
     return TenantService(scope)
+
+
+def get_tenant_logo_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> TenantLogoService:
+    return TenantLogoService(scope, request.app.state.image_cleaner)
 
 
 def build_notifications(state: AppState) -> NotificationService:

@@ -7,6 +7,7 @@ from fastapi.responses import StreamingResponse
 
 from apps.portal_api.api.conversations.chat_io import chat_out, sse_response
 from apps.portal_api.api.conversations.schemas import ChatOut
+from apps.portal_api.api.images import webp_response
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import AssistantInsightsOut
 from apps.portal_api.api.studio.schemas import (
@@ -258,11 +259,7 @@ async def avatar_image(assistant_id: UUID, request: Request, principal: Principa
                        svc: AssistantAppearance = Depends(get_appearance_service)):
     """Yüklenmiş avatar (kurumun herkesi). ETag ile önbellek; görsel değişince adres sorgusu da değişir."""
     image, sha = await svc.avatar_image(principal, assistant_id)
-    etag = f'"{sha}"'
-    headers = {"ETag": etag, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"}
-    if request.headers.get("if-none-match") == etag:
-        return Response(status_code=304, headers=headers)
-    return Response(image, media_type="image/webp", headers=headers)
+    return webp_response(request, image, sha, "private, max-age=86400")
 
 
 @router.post("/assistants/{assistant_id}/chat", response_model=ChatOut)

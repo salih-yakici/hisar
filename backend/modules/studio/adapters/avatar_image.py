@@ -9,8 +9,8 @@ import hashlib
 from PIL import Image, ImageOps
 
 from hisar_core.errors import AppError
-from hisar_core.images import UnreadableImageError, encode_webp, open_image
-from modules.studio.contract.avatar import FORMATS, MAX_ASPECT, MIN_SIDE, OUTPUT_SIDE, STORED_MAX_BYTES
+from hisar_core.images import STORED_IMAGE_MAX_BYTES, UnreadableImageError, encode_webp, open_image
+from modules.studio.contract.avatar import FORMATS, MAX_ASPECT, MIN_SIDE, OUTPUT_SIDE
 
 
 def normalize_avatar(data: bytes) -> tuple[bytes, str]:
@@ -29,5 +29,5 @@ def normalize_avatar(data: bytes) -> tuple[bytes, str]:
     except UnreadableImageError:
         raise AppError("avatar_invalid", 422, "Görsel okunamadı; PNG, JPEG ya da WebP yükle") from None
     square = ImageOps.fit(frame, (OUTPUT_SIDE, OUTPUT_SIDE), Image.Resampling.LANCZOS)     # ortadan kare kırp, boyutla
-    webp = encode_webp(square, STORED_MAX_BYTES)
+    webp = encode_webp(square, STORED_IMAGE_MAX_BYTES)
     return webp, hashlib.sha256(webp).hexdigest()

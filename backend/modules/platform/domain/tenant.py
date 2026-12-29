@@ -1,6 +1,8 @@
 import unicodedata
 from uuid import UUID
 
+from hisar_core.text import has_unsafe_chars
+
 # kurumun Keycloak realm'i `t-<kısa ad>` olur; ikisi de değişmez (YT1, docs/03)
 SLUG_PATTERN = r"^[a-z][a-z0-9-]{2,30}$"
 COMPANY_NAME_MIN, COMPANY_NAME_MAX = 2, 120
@@ -22,7 +24,7 @@ def normalize_company_name(raw: str) -> str:
     """NFKC + boşluk sadeleştirme; kontrol/biçim karakterleri reddedilir (CR/LF e-posta
     başlığını bozuyordu, Z10)."""
     name = " ".join(unicodedata.normalize("NFKC", raw).split())
-    if any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Co") for c in name):
+    if has_unsafe_chars(name):
         raise ValueError("kontrol karakteri")
     if not COMPANY_NAME_MIN <= len(name) <= COMPANY_NAME_MAX:
         raise ValueError("uzunluk")

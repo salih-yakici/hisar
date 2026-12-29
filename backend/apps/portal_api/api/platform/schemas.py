@@ -17,6 +17,7 @@ from modules.platform.contract import (
 from modules.platform.domain.api_key import KeyStatus
 from modules.platform.domain.sso import SsoLabel
 from modules.platform.domain.tenant import SLUG_PATTERN
+from modules.studio.contract import GeneralSetupState
 
 
 class SignupIn(BaseModel):
@@ -85,6 +86,14 @@ class TenantMeOut(TenantOut):
     question_insights: bool = False   # soru konuları açık (ADR-033): sohbette çalışana bilgi notu
     general_assistant: bool = True    # genel asistan açık (ADR-037): Sohbet ekranında seçilebilir
     timezone: str = Field(description="Kurumun saat dilimi (IANA); ayarlanmamışsa kurulum varsayılanı (DZ3 A5)")
+    setup_state: GeneralSetupState | None = None      # kurumun ilk kurulumu (IKK); yalnızca bu yanıtta
+    general_assistant_name: str | None = None         # kurumun verdiği ad; boş → "Genel asistan"
+    general_assistant_avatar: str | None = None       # preset:<ikon>-<ton>; boş → varsayılan simge
+    logo: str | None = None                           # logonun sürümü (görsel: /tenants/me/logo.webp); boş → logo yok
+
+
+class TenantLogoOut(OutModel):
+    logo: str | None                                  # yeni sürüm
 
 
 class TimezoneIn(BaseModel):

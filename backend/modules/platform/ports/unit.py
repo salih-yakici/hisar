@@ -17,6 +17,7 @@ from modules.platform.ports.core import (
     BillingRepository,
     LimitHistory,
     SsoRepository,
+    TenantLogoRepository,
     TenantRepository,
     UserRepository,
 )
@@ -30,6 +31,8 @@ class PlatformUnit(Protocol):
     def users(self) -> UserRepository: ...
     @property
     def tenants(self) -> TenantRepository: ...
+    @property
+    def tenant_logo(self) -> TenantLogoRepository: ...
     @property
     def audit(self) -> AuditLog: ...
     @property

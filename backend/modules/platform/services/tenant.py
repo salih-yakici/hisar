@@ -8,6 +8,7 @@ from hisar_core.permissions import Perm
 from modules.platform.contract import Tenant, TenantTimezoneChanged
 from modules.platform.domain.timezones import clean_timezone
 from modules.platform.ports import PlatformScope
+from modules.studio.contract import GeneralSetupState
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,10 @@ class TenantView:
     question_insights: bool = False      # ADR-033: açıksa sohbette çalışana not gösterilir
     general_assistant: bool = True       # ADR-037: Sohbet ekranında genel asistan seçilebilir mi
     timezone: str = ""                   # kurumun saat dilimi (IANA; ayarlanmamışsa kurulum varsayılanı, DZ3 A5)
+    setup_state: GeneralSetupState | None = None      # kurumun ilk kurulumu (IKK): portal ekranının akışı
+    general_assistant_name: str | None = None         # boş: "Genel asistan"
+    general_assistant_avatar: str | None = None
+    logo: str | None = None                           # logonun sürümü; boş: logo yok
 
 
 class TenantService:
@@ -28,10 +33,12 @@ class TenantService:
             tenant = await uow.tenants.get()
             limits = await uow.effective_limits()
             questions = await uow.questions.enabled()
-            general = (await uow.general_assistant.get()).enabled
+            general = await uow.general_assistant.get()
             timezone = await uow.tenants.timezone()
+            logo = await uow.tenant_logo.version()
         assert tenant is not None  # AccessService etkin kiracıyı zaten doğruladı
-        return TenantView(tenant, limits, questions, general, timezone)
+        return TenantView(tenant, limits, questions, general.enabled, timezone, general.setup_state,
+                          general.name, general.avatar, logo)
 
     async def set_timezone(self, principal: Principal, raw: str | None) -> str:
         """Kurumun saat dilimi (DZ3 A5); boş → kurulum varsayılanı. Değişince denetim kaydı ve olay: görevlerin cron

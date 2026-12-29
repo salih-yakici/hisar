@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -276,6 +276,16 @@ GENERAL_DEFAULT_INSTRUCTIONS = ("Kullanıcının dilinde, kısa ve net cevap ver
                                 "olmadığın yerde bunu söyle.")
 
 
+class GeneralSetupState(StrEnum):
+    """Kurumun ilk kurulumu (IKK, göç 0138). Yalnızca portal ekranının akışıdır, yetki sınırı değildir."""
+    PENDING = "pending"               # bitirilmedi (satırı olmayan yeni kurum da)
+    REMINDER = "reminder"             # göçten önceki kurum: kilitlenmez, yöneticiye hatırlatılır
+    DONE = "done"
+
+
+GeneralIdentityField = Literal["name", "avatar"]      # sütun ve ayar alanı adları
+
+
 class GeneralSwitch(StrEnum):
     """Genel sohbet yeteneklerinin kurum anahtarları (GY, ADR-037 eki). Ad tek yerde: tablo sütunu
     (`tenant_general_assistant`), `GeneralAssistantSettings` alanı, portal alanı ve denetim ayrıntısı bu adı taşır."""
@@ -298,7 +308,9 @@ class GeneralAssistantSettings:
     (`GeneralAssistantSetup`): ayar üyeye de okunur.
     `reasoning_effort`: genel sohbetin düşünme seviyesi (RE, göç 0125); boş → gönderilmez, sunucu varsayılanı (Qwen4:
     kapalı). `voice_call` (GSA, göç 0127): genel sohbette sesli görüşme, varsayılan kapalı. `voice` (GSS, göç 0129):
-    görüşmenin sesi (hazır ses adı ya da kurum sesi UUID'si); boş → görüşme sesi (voice `CALL_VOICE`)."""
+    görüşmenin sesi (hazır ses adı ya da kurum sesi UUID'si); boş → görüşme sesi (voice `CALL_VOICE`).
+    `name`, `avatar` (IKK, göç 0138): kurumun verdiği ad ve hazır simge; boş → `GENERAL_NAME` ve varsayılan simge.
+    Yalnızca ekranda görünür, modele gitmez (ADR-111)."""
     enabled: bool = True
     instructions: str = GENERAL_DEFAULT_INSTRUCTIONS
     changed_by: str | None = None
@@ -314,6 +326,9 @@ class GeneralAssistantSettings:
     voice_call: bool = False
     reasoning_effort: ReasoningEffort | None = None
     voice: str | None = None
+    name: str | None = None
+    avatar: str | None = None
+    setup_state: GeneralSetupState = GeneralSetupState.PENDING
 
     def switches(self) -> dict[GeneralSwitch, bool]:
         """Anahtar → durum (`GeneralSwitch` sırasıyla)."""

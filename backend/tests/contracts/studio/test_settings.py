@@ -63,7 +63,7 @@ async def test_general_assistant_read_write_and_permission(scope):
         assert (e.value.code, e.value.status) == ("forbidden", 403)
         assert (await svc.get(owner)).instructions == "Kısa ve resmi yaz."   # reddedilen yazım iz bırakmaz
     finally:
-        restored = await svc.save(owner, enabled=True, instructions=None)
+        restored = await svc.save(owner, enabled=True, instructions="")
     assert (restored.enabled, restored.instructions) == (True, "")
     assert (await svc.get(member)).instructions == ""
 
@@ -141,7 +141,7 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
         assert (e.value.code, e.value.status) == ("forbidden", 403)
         assert (await svc.get(owner)).voice_call is True                       # 403: değer değişmedi
         detail = (await _audits(scope, scope.acme))[-1]
-        assert detail == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
+        assert detail == {"enabled": True, "instructions": True, "name": False, "setup_state": "pending", "code_exec": False, "file_upload": True,
                           "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
                           "charts": False, "presentations": False, "voice_call": True, "reasoning_effort": None,
                           "voice": None, "collections": 0}

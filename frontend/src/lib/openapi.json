@@ -8252,6 +8252,19 @@
       },
       "GeneralAssistantIn": {
         "properties": {
+          "avatar": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar"
+          },
           "charts": {
             "anyOf": [
               {
@@ -8301,10 +8314,29 @@
             "title": "File Upload"
           },
           "instructions": {
-            "default": "",
-            "maxLength": 4000,
-            "title": "Instructions",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "plan_mode_allowed": {
             "anyOf": [
@@ -8394,6 +8426,17 @@
       "GeneralAssistantOut": {
         "description": "Herkese açık (Sohbet ekranı): bağlı koleksiyonlar burada yok, ayrı uçta ve izinle (GY TN1).",
         "properties": {
+          "avatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar"
+          },
           "changed_at": {
             "anyOf": [
               {
@@ -8479,6 +8522,17 @@
           "instructions": {
             "title": "Instructions",
             "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "plan_mode_allowed": {
             "anyOf": [
@@ -8577,6 +8631,42 @@
         "title": "GeneralAssistantOut",
         "type": "object"
       },
+      "GeneralAssistantSetupIn": {
+        "description": "Kurumun ilk kurulumu (IKK): ekranda görünen son metin talimata aynen yazılır.",
+        "properties": {
+          "avatar": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar"
+          },
+          "instructions": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "instructions"
+        ],
+        "title": "GeneralAssistantSetupIn",
+        "type": "object"
+      },
       "GeneralChatIn": {
         "description": "Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır).",
         "properties": {
@@ -8625,6 +8715,16 @@
         ],
         "title": "GeneralChatIn",
         "type": "object"
+      },
+      "GeneralSetupState": {
+        "description": "Kurumun ilk kurulumu (IKK, göç 0138). Yalnızca portal ekranının akışıdır, yetki sınırı değildir.",
+        "enum": [
+          "pending",
+          "reminder",
+          "done"
+        ],
+        "title": "GeneralSetupState",
+        "type": "string"
       },
       "GrantOut": {
         "properties": {
@@ -17176,12 +17276,54 @@
         "title": "TenantLimitsOut",
         "type": "object"
       },
+      "TenantLogoOut": {
+        "properties": {
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo"
+          }
+        },
+        "required": [
+          "logo"
+        ],
+        "title": "TenantLogoOut",
+        "type": "object"
+      },
       "TenantMeOut": {
         "properties": {
           "general_assistant": {
             "default": true,
             "title": "General Assistant",
             "type": "boolean"
+          },
+          "general_assistant_avatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "General Assistant Avatar"
+          },
+          "general_assistant_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "General Assistant Name"
           },
           "id": {
             "format": "uuid",
@@ -17191,6 +17333,17 @@
           "limits": {
             "$ref": "#/components/schemas/TenantLimitsOut"
           },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -17199,6 +17352,16 @@
             "default": false,
             "title": "Question Insights",
             "type": "boolean"
+          },
+          "setup_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeneralSetupState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "slug": {
             "title": "Slug",
@@ -29930,7 +30093,7 @@
         "summary": "General Assistant"
       },
       "put": {
-        "description": "`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve\nyetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) ve görüşmenin sesi (GSS)\nyalnızca anahtar gönderildiyse değişir; `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`).",
+        "description": "`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını, adını, simgesini ve yetenek\nanahtarlarını değiştir (gönderilmeyen alan değişmez; talimatı \"\" boşaltır). Ad, simge, düşünme seviyesi (RE) ve\ngörüşmenin sesinde (GSS) `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`).",
         "operationId": "save_general_assistant_tenants_me_general_assistant_put",
         "requestBody": {
           "content": {
@@ -30023,6 +30186,45 @@
         "summary": "Save General Assistant Collections"
       }
     },
+    "/tenants/me/general-assistant/setup": {
+      "post": {
+        "description": "`studio.assistants.manage`: ilk kurulumu bitir (IKK). Ad, talimat ve verildiyse simge tek yazımda kaydedilir;\nkurulum zaten bitmişse 409 `general_setup_done` ve hiçbir şey yazılmaz.",
+        "operationId": "complete_general_setup_tenants_me_general_assistant_setup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneralAssistantSetupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneralAssistantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete General Setup"
+      }
+    },
     "/tenants/me/image-input": {
       "put": {
         "description": "Kurumun bütün yollarında sohbette resmi açar ya da kapatır (kapalıyken resim hiçbir yoldan modele gitmez).",
@@ -30060,6 +30262,69 @@
           }
         },
         "summary": "Set Image Input"
+      }
+    },
+    "/tenants/me/logo": {
+      "delete": {
+        "description": "Logoyu kaldır (`platform.settings.manage`); logo yoksa da 204.",
+        "operationId": "delete_logo_tenants_me_logo_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Logo"
+      },
+      "put": {
+        "description": "Kurum logosu (`platform.settings.manage`): PNG / JPEG / WebP, en çok `tenant_logo_max_bytes`. Oranı korunarak\nküçültülür ve WebP'ye çevrilir (meta veri silinir). Gövde boyutu okunmadan denetlenir.",
+        "operationId": "save_logo_tenants_me_logo_put",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantLogoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Save Logo"
+      }
+    },
+    "/tenants/me/logo.webp": {
+      "get": {
+        "description": "Kurum logosu (`conversations.chat.use`). Tarayıcı her seferinde ETag ile sorar: kurum değiştirince eskisi\ngörünmez.",
+        "operationId": "logo_image_tenants_me_logo_webp_get",
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logo Image"
       }
     },
     "/tenants/me/presentations": {

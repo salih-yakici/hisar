@@ -1,6 +1,7 @@
 """Kurum ayarları (`/tenants/me/...`; studio): genel asistan (ADR-037), kurum talimatı (docs/19 §3.1), yayın
 kuralları (ADR-043), bekleme ifadeleri (göç 0096)."""
 from datetime import datetime
+from typing import get_args
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -15,6 +16,7 @@ from apps.portal_api.api.studio.schemas import (
     GeneralAssistantCollectionsOut,
     GeneralAssistantIn,
     GeneralAssistantOut,
+    GeneralAssistantSetupIn,
     PublishRulesIn,
     PublishRulesOut,
 )
@@ -31,6 +33,7 @@ from modules.studio.contract import (
     AgentInstructions,
     AssistantPublishing,
     GeneralAssistant,
+    GeneralIdentityField,
     GeneralSwitch,
     PublishRules,
     TenantWaitPhrase,
@@ -39,6 +42,9 @@ from modules.studio.contract import (
 )
 
 router = APIRouter(prefix="/tenants")
+
+_IDENTITY: tuple[GeneralIdentityField, ...] = get_args(GeneralIdentityField)
+
 
 @router.get("/me/general-assistant", response_model=GeneralAssistantOut)
 async def general_assistant(principal: Principal = Depends(current_principal),
@@ -54,14 +60,26 @@ async def general_assistant(principal: Principal = Depends(current_principal),
 async def save_general_assistant(body: GeneralAssistantIn, principal: Principal = Depends(current_principal),
                                  svc: GeneralAssistant = Depends(get_general_assistant_service),
                                  vision: frozenset[str] = Depends(vision_roles)):
-    """`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
-    yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) ve görüşmenin sesi (GSS)
-    yalnızca anahtar gönderildiyse değişir; `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`)."""
+    """`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını, adını, simgesini ve yetenek
+    anahtarlarını değiştir (gönderilmeyen alan değişmez; talimatı "" boşaltır). Ad, simge, düşünme seviyesi (RE) ve
+    görüşmenin sesinde (GSS) `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`)."""
     switches = {s: on for s in GeneralSwitch if (on := getattr(body, s.value)) is not None}
     fields = body.model_dump(include={"enabled", "instructions", "reasoning_effort", "voice"})
     given = body.model_fields_set
+    identity: dict[GeneralIdentityField, str | None] = {f: getattr(body, f) for f in _IDENTITY if f in given}
     saved = await svc.save(principal, **fields, switches=switches, reasoning_set="reasoning_effort" in given,
-                           voice_set="voice" in given)
+                           voice_set="voice" in given, identity=identity)
+    return GeneralAssistantOut.of(saved, image_input=GENERAL_ROLE in vision,
+                                  voice_available=await svc.voice_available(principal))
+
+
+@router.post("/me/general-assistant/setup", response_model=GeneralAssistantOut)
+async def complete_general_setup(body: GeneralAssistantSetupIn, principal: Principal = Depends(current_principal),
+                                 svc: GeneralAssistant = Depends(get_general_assistant_service),
+                                 vision: frozenset[str] = Depends(vision_roles)):
+    """`studio.assistants.manage`: ilk kurulumu bitir (IKK). Ad, talimat ve verildiyse simge tek yazımda kaydedilir;
+    kurulum zaten bitmişse 409 `general_setup_done` ve hiçbir şey yazılmaz."""
+    saved = await svc.complete_setup(principal, **body.model_dump())
     return GeneralAssistantOut.of(saved, image_input=GENERAL_ROLE in vision,
                                   voice_available=await svc.voice_available(principal))
 

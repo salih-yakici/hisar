@@ -72,7 +72,7 @@ async def test_switches_default_partial_update_and_audit(client, idp, world):
                          headers=CSRF)                                                   # None = değişmez
     assert r.json()["voice_call"] is True and (await client.get(URL)).json()["voice_call"] is True
     changes = [d for _t, a, _r, d in world.audit if a == "general_assistant.changed"]
-    assert changes[-1] == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
+    assert changes[-1] == {"enabled": True, "instructions": True, "name": False, "setup_state": "pending", "code_exec": False, "file_upload": True,
                            "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
                            "charts": False, "presentations": False, "voice_call": True, "reasoning_effort": None,
                            "voice": None, "collections": 0}

@@ -56,6 +56,7 @@ class Limit(StrEnum):
     PRESENTATION_LOGO_MAX_BYTES = "presentation_logo_max_bytes"                            # şablon logosu
     PRESENTATION_SLIDES_MAX = "presentation_slides_max"                                    # sunum başına slayt
     PRESENTATION_RENDER_TIMEOUT_S = "presentation_render_timeout_s"                        # tek çizimin üst süresi
+    TENANT_LOGO_MAX_BYTES = "tenant_logo_max_bytes"   # IKK: kurum logosu, yüklenen ham dosya
     PRESENTATIONS_ALLOWED = "presentations_allowed"   # GY 9e: 1 → kurumun asistanları sunum hazırlar (kurumun kararı)
     MCP_CONNECTIONS_PER_TENANT = "mcp_connections_per_tenant"
     SKILLS_PER_TENANT = "skills_per_tenant"               # ADR-045: kurumun kendi skill'leri

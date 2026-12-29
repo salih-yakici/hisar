@@ -183,6 +183,22 @@ class TenantRepository(Protocol):
         ...
 
 
+class TenantLogoRepository(Protocol):
+    """Kurum logosu (IKK, göç 0139): yeniden kodlanmış tek WebP."""
+
+    async def version(self) -> str | None:
+        """Görselin kısa özeti (adres sorgusu için); logo yoksa None."""
+        ...
+
+    async def get(self) -> tuple[bytes, str] | None:
+        """(WebP baytları, sha256)."""
+        ...
+
+    async def save(self, image: bytes, sha256: str) -> None: ...
+
+    async def delete(self) -> bool: ...                  # silinecek logo var mıydı
+
+
 class HostResolver(Protocol):
     async def resolve(self, host: str) -> list[str]:
         """Adın IP adresleri; çözülemezse boş liste."""

@@ -94,15 +94,22 @@ Doğrulama hataları dahil tüm hatalar standart biçimdedir (`validation_error`
 ### Kiracı, kullanıcı, anahtar
 
 ```
-GET    /tenants/me                      → {id, name, slug, status, limits, timezone}   (limits: etkin kısıtların
+GET    /tenants/me                      → {id, name, slug, status, limits, timezone, setup_state,
+                                          general_assistant_name, general_assistant_avatar, logo}   (limits: etkin kısıtların
                                           tamamı, anahtar = kısıt adı; adıyla: assistant_prompt_max_chars,
                                           resource_groups_max, group_depth_max, group_sso_rules_max,
                                           tools_per_assistant, delegates_per_assistant, skills_per_assistant,
                                           mcp_per_assistant, skill_body_max_chars, skill_files_max; tek türetilmiş
                                           alan skill_format_body_max_chars = min(skill_body_max_chars,
-                                          FORMAT_BODY_MAX); timezone: kurumun saat dilimi)
+                                          FORMAT_BODY_MAX); timezone: kurumun saat dilimi; setup_state (IKK): pending |
+                                          reminder | done, yalnızca bu yanıtta; general_assistant_name /
+                                          general_assistant_avatar: null = "Genel asistan" / varsayılan simge;
+                                          logo: logonun sürümü, null = logo yok)
 PUT    /tenants/me/timezone {timezone: IANA adı | null}   (platform.settings.manage) → {timezone}
 PUT    /tenants/me/image-input {allowed, reason? (≤ 300)}   (platform.settings.manage) → {allowed}
+PUT    /tenants/me/logo multipart (file)  (platform.settings.manage) → {logo}   (PNG / JPEG / WebP ≤ tenant_logo_max_bytes)
+DELETE /tenants/me/logo                   (platform.settings.manage) → 204      (logo yoksa da)
+GET    /tenants/me/logo.webp              (conversations.chat.use) → image/webp (ETag; logo yoksa 404 not_found)
 
 - **Saat dilimi (DZ3 A5):** `timezone` IANA adıdır (`zoneinfo.available_timezones()`; değilse `validation_error`
   422); boş / `null` kurulum varsayılanına döner (`DEFAULT_TIMEZONE`, varsayılan `Europe/Istanbul`). İzin
@@ -111,6 +118,10 @@ PUT    /tenants/me/image-input {allowed, reason? (≤ 300)}   (platform.settings
   görüşme günleri / haftaları ve toplu işin gece penceresi kurumun diliminde. Değişince `tenant.timezone_changed`
   denetim kaydı ve olay (`platform.tenant_timezone_changed`): görevlerin cron kayıtları yeni dilimle yeniden kurulur;
   sınırlar değerlendirme anındaki dilimle hesaplandığından değişiklik bir sonraki gün / ay sınırından etkili.
+- **Kurum logosu (IKK):** oranı korunarak küçültülür (uzun kenar 512) ve meta verisiz WebP olarak saklanır; ham dosya
+  ve dosya adı saklanmaz. Okunamayan, SVG ya da 64 KB'ye sığmayan görsel `tenant_logo_invalid`, sınırı aşan dosya
+  `payload_too_large`, çözme sırası doluysa `rate_limited` (429). Görsel `Cache-Control: private, no-cache` ile döner:
+  tarayıcı her seferinde ETag ile sorar. Denetim kaydı `tenant.logo_changed` (bayt sayısı), `tenant.logo_removed`.
 - **Sohbette resim (GR, K4):** `allowed` = kısıt bayrağı `image_input_allowed` (önerilen varsayılan açık; kurumun
   kararı, operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden`). Kapalıyken resim hiçbir yoldan
   (portal sohbeti, asistan API'si, doğrudan model API'si) modele gitmez: istek 403 `image_input_not_allowed` alır;
@@ -594,7 +605,7 @@ GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kull
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
                                               presentations, voice_call, reasoning_effort, image_input, voice,
-                                              voice_available}
+                                              voice_available, name, avatar}
                                               (chat.use; ADR-037)
                                               (instructions (AHD2): kaydı olmayan kurumda varsayılan metin döner;
                                               kurum değiştirir ya da boşaltır, boş kaydedilen boş kalır)
@@ -607,12 +618,15 @@ GET /tenants/me/general-assistant          → {enabled, instructions, changed_b
                                               kullanılabilirliği, kurum düzeyinde ve çağırandan bağımsız; false →
                                               görüşme Duru ile konuşur; null → kurulum seslendiremiyor (ses rolü ya
                                               da kayıt defteri yok); neden ya da ses adı yanıtta yok)
-PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
+PUT /tenants/me/general-assistant          {enabled, instructions? ≤ 4000, name? (1–40), avatar?, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
                                               presentations?, voice_call?, reasoning_effort?, voice? (1–40)}
                                               → aynı
                                               (studio.assistants.manage)
-                                              (instructions verilmezse boşalır; anahtarlar verilmezse değişmez;
+                                              (instructions verilmezse değişmez, "" boşaltır; name, avatar (IKK):
+                                              verilmezse değişmez, null boşaltır; avatar hazır simge
+                                              (`preset:<ikon>-<ton>`), değilse 422 avatar_invalid; name'de görünmeyen
+                                              karakter 422; anahtarlar verilmezse değişmez;
                                               reasoning_effort (RE): anahtar yoksa değişmez, null boşaltır, genel
                                               sohbetin rolünün (strong) modelinin `GET /models` › `reasoning.levels`
                                               listesinde olmayan 422 validation_error, field: reasoning_effort;
@@ -626,6 +640,11 @@ PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code
                                               kapalıyken de saklanır; kayıtlı sese eşit değer sonradan uygunsuz
                                               olsa da denetlenmez ve değişmez, öteki alanlar kaydedilir; kurum
                                               sesi kimliği kanonik UUID (küçük harf, tireli) saklanır)
+POST /tenants/me/general-assistant/setup   {name (1–40), instructions (1–4000), avatar?} → GET ile aynı
+                                              (studio.assistants.manage; IKK: ilk kurulum. Tek yazımda kaydeder ve
+                                              setup_state `done` olur; zaten bitmişse 409 general_setup_done, hiçbir
+                                              şey yazılmaz. Boşluktan ibaret ad ya da talimat 422. enabled,
+                                              anahtarlar, ses ve düşünme seviyesi değişmez; avatar verilmezse kalır)
 GET /chat-preferences                      → {reasoning_effort | null}   (conversations.chat.use; GDS)
 PUT /chat-preferences                      {reasoning_effort | null} → {reasoning_effort | null}   (aynı izin)
    Kişinin kendi genel sohbet tercihi; kişi başına kalıcı, kimlik oturumdan. null = kurumun seçimi (genel asistan
@@ -644,7 +663,11 @@ PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {col
   olmayan (başka kurumun) koleksiyon `collection_not_found` (404), arşivdeki `collection_archived` (409), 20'den
   fazlası `validation_error` (422). Sohbette kullanıcı yalnızca erişebildiği bağlı koleksiyonda arar. Üye
   `forbidden`. Denetim kaydı `general_assistant.changed` içeriksizdir: anahtar durumları ayrı alanlarda, görüşme
-  sesinin kimliği (`voice`, GSS; ses adı değil), bağlı koleksiyon sayısı; talimat metni ve koleksiyon adı yok.
+  sesinin kimliği (`voice`, GSS; ses adı değil), bağlı koleksiyon sayısı, ad ve talimat var mı, kurulum durumu;
+  talimat metni, verilen ad ve koleksiyon adı yok. Kurulumun bitişi `general_assistant.setup_completed`, aynı ayrıntıyla.
+- **Ad ve ilk kurulum (IKK, ADR-037 eki):** ad ve simge yalnızca ekranda görünür, modele gitmez. `setup_state` portal
+  ekranının akışıdır, yetki sınırı değildir: API, gömülü sohbet ve sesli görüşme `pending` kurumda da çalışır.
+  `reminder` yalnızca ad ya da talimat gerçekten değişince `done` olur; anahtar kaydı işareti değiştirmez.
 
 - **Asistana grup erişimi (AY, ADR-071):** `allowed_groups` koleksiyon kuralıyla aynı: boş = kurumdaki herkes; dolu =
   yalnızca grubu kesişen üye (owner/admin hepsini görür). Erişemediği asistan üyeye liste ve ayrıntıda yok (404),
@@ -2075,6 +2098,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_case_duplicate` | 409 | Adayın sorusu değerlendirme setinde zaten var (ADR-036) |
 | `general_assistant_disabled` | 403 | Genel asistan kurumda kapalı (ADR-037) |
 | `general_attachments_disabled` | 403 | Genel sohbette dosya ekleme kurumda kapalıyken `attachment_ids` gönderildi (GY; karar ek aranmadan) |
+| `general_setup_done` | 409 | Kurumun ilk kurulumu zaten tamamlanmış; gönderilen ad ve metin yazılmadı (IKK) |
+| `tenant_logo_invalid` | 422 | Kurum logosu okunamadı (PNG / JPEG / WebP değil, bozuk, çok büyük boyutlu) ya da 64 KB'ye sığmadı (IKK) |
 | `avatar_invalid` | 422 | Avatar: bilinmeyen hazır avatar ya da görsel kurala uymuyor (PNG / JPEG / WebP, ≥ 256×256, kareye yakın; ADR-039) |
 | `avatar_too_large` | 413 | Avatar görseli 1 MB'tan büyük (ADR-039) |
 | `attachment_budget_full` | 409 | Konuşmanın eklerinin toplam metni `chat_attachment_chars`'ı aşıyor; yeni sohbette ekle (ADR-038) |

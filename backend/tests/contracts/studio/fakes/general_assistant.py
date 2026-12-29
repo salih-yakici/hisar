@@ -22,16 +22,32 @@ class FakeGeneralAssistant:
         return self._w.general_assistant.get(self._t, GeneralAssistantSettings())
 
     async def save(self, enabled, instructions, actor, switches=None, reasoning_effort=None, reasoning_set=False,
-                   voice=None, voice_set=False):
-        from modules.studio.contract import GeneralSwitch
+                   voice=None, voice_set=False, identity=None):
+        from modules.studio.contract import GeneralSetupState, GeneralSwitch
         current = await self.get()
         chosen = {GeneralSwitch(k).value: bool(v) for k, v in (switches or {}).items()}
         if reasoning_set:                                   # yalnızca verildiyse (RE)
             chosen["reasoning_effort"] = reasoning_effort
         if voice_set:                                       # yalnızca verildiyse (GSS)
             chosen["voice"] = voice
-        self._w.general_assistant[self._t] = replace(current, enabled=enabled, instructions=instructions,
+        chosen |= identity or {}
+        if instructions is not None:                        # None: değişmez
+            chosen["instructions"] = instructions
+        texts = {k: v for k, v in chosen.items() if k in ("instructions", "name")}
+        if current.setup_state is GeneralSetupState.REMINDER and any(getattr(current, k) != v for k, v in texts.items()):
+            chosen["setup_state"] = GeneralSetupState.DONE
+        self._w.general_assistant[self._t] = replace(current, enabled=enabled,
                                                      changed_by=actor, changed_at=now(), **chosen)
+
+    async def complete_setup(self, *, name, instructions, avatar, actor):
+        from modules.studio.contract import GeneralSetupState
+        current = await self.get()
+        if current.setup_state is GeneralSetupState.DONE:
+            return False
+        self._w.general_assistant[self._t] = replace(
+            current, name=name, instructions=instructions, avatar=avatar or current.avatar,
+            setup_state=GeneralSetupState.DONE, changed_by=actor, changed_at=now())
+        return True
 
     async def collection_ids(self):
         return tuple(sorted(self._w.general_collections.get(self._t, ())))

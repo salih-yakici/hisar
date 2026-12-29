@@ -21,7 +21,10 @@ from modules.studio.contract import Environment, IssueKind, IssueTarget
 
 class GeneralAssistantIn(BaseModel):
     enabled: bool
-    instructions: str = Field(default="", max_length=4000)
+    instructions: str | None = Field(default=None, max_length=4000)   # gönderilmezse değişmez, "" boşaltır
+    # Kurumun verdiği ad ve hazır simge (IKK): anahtar yok → değişmez; null → boş (varsayılan ad / simge)
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    avatar: str | None = Field(default=None, min_length=1, max_length=48)   # preset:<ikon>-<ton>
     # GY yetenek anahtarları (adlar `GeneralSwitch`): None = değişmez
     code_exec: bool | None = None
     file_upload: bool | None = None
@@ -38,6 +41,13 @@ class GeneralAssistantIn(BaseModel):
     # Genel sohbet görüşmesinin sesi (GSS): hazır ses adı ya da kurum sesinin UUID'si; anahtar yok → değişmez; null →
     # boş (görüşme sesi, Duru); genel sohbete uygun olmayan ses tek 422 (`field: voice`, neden ayırt edilmez)
     voice: str | None = Field(default=None, min_length=1, max_length=40)
+
+
+class GeneralAssistantSetupIn(BaseModel):
+    """Kurumun ilk kurulumu (IKK): ekranda görünen son metin talimata aynen yazılır."""
+    name: str = Field(min_length=1, max_length=40)
+    instructions: str = Field(min_length=1, max_length=4000)
+    avatar: str | None = Field(default=None, min_length=1, max_length=48)   # preset:<ikon>-<ton>; yok → değişmez
 
 
 class AgentSettingsIn(BaseModel):
@@ -74,6 +84,8 @@ class GeneralAssistantOut(OutModel):
     # Sesin (seçilmediyse görüşme sesinin) kurumda kullanılabilirliği, kurum düzeyinde (çağırandan bağımsız): false →
     # görüşme Duru'ya düşer (ekranda uyarı); null → değerlendirilmedi (kurulum seslendiremiyor)
     voice_available: bool | None = None
+    name: str | None = None           # kurumun verdiği ad (IKK); boş → "Genel asistan"
+    avatar: str | None = None         # preset:<ikon>-<ton>; boş → varsayılan simge
 
 
 class GeneralAssistantCollectionsIn(BaseModel):

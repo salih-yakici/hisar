@@ -50,6 +50,7 @@ from tests.contracts.platform.fakes import (
     FakeIdempotency,
     FakeLimitHistory,
     FakeSso,
+    FakeTenantLogos,
     FakeTenants,
     FakeUsers,
 )
@@ -204,6 +205,7 @@ class _FakeUoW:
         self.events = JobEvents(self.jobs, EVENT_SUBSCRIPTIONS)
         self.users = FakeUsers(world, tenant_id)
         self.tenants = FakeTenants(world, tenant_id)
+        self.tenant_logo = FakeTenantLogos(world, tenant_id)
         self.audit = FakeAudit(world, tenant_id)
         self.idempotency = FakeIdempotency(world, tenant_id)
         self.collections = FakeCollections(world, tenant_id)
@@ -321,6 +323,7 @@ class _FakeUoW:
                 **{limit: budget[limit] for limit in (
                     Limit.CONNECTION_HEALTH_INTERVAL_MIN, Limit.CONNECTION_SLOW_MS,
                     Limit.CONNECTION_CHECK_TIMEOUT_S, Limit.CONNECTION_CHECKS_PER_HOUR)},
+                Limit.TENANT_LOGO_MAX_BYTES: budget[Limit.TENANT_LOGO_MAX_BYTES],       # IKK (limits.toml)
                 **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
 
 

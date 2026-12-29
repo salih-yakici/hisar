@@ -18,6 +18,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_PIXELS = 25_000_000             # açılmadan önce: sıkıştırma bombasına karşı (≈ 5000×5000)
 
+STORED_IMAGE_MAX_BYTES = 65_536     # tabloda saklanan küçük görsel (avatar, kurum logosu; sütunların CHECK'i)
+
 
 class UnreadableImageError(Exception):
     """Görsel okunamadı: tanınmayan ya da izin listesinde olmayan biçim, bozuk veri ya da piksel tavanını aşan (bomba)

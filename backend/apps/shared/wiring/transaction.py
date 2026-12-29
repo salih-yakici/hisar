@@ -38,6 +38,7 @@ from modules.platform.adapters.pg_billing import PgBillingRepository
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limit_history import PgLimitHistory
 from modules.platform.adapters.pg_sso import PgSsoRepository
+from modules.platform.adapters.pg_tenant_logos import PgTenantLogoRepository
 from modules.platform.adapters.pg_tenants import PgTenantRepository
 from modules.platform.adapters.pg_users import PgUserRepository
 from modules.platform.contract import ApprovalsFor, IdempotencyFor
@@ -91,6 +92,7 @@ class PgTenantUnitOfWork:
         self.events = JobEvents(self.jobs, EVENT_SUBSCRIPTIONS)
         self.users = PgUserRepository(session, tenant_id)
         self.tenants = PgTenantRepository(session, tenant_id)
+        self.tenant_logo = PgTenantLogoRepository(session, tenant_id)
         self.audit = audit(session, tenant_id)          # denetim kaydı: platform sözleşmesi (HS)
         # onay (dört göz): platform sözleşmesi (HS); istek, denetim ve bildirim işi bu transaction'da
         self.approvals = approvals(session, tenant_id, self.jobs, self.audit)

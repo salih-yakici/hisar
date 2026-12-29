@@ -17,7 +17,6 @@ MAX_UPLOAD_BYTES = 1 << 20          # 1 MB
 MIN_SIDE = 256
 OUTPUT_SIDE = 256
 MAX_ASPECT = 1.25                   # en / boy 0,8–1,25 (ortadan kare kırpılır)
-STORED_MAX_BYTES = 65_536
 FORMATS = ("PNG", "JPEG", "WEBP")
 
 _PRESET = re.compile(r"^preset:([a-z0-9-]{1,40})$")

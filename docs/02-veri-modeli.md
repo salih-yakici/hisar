@@ -594,7 +594,7 @@ CREATE TABLE assistant_avatars (                 -- yüklenen görsel: 256×256 
 );
 ```
 
-## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125, 0127, 0129, 0137)
+## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125, 0127, 0129, 0137, 0138)
 
 ```sql
 CREATE TABLE tenant_general_assistant (           -- RLS + FORCE, hisar_ro kapalı (göç 0136); satır yoksa varsayılan: açık, varsayılan talimat
@@ -615,6 +615,10 @@ CREATE TABLE tenant_general_assistant (           -- RLS + FORCE, hisar_ro kapal
   voice text NULL CHECK (length 1–40)              -- GSS (0129): görüşmenin sesi (hazır ses adı ya da kurum sesi
                                                    -- UUID'si; FK yok, ANAYASA §2); NULL → görüşme sesi (Duru).
                                                    -- Uygunluk kaydetmede ve bilette voice sözleşmesiyle
+  name text NULL CHECK (1–40 karakter),            -- IKK (0138): kurumun verdiği ad; NULL → "Genel asistan"
+  avatar text NULL CHECK (preset:<ikon>-<ton>),    -- IKK: hazır simge; NULL → varsayılan simge. İkisi de modele gitmez
+  setup_state text DEFAULT 'pending' CHECK (IN pending, reminder, done)
+                                                   -- IKK: ilk kurulum (`GeneralSetupState`); satır yoksa `pending`
 );  -- portal-api yazar (`studio.assistants.manage`), agent-service okur (temel talimatın ardına ekler)
 
 CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohbete bağlı koleksiyonlar
@@ -624,10 +628,23 @@ CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohb
 );  -- RLS + FORCE (USING + WITH CHECK); hisar_ro kapalı; hisar_app SELECT, INSERT, DELETE (bağ bütünüyle yazılır)
 ```
 
+İlk kurulum (IKK) yalnız portal ekranının akışıdır, yetki sınırı değildir. Kurulum tek koşullu yazımla `done` olur
+(`setup_state <> 'done'`). Göç 0138 var olan kurumları (`active`, `suspended`) bir kez işaretledi: talimatı boş ya da
+hazır metinle aynıysa (satırı yoksa açarak) `reminder`, değilse `done`. `reminder`, ad ya da talimat gerçekten
+değişince `done` olur.
+
 Satırı olmayan kurumun anahtarları koddaki varsayılandır (`GeneralAssistantSettings`); sütun varsayılanıyla
 eşitliğini `tests/db/test_general_assistant.py` denetler. Bağlı koleksiyonları yalnızca `studio.assistants.manage`
 görür ve yazar (PUT'ta koleksiyon bu kurumda ve etkin olmalı); çalışmada kullanıcının erişebildiği kadarıyla aranır.
 Yetim bağ `hisar_dangling_references{reference="general_assistant_collections.collection"}`.
+
+## Kurum logosu (IKK, göç 0139)
+
+```sql
+CREATE TABLE tenant_logos (                      -- platform; RLS + FORCE (USING + WITH CHECK), hisar_ro kapalı
+  tenant_id PK → tenants (CASCADE), image bytea (≤ 64 KB), sha256, updated_at
+);  -- yeniden kodlanmış WebP (oran korunur, uzun kenar 512, meta veri yok); ham dosya ve dosya adı saklanmaz
+```
 
 ## Sohbet ekleri (ADR-038, göç 0030)
 
