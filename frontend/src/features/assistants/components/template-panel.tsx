@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { CategoryIcon } from "@/components/shared/category-icon"
 import { StatusBadge } from "@/components/shared/status-badge"
 import {
   SidePanel,
@@ -10,7 +11,7 @@ import {
   SidePanelTitle,
 } from "@/components/shared/side-panel"
 import type { Template } from "../types"
-import { TemplateBadges, TemplateDetails, TemplateIcon, type SkillName } from "./template-preview"
+import { TemplateBadges, TemplateDetails, type SkillName } from "./template-preview"
 
 /**
  * Şablonun sağdan açılan ayrıntı paneli (SGT): başlık, tam açıklama, ayrıntılar, isteğe bağlı hazırlık bölümü; eylemler
@@ -41,7 +42,7 @@ export function TemplatePanel({
       {tpl && (
         <>
           <SidePanelHeader className="flex-row items-start gap-3 border-b p-5 pr-12">
-            <TemplateIcon category={tpl.category} className="size-11" />
+            <CategoryIcon category={tpl.category} className="size-11" />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <StatusBadge tone="neutral">{tpl.category}</StatusBadge>
