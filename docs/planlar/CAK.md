@@ -1,51 +1,50 @@
 # CAK — Kod çalıştırma kalabalıkta da hızlı; sohbet hiç kilitlenmez
 
-**Durum: sürüm 2 (2026-12-29), TL onayladı (Soru 1: önerilen sayılar, 30 / 30), tasarım kapısı bekliyor. Sürüm 1 onaylanmadı (kilidi yönetiyordu; bu sürüm kilidi doğuran yapıyı kaldırır).**
+**Durum: sürüm 3 (2026-12-29). TL onayladı ("Uygun"; soru 1: ikisi de, soru 2: en çok 24 saat, 36 açık alan). Tasarım kapısı bekliyor. Sürüm 2'yi TL onayladı ("onaylıyorum"); tasarım kapısı YENİDEN dedi, `security` veto koymadı (koşullu).**
 
 ## Sayfa 1 — TL için
 
 **İstek (aynen, 2026-12-29):** "30 kişi kod çalıştırma açtı ise 30 tane sandbox mu açıyorsun ?" · "sandbox'u da iyi bir çözüm bul biz böyle çok zorlanırız"
+**Onayladığın tasarım aynen duruyor:** alan tek kullanımlık ve hazır bekler, dosyalar kendi depomuzda, kalabalıkta sıra.
 
-**Bugün:** evet, her koşu kendi alanını açıyor; üstelik her sohbetin ayrı bir diski var. Disk hazır tutulamadığı için açılış yavaş, yarım kalırsa sohbet kilitleniyor. Kurum sınırı 4: beşinci kişi hata alıyor.
-
-| | Bugün | Sonra |
+### Sürüm 2'den farkı
+| Konu | Sürüm 2 | Sürüm 3 |
 |---|---|---|
-| Alan | Sohbete özel, her seferinde kurulur | Hazır bekler, bir kez kullanılır, silinir |
-| Dosyalar | Alanın diskinde | Kendi depomuzda; açılınca geri gelir |
-| Kalabalık | 4 kişiden sonra hata | Aynı anda 10 iş çalışır (bir kurumda en çok 8), öteki sırada bekler |
-| Yarım kalan koşu | Sohbet 15 dakikaya kadar kilitli | Kilit yok; o koşunun kaydedilmemiş dosyası gider, eskiler durur |
+| Açık alan sınırı dolarsa | Hemen hata | O da bekler; toplam bekleme en çok 2 dakika |
+| Servis çökerse | Açık kalan alanlar 15 dakika yer tutardı | En geç 90 saniyede düşer |
+| Açık alan sayısı | Kurumda 30 | Kurumda 36: 30 kişi + alt asistan ve tarayıcı payı |
+| "Sıradasın" yazısı | Asistan bir şey yazdıysa görünmezdi | Cevabın altında görünür (küçük ekran değişikliği, soru 1) |
+| Kişi kurumdan çıkarılınca | "Dosyaları da silinir" dedik, o yolla hemen silinemiyor | En çok 24 saatte silinir (soru 2) |
+| Eski dosyalar açılamazsa | Yazılmamıştı | Koşu boş alanla sürer, eski kayıt korunur, o koşunun yeni dosyaları saklanmaz |
+| Alan hiç açılmıyorsa | "Sınır dolu" gibi yanlış ileti, kayıt yok | Doğru ileti, nedeni kayıtta; bozuk açılış sırayı tıkamaz |
 
-**Ölçüm (yerel, gerçek küme; 30 teklif işi aynı anda, üçer deneme, tabloya giren denemeler hatasız; modelin düşünme süresi yok):**
+### Sorular
+1. **Ekran (maket: `.claude/worktrees/_maketler/kod-sirasi.html`).** Cevabın altında "Kod çalıştırma sırasındasın (3. sıra). Sıran gelince kendiliğinden başlar." yazsın mı? Ek olarak, sıra gelince aynı yerde çalışan adım da ("Kod çalıştırılıyor…") görünsün mü? **Öneri:** ikisine de evet. İkincisi bütün araçlarda geçerli olur; istenmezse yalnız birincisi yapılır.
+2. **Çıkarılan kişinin sohbet dosyaları.** **Öneri:** en çok 24 saat içinde silinsin; o sürede portaldan erişilemez, kod daha az. Alternatif: hemen silinsin (güvenlik ajanının önerisi); dosya adına kişi eklenir, depo yetkisi biraz genişler. İki durumda da yedeklerde yedek süresi kadar kalır (varsayılan 7 yedek).
 
-| Düzen | Bir kişinin üç komutu | Ortadaki kişi biter | Son kişi biter |
-|---|---|---|---|
-| Hepsi birden çalışır | 11–29 sn | 20–60 sn | 22–74 sn |
-| **Aynı anda 10 iş, gerisi sırada (öneri)** | **3–7 sn** | **14–25 sn** | **21–42 sn** |
+### Kabul
+1. 30 kişi aynı anda kod çalıştırınca sıraya girer, "sıradasın" yazısını görür ve sonuç alır. Yalnız beklemesi 2 dakikayı aşan "biraz sonra tekrar dene" iletisi alır.
+2. Koşu nasıl biterse bitsin sonraki mesaj kod çalıştırabilir; servis çöktüyse, sınır doluyken bile en geç 2 dakikada.
+3. Sohbetin önceki dosyaları sonraki mesajda yerindedir (sıkıştırılmış 25 MB'a kadar). Sohbet silinince dosyaları da silinir.
+4. Hiçbir kurum bütün yerleri tutamaz; başka kurumun dosyasına erişilemez.
 
-Bilgisayar o sırada başka işlerle de yüklüydü, sayılar oynak; kesin süre sunucuda ölçülecek. Otuz kişi tek kurumdaysa sınır 8'dir: o düzende son kişi 45–52 sn'de bitti. Açılış farkı ise açık: bugünkü diskli alan tek başına 6–8 sn, hazır alan 0,1 sn; 12 kişide en uzunu 27'ye karşı 9 sn.
+**Riskler**
+- **Sunucudaki kilidin nedeni kanıtlanmadı.** Bu iş kilidi kaldırır; alan açılışının kendisi bozuksa ayrı düzeltme gerekir. Sunucudan bekleniyor: kilit betiğinin çıktısı, `SANDBOX_K8S_MEM_LIMIT`, boş bellek.
+- **Model sınırı:** 30 kişi ağır iş yaparsa dakikada yaklaşık 5,4 milyon token eder, kurum sınırı 2 milyon. Bu iş onu değiştirmez; dolarsa cevaplar yavaşlar ya da hata verir.
+- Süreler yerelde ve oynak ölçüldü (10'lu sırada son kişi 21–42 sn); sunucuda yük denemesi geçmeden bitmiş sayılmaz.
 
-**Kabul**
-1. 30 kişi aynı anda kod çalıştırınca kimse hata almaz; bekleyen "sıradasın" yazısını görür.
-2. Koşu nasıl biterse bitsin (durdurma, hata, çökme) sonraki mesaj kod çalıştırabilir.
-3. Sohbetin önceki dosyaları sonraki mesajda yerindedir. Sohbet silinince dosyaları da silinir.
-4. Bir kurum bütün yerleri tutamaz; başka kurumun dosyasına erişilemez.
-
-**Değişen davranış:** saklanan sohbet dosyaları sıkıştırılmış 25 MB'ı aşamaz (bugün 100 MB); aşarsa son kaydedilen hâl kalır. Güncelleme günü açık sohbetlerin alanındaki eski dosyalar gelmez; indirme bağlantıları çalışır. 15 dakikayı aşan koşu artık yarıda dosya kaybetmez.
-**Riskli alan:** güvenlik ve veri. **Kapsam dışı:** internete çıkan kodu da hazır alandan açmak (bugünkü gibi daha yavaş açılır, aynı sıraya girer).
-
-**Soru 1 — Sayılar.** Kurumda aynı anda asistan koşusu 10'dan, açık alan 4'ten **30'a** çıksın mı? Kendi kuralımız bir seferde en çok iki kat diyor; bu bilinçli istisna olur. **Öneri:** evet, yoksa 30 kişi asistan sırasında beklemeye devam eder. Alternatif: varsayılanlar 20 ve 8 olur, 30 yalnız senin kurumuna yazılır.
-**Sunucudan gereken bilgi:** `SANDBOX_K8S_MEM_LIMIT` değeri ve boş bellek.
-
-**Adımlar:** 1 sınırlar ve depo yetkisi (platform-engineer, devops) → 2 dosya saklama ve sıra → 3 diskli yolun silinmesi (ikisi agent-engineer) → 4 sohbet silinince dosya silme (platform-engineer) → 5 küme ve yük denetimi (devops).
-**Risk:** süreler yerelde ve oynak ölçüldü; sunucudaki daha güçlü yalıtımda açılış daha yavaş (eski ölçüm 2,9 sn). Sunucuda aynı yük denemesi geçmeden bitmiş sayılmaz.
+**Riskli alan:** güvenlik, veri, dış API (tek yeni alan). **Kapsam dışı:** internete çıkan kodun hızlandırılması; güncelleme günü eski sohbet alanlarının taşınması.
+**Adımlar:** sınırlar ve depo yetkisi (platform-engineer, devops) → ekran (frontend-engineer) → sıra ve dosya saklama, sonra diskli yolun silinmesi (agent-engineer) → silme (platform-engineer) → küme ve yük denetimi (devops).
 
 ## Teknik ek
 
-### Bugün (ölçüldü, main 0cf66305)
-- **Kilit:** `AgentSandboxSessions._workspace` adı konuşmadan türeyen claim'i (`w-<konuşma>`) `Running` görünce reddeder. Sürüm 1'deki yedi yolun kaynağı bu paylaşılan ad.
-- **Asıl ilk sınır başka:** `agent_concurrency` 10, `agent_queue_wait_s` 60. 30 kişide 20 koşu kod aşamasına gelmeden asistan sırasında bekler; 60 sn'de `agent_busy` olabilir. `sandbox_concurrency` 4, dolunca beklemeden `sandbox_busy`.
-- **Araç süresi:** `run_code` genel 30 sn ile kesilir (`tool_middleware._reply`); açılış ve 60 sn'lik komut sınırı bunun içinde kalır.
-- **Yerel küme** (10 CPU, k3s + runc, sınır 6 GB; `_asistanlar/olch12.py`'nin türevi, geçici oturum):
+### Bugün (ölçüldü, main 0cf66305; IKK sandbox'a dokunmadı)
+- **Kilit:** `AgentSandboxSessions._workspace` adı konuşmadan türeyen claim'i `Running` görünce reddeder.
+- **Sınırlar:** `agent_concurrency` 10 (60 sn bekler); `sandbox_concurrency` 4, dolunca beklemeden `sandbox_busy`. Araç süresi 30 sn, açılış ve komut bunun içinde.
+- **Açılış hatası:** `k8s_cluster.py` `claim` 60 sn'de hazır olmayan alanı "sınır dolu" diye döner, günlük yazmaz.
+- **Depo:** yetkili önekte olmayan nesne `NoSuchKey` → `None`, yetkisiz önekte `AccessDenied` → `StorageError` (yerel RustFS'te denendi). Üç durum (var / yok / okunamadı) `hisar_core` değişmeden ayrılıyor.
+- **Ekran:** `live-answer.tsx` sırayı ve adımı yalnız metin yokken gösterir.
+- **Yerel küme** (10 CPU, k3s + runc; geçici oturum):
 
 | Aynı anda iş / hazır alan | Açılış ortanca | Üç komut ortanca | Bitiş ortanca | Son iş |
 |---|---|---|---|---|
@@ -67,126 +66,141 @@ Bilgisayar o sırada başka işlerle de yüklüydü, sayılar oynak; kesin süre
 | 100 MB | 5,2 | 413 | — | — |
 
   `sandbox-service` tek dosya sınırı 25 MB. Eski uygulamada (9ae0d6da) da öyleydi: 100 MB'lık sınır hiç çalışmamış.
-- **Bulgu:** eşzamanlı denemelerde iki kez istemci `ReadError` aldı (deneme betiğim teklif dosyalarını yükleyemediği için sayılmayan partilerde); aynı partilerin birinde bir açılış da hata aldı, metni kaydedilmedi. `ReadError` için olası neden boşta kalan bağlantının sunucuca kapatılması; doğrulanmadı. Adım 3'te nedeni bulunur.
+- **Bulgu:** eşzamanlı denemelerde iki kez istemci `ReadError` aldı (deneme betiğim teklif dosyalarını yükleyemediği için sayılmayan partilerde); aynı partilerin birinde bir açılış da hata aldı, metni kaydedilmedi. `ReadError` için olası neden boşta kalan bağlantının sunucuca kapatılması; doğrulanmadı. Adım 4'te nedeni aranır.
 - **Hazır alan bedeli:** kod çalıştırmış her kurumun havuzu süresiz açık kalır (yerelde 20 kurum, 20 pod); pod başına 12–36 MB.
 
-### 1. Neden diske geçilmişti, dönüşün bedeli
-M1 (ADR-065) kaydet / geri yükle ve süpürme kodunu bırakıp agent-sandbox'ın askısını kullanmak istedi. O gün yalnız tek açılış ölçüldü; diskli alanın havuzsuz kaldığı ve adı paylaştığı için kilitlediği görülmedi. Dönüşün bedeli: koşu başına yukarıdaki arşiv süresi, bir kova öneki, iki yetki satırı, süpürmeye bir satır, silme adımı.
+### Neden diske geçilmişti
+M1 (ADR-065) kendi kaydet / geri yükle kodunu bırakmak istedi; yalnız tek açılış ölçüldü. Dönüşün bedeli: koşu başına yukarıdaki arşiv süresi, bir kova öneki, silme ve süpürme satırları.
 
 ### Hazır çözüm notu
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
-| Hızlı açılış | agent-sandbox `SandboxWarmPool` | Var olan havuz. Diskli claim havuzlanmıyor (bizim şablonda `replicas` 0; disk konuşmaya özel) |
-| Dosyayı koşular arasında taşımak | (a) kalıcı disk + kira (sürüm 1); (b) kurumca ortak disk; (c) nesne deposu | (c): `S3Bucket`, kova, süpürme ve kiracı öneki hazır. (a) yavaş kalır; (b) sohbetler arası sınırı kaldırır |
-| Arşiv | GNU tar (imajda 1.35) | Alanın içinde paketlenir ve açılır; servislerimiz arşivi hiç açmaz |
-| Sıra | Kubernetes'in bekleyen pod'u; Kueue (yığında yok); `Gate` + `GateLease` | `Gate`: ilk gelen ilk girer, kopyalar arası ortak, çökünce 60 sn'de düşer. Bekleyen pod sıra vermez, süre dolunca hata olur |
-| Aktarım | SDK `files.read_to(max_bytes)`, `files.write(akış)` | Paket kaynağında var; base64 JSON yerine parça parça |
+| Hızlı açılış | agent-sandbox `SandboxWarmPool` | Var olan havuz (diskli şablonumuzun havuzu boştu) |
+| Dosyayı taşımak | kalıcı disk + kira; kurumca ortak disk; nesne deposu | Nesne deposu: `S3Bucket`, kova, süpürme hazır |
+| Arşiv | GNU tar (imajda 1.35) | Alanın içinde paketlenir ve açılır; servisler açmaz |
+| Sıra | bekleyen pod; Kueue (yığında yok); `Gate` + `GateLease` | `Gate`: ilk gelen ilk girer, çökünce 60 sn'de düşer |
+| Sahipsiz alan | SDK claim süresi + var olan `SandboxCluster.renew` | Kısa ömür + yaşam sinyali (§5); yeni mekanizma yok |
+| Aktarım | SDK `files.read_to(max_bytes)`, akışla `files.write` | Pakette var |
 
-### 2–6. Kararlar
+### Kararlar: alan ve sıra
 | Konu | Karar |
 |---|---|
-| Alan | Her oturum rastgele adlı, tek kullanımlık, havuzdan. `w-` adı, askı, sürdürme, disk şablonu ve alan sayısı kısıtı silinir. Kira ve devralma (sürüm 1) gerekmez |
-| Dosyanın yeri | `sandbox/workspaces/<kurum>/<konuşma>.tgz`; bugünkü gibi yalnız portal sohbeti, kök koşu. Açılışta geri yüklenir, önceki `output/` → `previous/`; `input/`, `skills/`, `.hisar/` saklanmaz |
-| Kaydetme anı | Koşu bitince (onayda durunca da), çıktılar teslim edildikten sonra. Tek nesne yazımı: ya yeni hâl ya eski hâl |
-| Koşu çökerse | O koşunun yeni dosyaları gider, önceki kayıt durur. Bugün alan 15 dakikada tümüyle siliniyordu |
-| Aynı sohbette iki koşu | İkisi de çalışır, hata yok. Kaydederken depodaki kayıt açılıştakinden farklıysa önce o alana eklenir (var olan dosyanın üstüne yazmadan), sonra birlikte kaydedilir: farklı adlı dosyalar birleşir, aynı adlıda son bitiren kazanır. İki kaydın milisaniyelerle çakışmasında son yazan kazanır |
-| Boyut | `sandbox_workspace_mb` = arşivin sıkıştırılmış boyutu, 100 → 25, üst sınır 25. Aşarsa eski kayıt kalır, günlüğe yazılır. Süreç başına aynı anda taşınan arşiv sınırlı (sandbox-service belleği 384 MB) |
-| Arşiv güvenliği | Arşivi kullanıcı kodu üretir, güvenilmez. Yalnız aynı konuşmanın alanında, yetkisiz kullanıcıyla açılır; anahtar istemciden değil koşu bağlamından. Denendi: `../` ve bağ üzerinden yazma reddedildi. Bomba alanın boyut ve süre sınırında kalır, alan boş açılır, koşu sürer |
-| **Sıra neyi sayar** | Açık alanı değil **çalışan işi**: yer yalnız açılış + komut sürerken tutulur. Model düşünürken ve onayda yer tutulmaz. Kapanışta kaydetme sıraya girmez |
-| Boşta kapatma | **Yapılmaz.** Boş alan 12–36 MB ve işlemcisiz; darboğaz çalışan iş. Zamanlayıcı, ara kaydetme ve yarış ekler. Kullanımda gerekli çıkarsa `held_ms` / `busy_ms` kaydıyla karar verilir |
-| Adalet | İki kapı: kurum (8), sonra platform (10); ikisi de geliş sırasıyla. Tek kurum en çok 8 yer tutar |
-| Bekleme süresi | `sandbox_queue_wait_s` 120. Kod araçlarının süre sınırı bekleme + açılış + komut payıdır (sunum aracındaki `timeout_for` emsali). Böylece 60 sn'lik komut sınırı da ilk kez geçerli olur |
-| Süre dolarsa | Bugünkü `sandbox_busy` iletisi harfiyen; modele giden yeni metin yok. "Başka bir çalıştırmada açık" iletisi silinir |
-| Ekran | Var olan `queued` olayı ve yazısı ("Şu an kurumunda çok kişi asistan kullanıyor; sıradasın …"); sıra gelince araç durumu yeniden yazılır. Ön yüz değişmez, maket gerekmez. Akışsız çağrı sessizce bekler |
-| 15 dakika | Süre her komutta yenilenir: süren koşunun alanı silinmez, sızan alan son komuttan 15 dakika sonra düşer |
-| Ağlı oturum | Kapsam dışı, havuzsuz. Belirteci claim yerine her komutla vermek havuzu açabilir; ayrı iş |
+| Alan | Rastgele adlı, tek kullanımlık, havuzdan; havuza dönmez. `w-` adı, askı, sürdürme, disk şablonu, alan sayısı kısıtı silinir |
+| Çalışma sırası | Yer yalnız açılış ve komut sürerken tutulur; model düşünürken, onayda ve kaydederken tutulmaz. Önce kurum, sonra platform kapısı; bırakma ters sırada. Platformu beklerken kurum yeri tazelenir; iptal, hata ya da süre dolmasında ikisi de bırakılır |
+| Adalet | Kurumun etkin payı `min(kurum değeri, platform toplamı − 1)`, en az 1. Kurumun açık alan sınırı platform tavanının yarısını aşamaz |
+| Açık alan dolu | Çağrı çalışma yerini bırakır (yoksa açık alanların komutları yer bulamaz), kısa aralıkla yeniden sıraya girip dener. Bu durumda geliş sırası kesin değildir. Platform tavanı dolunca da aynı |
+| Bekleme | `sandbox_queue_wait_s` 120, bir çağrının **bütün** beklemelerinin toplamı. Dolarsa bugünkü `sandbox_busy` iletisi harfiyen. Redis yoksa sırasız çalışılmaz, var olan hata döner |
+| Ömür | Kod oturumunun ömrü 90 sn; koşu yaşadıkça 15 sn'de bir yenilenir (`HEARTBEAT_S`). Tavan koşunun en uzun süresi. Tarayıcı oturumu bugünkü gibi (`sandbox_session_ttl_s`) |
+| Araç süresi | Kod araçlarında bekleme + açılış + komut (120 + 60 + 60 sn; `timeout_for`, sunum aracı emsali). `max_run_s`'e **bir** kod çağrısının farkı eklenir, turla çarpılmaz: 2.700 → 2.910 sn (çarpılsaydı 16.000'i aşardı). Bu tavanı aşan koşunun alanı düşer |
+| Bozuk açılış | Üst süre 60 sn; açılış çalışma yerini en çok 15 sn tutar, sonra yer bırakılır, komut için yeniden sıraya girilir. Hazır olmama ve claim hatası var olan "Kod çalıştırma ortamına ulaşılamadı" iletisiyle döner, alan bırakılır. Aynı koşuda ikinci başarısız açılıştan sonra yenisi denenmez |
+| Kapanış | Açılış koşuda tek uçuş; durdurulsa da sonucu beklenir. Kaydet + kapat iptalden bağımsız tamamlanır; kapatma hatası yutulmaz |
+| Kapı anahtarı | Koşu kapısından ayrı ad alanı; platform anahtarı kurum kimliğiyle çakışamaz. Kira tavanı açılış + komut payı. Kod sırası kendi hatası ve ölçümüyle, `agent_busy` ve asistan sırası ölçümüne karışmaz |
+| Boşta kapatma | Yapılmaz: boş alan 12–36 MB, kazancı karmaşıklığına değmez |
+| Ağlı oturum | Kapsam dışı, havuzsuz. Vekil belirteci 16. dakikada biter: alan yaşar, ağı kesilir (bilinen sınır) |
 
-**Sürüm 1'in yolları**
-| Yol | Sonuç |
+**Sıra yalnız adil paylaşımdır, güvenlik sınırı değil:** komuttan sonra arka planda süren süreç yer tutmaz. Kesin sınır pod kaynakları, açık alan sayısı ve `ResourceQuota`'dır. Platform tavanı iki servis kopyasında kısa süre bir iki alan aşılabilir.
+
+### Kararlar: dosyalar
+| Konu | Karar |
 |---|---|
-| 3 askı başarısız, 4 sürdürme yarıda | Yok olur |
-| 1 iki paralel ilk çağrı | Kilit olmaz ama iki alan açılırdı: açılış koşuda tek uçuş, sonraki çağrı ona katılır |
-| 2 claim sonrası hata | Claim adıyla bırakılır |
-| 5, 6 açılırken durdurma ya da süre dolması | Süren açılışın sonucu beklenir, alan kapatılır |
-| 7 kapanışın kesilmesi | Kaydet + kapat iptalden bağımsız tamamlanır (`gate_queue` ayrı görev deseni); akışsız istekte de |
-| Süreç çöker | Alan en geç 15 dakikada düşer; kimseyi kilitlemez, yalnız bir açık alan sayılır |
-
-### 3. Kapasite ve önerilen varsayılanlar
-| Kısıt | Bugün → öneri | Dayanak |
-|---|---|---|
-| `agent_concurrency` | 10 → 30 | 30 kişi koşuya girebilsin. Modelin 30 koşudaki hızı ölçülmedi |
-| `sandbox_concurrency` (açık alan) | 4 → 30 | boş alan ucuz |
-| `sandbox_active_per_tenant` (yeni) | 8 | adalet |
-| `sandbox_active_total` (yeni, platform) | 10 | komutlar 30'luya göre en az 4 kat hızlı, en kötü bellek 30 GB yerine 10 GB; sunucuda 16 sanal işlemci başka servislerle paylaşılıyor |
-| `sandbox_queue_wait_s` (yeni) | 120 | ölçülen en geç bitiş 74 sn; gVisor payı |
-| `SANDBOX_WARM_POOL` | 1 kalır | 4'ün toplam süreye yararı görülmedi, her kurumda sürekli boş pod demek; sunucu ölçümünde yeniden bakılır |
-| `sandbox_memory_mb` | 1024 kalır | teklif işi ≤ 134 MB; büyük Excel ölçülmedi, düşürmek kanıtsız |
-| `sandbox_workspaces_per_tenant` | kaldırılır | disk yok |
-| Platform açık alan tavanı (sandbox-service ayarı, öteki tavanların yanında) | 60 | düğüm 110 pod |
-| `SANDBOX_K8S_MEM_LIMIT` | 6 GB yeter, 8 GB önerilir | aşağıda |
-
-**Bellek hesabı (30 kişi):** küme 1,4 + çalışan 10 × 0,134 + boşta 20 × 0,036 ≈ 3,5 GB; ölçülen tepe 3,0. gVisor payı ölçülmedi. En kötü hâl (10 iş birden 1 GB) 11 GB eder ve sığmaz; bugün de öyle. O durumda önce kullanıcı alanları düşer, yönetici parçalar korunur (ADR-065 önceliği).
-
-### 7. Geçiş ve geri dönüş
-- Eski `w-` alanları süreleri dolunca (en çok `sandbox_workspace_ttl_min`, 24 saat) denetleyicice silinir; içerikleri taşınmaz. Açık alan sayımına girmezler, yoksa kurumun sınırını 24 saat doldururlardı.
-- Dağıtım sırasında eski agent-service'in gönderdiği `workspace` alanı yok sayılır, geçici alan açılır. Göç yok.
-- Geri dönüş: eski sürüm boş diskle başlar; `workspaces/` nesnelerini eski süpürücü silmediği için önek elle silinir (devops notu, docs/08).
+| Yer | `sandbox/workspaces/<kurum>/<konuşma>.tgz`, tek işlevde `UUID`'lerden kurulur; `FileStore` kimlik alır, hazır anahtar almaz. Yalnız portal sohbeti, kök koşu |
+| Kaydetme | Koşu bitince ya da onayda durunca, çıktı tesliminden sonra. Önce depo yeniden okunur: açılıştakiyle içerik özeti aynıysa yazılır; farklıysa eski dosyaların üstüne yazmadan birleştirilip yazılır (aynı adda son bitiren kazanır); **açılışta varken şimdi yoksa** sohbet silinmiştir, yazılmaz |
+| Eski kayıt açılamadı | Okunamayan, bozuk ya da alana sığmayan arşivde tek kural: alan atılıp temizi açılır, koşu boş sürer, **bu koşu kaydetmez**. Eski kayıt korunur; gerçekten bozuksa saklama süresi sonunda silinir ve sohbet yeniden kaydetmeye başlar. Kaydederken okunamazsa da yazılmaz |
+| Boyut | `sandbox_workspace_mb` sıkıştırılmış, 100 → 25; `BOUNDS` üst sınırı 25, kayıtlı eski değer okurken kısılır. Aşan alan yazılmaz, eski kayıt kalır; kişiye bildirilmez, günlükte görünür (bilinen sınır) |
+| Saklama | `sandbox_workspace_ttl_min` `BOUNDS` 60–1.440, okurken de kısılır: "en çok 24 saat" sözü kurum ayarıyla bozulmaz. Süre son yazımdan sayılır |
+| Arşiv güvenliği | Arşivi kullanıcı kodu üretir, güvenilmez. Mutlak yollu `tar`, sabit argv, kabuksuz, `TAR_OPTIONS`'suz, `-P`'siz, sahiplik uygulanmaz. `input/`, `skills/`, `.hisar/` paketlerken **ve** açarken dışlanır; platform dosyaları sonra yazılır. Geçici ad rastgele, ayrı kısa süre sınırı. Alan kökünün kendisi arşive girmez (ölçümde kök yüzünden `tar` 2 döndü) |
+| Arşiv ucu | Var olan servis ve iş belirteci, `same_tenant`, oturum kimliği. Gövde akışta sayılarak 25 MB'ta kesilir; bildirilen boyuta güvenilmez. Eşzamanlı aktarım sınırlı ve süreli. `get_file` de `max_bytes` ile okur |
 
 ### Yetki, silme, günlük
-- **Kova:** `agent-files` `workspaces/*` oku ve yaz; `portal-files` yalnız sil; süpürücü değişmez. Kümeye depo yetkisi verilmez. sandbox-service'in `sandboxes` üzerindeki `patch` yetkisi kalkar.
-- **Silme:** sohbet, bütün sohbetler, proje, asistan ve kişi silinince silinen sohbetlerin arşivi de. Silinemezse ya da koşu sonradan yazarsa süpürücü 24 saatte alır (5 dakikada bir koşar).
-- **Olaylar (içerik, dosya adı, kimlik yok):** `sandbox.opened` + `open_ms`, `pooled`; `agent.code_queue` `waited_ms`, `result`, `scope` (kurum / platform); `agent.sandbox_closed` `held_ms`, `busy_ms`; `agent.workspace_saved` `bytes`, `ms`, `merged`; `agent.workspace_save_failed`, `agent.workspace_restore_failed`, `agent.sandbox_close_failed` `code`. Sandbox panosuna sıra ve bekleme.
+- **Kova:** `agent-files` `workspaces/*` yalnız Get ve Put; `portal-files` yalnız Delete; süpürücü değişmez. Kümeye depo yetkisi yok. `sandboxes` üzerindeki yalnız `patch` kalkar, askı kodunu kullanan sürüm durduktan sonra.
+- **Silme:** sohbet, bütün sohbetler, proje, asistan ve koleksiyon silinince kimlikler silen ifadeden alınır, nesne işlemden sonra silinir; hata sayılır. Süren koşunun kalıntısını süpürücü alır. `_purge` sonucunun DBOS'taki eski biçimi de okunur.
+- **Kişi (soru 2):** öneride yalnız süpürücü. Alternatif seçilirse anahtar `<kurum>/<kişi>/<konuşma>` olur, `portal-files` yalnız bu önekte List alır, `on_user_removed` önekle siler (sohbet resmi deseni); öteki kararlar değişmez, ADR-053 ekindeki yol ve kişi cümlesi buna göre yazılır.
+- **Kurum:** süpürücü yalnız `tenant_ids()` içindekileri gezer; satırı silinen kurumun öneki elle temizlenir (docs/08, bugünkü öneklerle aynı).
+- **Yedek:** `backup.sh` bütün kovaları alır; silinen dosya `BACKUP_KEEP` boyunca yedekte kalır (docs/02 silme tablosu).
+- **Olaylar:** `sandbox.opened` (`open_ms`, `pooled`), `sandbox.open_failed` (`reason`, `open_ms`), `agent.code_queue` (`waited_ms`, `result`, `scope`), `agent.sandbox_closed` (`held_ms`, `busy_ms`), `agent.sandbox_close_failed`, `agent.workspace_saved` (`bytes`, `ms`, `merged`), `agent.workspace_save_failed`, `agent.workspace_restore_failed` (`code`). Konuşma kimliği, anahtar, dosya adı, `tar` çıktısı ve sandbox hata metni yazılmaz.
 
-### Sözleşme ve etki haritası
+### Ekran ve olay
+- `queued` olayına isteğe bağlı `reason: "code"`; yoksa bugünkü anlam. `position: 0` = sıra geldi, yazı kalkar. Alan harness → `agent_client.py` → `chat_io.py` → ön yüz boyunca taşınır; Agent Protocol `custom` olayında da görünür (docs/03, `public-api-engineer` onayı).
+- `live-answer.tsx`: metin varken kod sırası metnin altında, yokken bugünkü yerinde. Asistan sırasının yazısı değişmez. Ek davranış (soru 1): metinden sonra adım sürüyorsa adım adı aynı satırda; yeni metin gelince kalkar.
+- Gömülü pencerenin yazısı değişmez, zaten genel ("Şu an yoğun; sıradasın"); `embed.py` 0'ı iletmez. Orada cevap metni başladıktan sonra sıra görünmez (bilinen sınır).
+- Modele giden metin eklenmez; "başka bir çalıştırmada açık" iletisi silinir.
+
+### Kapasite ve önerilen varsayılanlar
+| Kısıt | Bugün → öneri | Dayanak |
+|---|---|---|
+| `agent_concurrency` | 10 → 30 | sürüm 2'de onaylandı; iki kat kuralının istisnası (ADR-087 eki) |
+| `sandbox_concurrency` (açık alan) | 4 → 36 | 30 kök koşu + 6 pay (alt asistan, tarayıcı); aynı istisna |
+| `sandbox_active_per_tenant` (yeni) | 8 | adalet |
+| `sandbox_active_total` (yeni, `_GLOBAL`) | 10 | komutlar 30'luya göre en az 4 kat hızlı, en kötü bellek 10 GB |
+| `sandbox_queue_wait_s` (yeni) | 120 | ölçülen en geç bitiş 74 sn |
+| `sandbox_workspace_mb` | 100 → 25 | tek dosya sınırı |
+| Platform açık alan tavanı (sandbox-service ayarı) | 72 | düğüm 110 pod: 72 + 7 sistem, kalan 31 kurum başına hazır alana |
+| `SANDBOX_WARM_POOL`, `sandbox_memory_mb` | 1 ve 1024 kalır | 4 hazır alanın yararı görülmedi; büyük Excel ölçülmedi |
+| `sandbox_workspaces_per_tenant` | kaldırılır | disk yok |
+| `SANDBOX_K8S_MEM_LIMIT` | 6 GB yeter, 8 GB önerilir | 1,4 + 10 × 0,134 + 26 × 0,036 ≈ 3,7 GB; gVisor payı ölçülmedi. 10 iş birden 1 GB kullanırsa sığmaz (bugün de) |
+
+### Geçiş ve geri dönüş
+Eski `w-` alanları en çok 24 saatte denetleyicice silinir, içerikleri taşınmaz, açık alan sayımına girmez. Eski agent-service'in `workspace` alanı yok sayılır. Göç yok. Geri dönüşte eski sürüm boş diskle başlar; `workspaces/` nesneleri elle silinir (docs/08).
+
+### Etki haritası
 | Ad | Değişiklik ve tüketici | Adım |
 |---|---|---|
-| Kısıtlar | 3 yeni, 1 kalkan (kullanan kod bitince), 3 değer; `catalog.py`, `limits.toml`, docs/11, `test_limits_defaults.py`; kaldırılan anahtarın kayıtlı kurum değeri uygulamada ölçülür | 1, 3 |
-| `FileStore` (harness) | + arşiv oku / yaz; `S3FileStore` ve sahtesi | 2 |
-| `Gate` | sözleşme aynı; `RedisGate` anahtarına ad alanı (Redis yetkisi `gate:*` yeter), `test_gate.py` | 2 |
-| `CodeTools`, `ToolSetup`, `toolbox.timeout_for`, `run_graph.close_sessions`, `max_run_s` | sıra, tek uçuş, kaydet / yükle; `test_agent_runner.py`, `test_general_portal.py`, `test_browser_tools.py`; `evals` ve runs-worker aynı bileşim | 2 |
-| `SandboxObjectSweep` | + `workspaces/`; `test_object_sweep.py` | 2 |
-| `Sandboxes.open`, `WorkspaceSpec`, `SandboxSession.persistent` | önce harness bırakır (2), sonra silinir (3); `HttpSandboxes`, `api/sessions.py`, `AgentSandboxSessions`, sahteler, `test_sandboxes.py`, `test_agent_sandbox.py` | 2, 3 |
-| `Sandboxes` arşiv aktarımı (yeni) | iç API; istek boyutu sınırlı | 2 |
-| `SandboxCluster.suspend / resume` | silinir; `state`, `renew`, `annotations` tarayıcı için kalır | 3 |
-| `SandboxFiles` | + sohbet arşivlerini sil; `conversations`, `projects`, `workflows/events.py`, portal bağlaması | 4 |
-| `infra` | kova ilkeleri, `hisar-base.yaml`, `k8s_workspace_check.py`, Makefile'daki disk (PVC) denetimi, pano | 1, 5 |
-| Dış API | alan değişmez; docs/03 `queued` açıklamasına kod sırası eklenir | 2 |
-
-**Kod miktarı:** sandbox modülünden kabaca 130 satır (disk, askı, sürdürme, ölçüm) kalkar; sıra ve arşiv buna yakın ekler. Net büyük azalma beklenmiyor; kazanç, paylaşılan durumun kalkması. Teslimde sayılır.
+| Kısıtlar | `catalog.py` (`_GLOBAL`, `BOUNDS`), `limits.toml`, docs/11 (tablo ve kapasite planı), `test_limits_defaults.py`; kurumlarda kayıtlı eski değerler ölçülür | 1, 4 |
+| Kısıt adları | `lib/limits/labels.ts`, `tenant-limits.tsx` › `CAPACITY` | 2 |
+| `queued` | `api-client.ts`, `lib/chat/{api,types}.ts`, `use-chat-run.ts`, `live-answer.tsx` ve testleri; çalışma paneli (`chat-conversation.tsx`) aynı değeri alır | 2 |
+| `queued` (sunucu) | `agent_runner.py`, `agent_client.py`, `chat_io.py`; `embed.py` alanı taşımaz, 0'ı eler (danışılan `public-api-engineer`) | 3, 5 |
+| `FileStore`, `Gate`, `CodeTools`, `ToolSetup`, `toolbox.timeout_for`, `run_graph.close_sessions`, `max_run_s` | Harness testleri, `test_gate.py`; `evals` ve runs-worker aynı bileşim. `agent_runner.py` (398) ve `tool_middleware.py` (390) 400 satır sınırında: yeni kod ayrı dosyada | 3 |
+| `Sandboxes` | + arşiv aktarımı ve ömür yenileme (adım 3); `workspace` / `persistent` önce kullanımdan çıkar (3), sonra silinir (4); `HttpSandboxes`, `api/sessions.py`, sahteler, `test_sandboxes.py`, `test_agent_sandbox.py` | 3, 4 |
+| `SandboxObjectSweep` | + `workspaces/`; `test_object_sweep.py` | 3 |
+| `SandboxCluster.suspend / resume` | silinir; `state`, `renew`, `annotations` kalır | 4 |
+| `SandboxFiles` | + sohbet arşivlerini sil; `conversations`, `projects`, `workflows/events.py` | 5 |
+| `infra` | kova ilkeleri, `hisar-base.yaml`, `k8s_workspace_check.py`, Makefile, pano | 1, 6 |
+| ANAYASA §16 `SandboxCluster` satırı | "kalıcı alanın çalıştırma içi sınırı" sözü eskir; yönetici TL'ye ayrıca sorar | — |
 
 ### Adımlar
-1. **platform-engineer** (`catalog.py`, docs/11), **devops** (`limits.toml`, kova ilkeleri).
-2. **agent-engineer** (harness, sandbox arşiv ucu ve süpürme, docs/07, docs/03 satırı; danışılan `public-api-engineer`). Birim + sözleşme.
-3. **agent-engineer** (sandbox: diskli yolun silinmesi, platform açık alan tavanı, süre yenileme, `ReadError` nedeni, kalkan kısıt; docs/02, ADR ekleri). Birim + sözleşme.
-4. **platform-engineer** (conversations silme yolları). Birim + sözleşme.
-5. **devops** (küme denetimi, yük denemesi, yetki daraltma, pano, docs/08).
+1. **platform-engineer** (kısıtlar, docs/11), **devops** (`limits.toml`, kova ilkeleri; izinli ve reddedilen işlemler gerçek depoda denenir).
+2. **frontend-engineer** (ekran, kısıt adları, docs/10). Kaynaktan önce gider; `reason` gelmezse bugünkü davranış.
+3. **agent-engineer** (sıra, dosya saklama, ömür, açılış hatası, arşiv ucu, süpürme; docs/03, docs/07).
+4. **agent-engineer** (diskli yolun ve kalkan kısıtın silinmesi, platform tavanı, `ReadError` nedeni; docs/02, ADR ekleri).
+5. **platform-engineer** (sohbet silme yolları, `queued` alanının taşınması ve `embed.py`; docs/02 silme tablosu).
+6. **devops** (küme denetimi, yük ve çökme denemesi, yetki daraltma, pano, docs/08).
 
-`security` danışılan ve veto: 1, 2, 3, 5. Adım 3 ve 5 aynı itişte gider (denetim betiği diskli yolu sınıyor).
+`security` danışılan ve veto: 1, 3, 4, 5, 6. `public-api-engineer`: 3 (onay), 5 (`embed.py`). Adım 4 ve 6 aynı itişte. Testler birim + sözleşme.
 
 ### Doğrulama
-- **Kırmızıdan yeşile:** yedi yolun her biri: sonraki mesaj çalışır **ve** açık alan kalmaz.
-- **Birim / sözleşme:** kaydet-yükle turu; iki koşunun birleşmesi; aşan arşivde eski kayıt; bozuk arşivde boş alanla devam; başka kurumun anahtarı okunmaz; kötü arşiv (`..`, bağ, bomba); sıra düzeni, iki kapı, bir kurumun 8'i aşamaması; model düşünürken yer tutulmaması; süre dolunca bugünkü ileti; iptalde yerin bırakılması; eski `w-` alanlarının sayılmaması; her silme yolunun arşivi silmesi; günlükte içerik olmaması.
-- **Gerçek küme (yerel):** `make sandbox-check` (kaçış, ağ, yeni dosya turu) ve 30 iş × 3 koşu: 0 hata, sonda açık alan 0; süreler kaydedilir (makine yükü oynattığı için yerelde eşik yok). Çökme denemesi: agent-service koşu ortasında yeniden başlatılır, aynı sohbet yeniden çalışır.
-- **Sunucu (TL):** aynı yük denemesi gVisor ile; son iş ≤ 60 sn; `sandbox_active_total`, kurum payı ve havuz bu ölçümle kesinleşir.
+- **Kırmızıdan yeşile:** sürüm 1'deki yedi yolun her biri: iki paralel ilk çağrı, claim sonrası hata, askı, yarım sürdürme, açılırken durdurma, araç süresinin dolması, kesilen kapanış. Sonraki mesaj çalışır **ve** açık alan kalmaz.
+- **Sıra:** geliş düzeni; kurum payı kurum değeri yükseltilse de toplamı dolduramaz; açık alan doluyken bekleyip açılma; bekleyenin açık alanların komutunu engellememesi; toplam 120 sn; her çıkışta yerlerin bırakılması; Redis yokken hata.
+- **Açılış:** hiç hazır olmayan alan doğru ileti ve `sandbox.open_failed` verir; 10 bozuk açılış başka koşunun komutunu 15 sn'den uzun bekletmez.
+- **Dosya:** kaydet / yükle; birleşme; üç okuma durumu; okunamayan, bozuk ve sığmayan arşivde eski kaydın değişmemesi; silinen sohbete geri yazmama; A kurumunun B'ye erişememesi; kötü arşiv (`..`, bağ, bomba, FIFO, ekilmiş `skills/`).
+- **Silme:** sohbet, toplu, proje, asistan, koleksiyon ayrı ayrı; kişi için süpürücü süresi (ya da seçilirse önekle silme). **Günlük:** ayırt edici dosya adı hiçbir alanda geçmez.
+- **Ekran (vitest):** metin varken ve yokken kod sırası; asistan sırası yazısının aynı kalması; sıra gelince kalkması; adım satırı. Tarayıcıda geniş ve dar ekran.
+- **Gerçek küme (yerel):** `make sandbox-check`; 30 iş × 3 koşu 0 hata, sonda açık alan 0 (süre yalnız kaydedilir); **36 açık alan doluyken** agent-service öldürülür, yeni mesaj 2 dakikada çalışır; ikinci oturum birincinin dosya ve sürecini görmez; komut sonrası arka plan süreci denenir, sonucu ADR-065 ekine yazılır.
+- **Sunucu (TL):** hazır alanın açıldığı ayrıca ölçülür; aynı yük denemesi gVisor ile, son iş ≤ 60 sn. Sıra payları ve havuz bununla kesinleşir.
 - Sonda tek tam koşu ve teslim kapısı.
 
 ### İzleme
 | İstek | Madde |
 |---|---|
-| "30 tane sandbox mu açıyorsun" | Sıra; kapasite tablosu |
-| "iyi bir çözüm bul" / makul süre | Havuz, ölçüm, kabul 1 |
-| Kilit sınıfı kalmasın | Kabul 2; yollar tablosu |
-| 15 dakikada dosya kaybı | 15 dakika, koşu çökerse |
-| Kurumlar arası adalet ve sınır | Kabul 4; adalet, arşiv güvenliği |
+| "30 tane sandbox mu açıyorsun" | Çalışma sırası, kapasite |
+| "iyi bir çözüm bul" | Kabul 1, 2; havuz, ölçüm |
+| Tasarım kapısı bulgu 1, 2, 3 | Açık alan dolu ve ömür; Ekran ve olay; Kişi (soru 2) |
+| Kapının 10 küçük eksiği | Bozuk açılış; Eski kayıt açılamadı; Ağlı oturum; Araç süresi; Kapı anahtarı; `_purge`; depo ölçümü; kısıt adları; Boyut; Arşiv güvenliği |
+| `security` koşul 1–13 | Kişi; Silme; Saklama ve yedek; Yer; Kova; Kaydetme; Arşiv güvenliği; Arşiv ucu; Adalet; Çalışma sırası ve kapı anahtarı; Kapanış ve gerçek küme; Olaylar; `patch` |
 
 ## Ekler — ADR metni (harfiyen; TL onayıyla yazılır)
 
 **ADR-053'e:**
 
-> **Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 2).** Madde 4 ilk hâline döner: konuşmanın çalışma alanı nesne deposunda, `sandbox/workspaces/<kurum>/<konuşma>.tgz`. M1 ekindeki kalıcı disk yolu kalktı. Farklar: `sandbox_workspace_mb` sıkıştırılmış arşivin sınırıdır (en çok 25 MB) ve aşan alanda son kayıt korunur; arşiv yalnız aynı konuşmanın sandbox'ında açılır, servisler açmaz; aynı konuşmada iki koşu birbirini engellemez, kayıtlar birleşir ve aynı adlı dosyada son bitiren kazanır; konuşma silinince arşiv de silinir, kalanı süpürücü `sandbox_workspace_ttl_min` sonunda siler.
+> **Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 3).** Madde 4 ilk hâline döner: konuşmanın çalışma alanı nesne deposunda, `sandbox/workspaces/<kurum>/<konuşma>.tgz`. M1 ekindeki kalıcı disk yolu kalktı. Farklar: `sandbox_workspace_mb` sıkıştırılmış arşivin sınırıdır (en çok 25 MB), aşan alan yazılmaz ve son kayıt korunur; arşiv yalnız aynı konuşmanın sandbox'ında açılır, servisler açmaz; okunamayan ya da açılamayan kaydın üstüne o koşu yazmaz; aynı konuşmada iki koşu birbirini engellemez, kayıtlar birleşir ve aynı adlı dosyada son bitiren kazanır. **Silme:** konuşma silinince arşiv de silinir; kişi kurumdan çıkarılınca ve silme anında süren koşudan kalanı süpürücü siler (`sandbox_workspace_ttl_min`, en çok 24 saat, son yazımdan sayılır). Silinen arşiv nesne deposu yedeğinde `BACKUP_KEEP` süresince kalır.
 
 **ADR-065'e:**
 
-> **Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 2).** "Kalıcı çalışma alanı" maddesi yürürlükten kalktı: konuşma başına claim, kalıcı disk, askıya alma / sürdürme ve `sandbox_workspaces_per_tenant` yok. Neden: diskli claim hazır havuzdan açılamıyor (yerelde 12 eşzamanlı açılış 9–27 sn) ve adı koşular arasında paylaşıldığı için yarım kalan koşu konuşmayı kilitliyordu. Kural: **oturum adı koşular arasında paylaşılmaz; oturum tek kullanımlıktır, kalıcı durum sandbox'ta tutulmaz.** İstisna: konuşmaya bağlı tarayıcı oturumu (ADR-078). Kapasite çalışan işle sınırlanır, açık oturumla değil: kod çağrısı açılış ve komut süresince önce kurumun, sonra platformun kapısından yer alır (`Gate`, ADR-087), dolu kapıda sırada bekler. "Kalıcı alan çalıştırma içinde sınırsız" riski kapandı: `/workspace` boyut sınırlı bellektedir.
+> **Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 3).** "Kalıcı çalışma alanı" maddesi yürürlükten kalktı: konuşma başına claim, kalıcı disk, askıya alma / sürdürme ve `sandbox_workspaces_per_tenant` yok. Neden: bizim diskli şablonumuzun hazır havuzu yoktu, askıdan dönen alan da havuzdan açılamaz (yerelde 12 eşzamanlı açılış 9–27 sn); ad koşular arasında paylaşıldığı için yarım kalan koşu konuşmayı kilitliyordu. Kural: **oturum adı koşular arasında paylaşılmaz; oturum tek kullanımlıktır, kalıcı durum sandbox'ta tutulmaz.** İstisna: konuşmaya bağlı tarayıcı oturumu (ADR-078). Kod oturumunun ömrü kısadır ve koşu yaşadıkça yenilenir; sahipsiz kalan en geç 90 saniyede düşer. Kod çağrısı açılış ve komut süresince önce kurumun, sonra platformun kapısından yer alır (`Gate`, ADR-087); kapı ya da açık alan sınırı doluysa süreli bekler. Bu sıra adil paylaşım içindir; güvenlik sınırı pod kaynakları, açık alan sayısı ve `ResourceQuota`'dır. "Kalıcı alan çalıştırma içinde sınırsız" riski kapandı: `/workspace` boyut sınırlı bellektedir.
 >
 > **Reddedilenler.** Kalıcı diski kira ve devralmayla korumak (kilidi yönetir, yavaşlığı çözmez); kurumca ortak disk (konuşmalar arası sınır kalkar); bütün oturumları aynı anda çalıştırmak (yerelde 30 işte komutlar 10'lu sıraya göre en az 4 kat yavaş); model düşünürken oturumu kaydedip kapatmak (boş oturum 12–36 MB, karmaşıklığına değmez).
+
+**ADR-087'ye:**
+
+> **Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 3).** Madde 4'teki iki değer değişti: `agent_concurrency` 10 → 30, `sandbox_concurrency` 4 → 36 (30 kök koşu ile alt asistan ve tarayıcı payı). Bu, "tek seferde en çok iki kat" kuralının (docs/11 › Gevşetme süreci) TL onaylı, tek seferlik istisnasıdır; dayanak 30 eşzamanlı kod işinin yerel küme ölçümüdür, sunucu yük denemesiyle kesinleşir. Aynı kapı kod çalıştırma için ayrı anahtarlarla da kullanılır: `sandbox_active_per_tenant` 8, platformda `sandbox_active_total` 10, `sandbox_queue_wait_s` 120. `team_tpm` değişmedi: 30 ağır koşu bu sınırı aşabilir, artırmak ayrı karardır.
+
+**docs/11 › Kapasite planı:** hedef "kurum başına 30 kullanıcı aynı anda (kod çalıştırma dahil)" olur; `agent_concurrency` 30, `sandbox_concurrency` 36 ve üç yeni kısıt yazılır; "`team_tpm` 2.000.000, dakikada yaklaşık 11 ağır koşuya yeter" ve "modelin 30 eşzamanlı koşudaki hızı ölçülmedi" notları eklenir.
