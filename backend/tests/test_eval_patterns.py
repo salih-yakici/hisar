@@ -395,7 +395,7 @@ async def test_general_bench_takes_the_product_skills_and_the_base_has_none():
     from modules.studio.contract import RetrievalMode, SkillKind
 
     skills = engine_bench.platform_skills()
-    assert skills["chart"].kind == SkillKind.FORMAT and skills["presentation"].kind == SkillKind.TASK
+    assert skills["chart"].kind == skills["presentation"].kind == SkillKind.TASK
     assert set(engine_bench.SKILLS) == {"research", "calculation", "record"}
     limits = EVALS.parent / "infra" / "limits.toml"
     async with httpx.AsyncClient(base_url="http://dry-run") as http:
@@ -411,9 +411,9 @@ async def test_general_bench_takes_the_product_skills_and_the_base_has_none():
 
 async def test_dry_run_shows_chart_presentation_and_read_skill_when_the_definition_selects_them():
     """GY 9b: genel sohbet tanımı `chart` ve `presentation`'ı seçer (ürünün tanımı ve skill'leri; `charts` /
-    `presentations` açık, kurum sunum izni `limits.toml`'dan); kuru koşu biçim skill'ini, görev skill'ini, modele giden
-    `read_skill`'i ve `create_presentation` bilgi satırını basar; profil denetimi geçer. Tabanda skill ya da
-    `read_skill`'siz görev skill'i hata."""
+    `presentations` açık, kurum sunum izni `limits.toml`'dan). İkisi de görev skill'idir (GRF): kuru koşu biçim skill'i olmadığını, iki
+    görev skill'ini, modele giden `read_skill`'i ve `create_presentation` bilgi satırını basar; profil denetimi geçer.
+    Tabanda skill ya da `read_skill`'siz görev skill'i hata."""
     import engine_bench
 
     from modules.studio.contract import RetrievalMode
@@ -421,11 +421,11 @@ async def test_dry_run_shows_chart_presentation_and_read_skill_when_the_definiti
     limits = EVALS.parent / "infra" / "limits.toml"
     d = await engine_bench.model_tools(limits, "", RetrievalMode.AUTO, web=False,
                                        profile=engine_bench.GeneralProfile(True, ALL_ON))
-    assert (d["format_skills"], d["task_skills"]) == (["chart"], ["presentation"])
+    assert (d["format_skills"], d["task_skills"]) == ([], ["chart", "presentation"])
     assert "read_skill" in d["model_tools"] and "create_presentation" not in d["model_tools"]
     retrieval = _retrieval()
     lines = retrieval.skill_lines("general", d)
-    assert lines[0] == "  Skill general: biçim chart; görev presentation; read_skill modele gidiyor."
+    assert lines[0] == "  Skill general: biçim yok; görev chart, presentation; read_skill modele gidiyor."
     assert "create_presentation tanımda, modele gitmiyor" in lines[1]
     spec = retrieval.load_set()
     base = {**d, "hisar_channel": "eval", "tools": ["calculate"]}
@@ -435,6 +435,17 @@ async def test_dry_run_shows_chart_presentation_and_read_skill_when_the_definiti
                                                  "general_base": base})
     assert any("read_skill modele gitmiyor" in p for p in problems)
     assert any("tabanda skill var" in p for p in problems)
+
+
+def test_skill_view_finds_the_format_skill_written_into_the_instructions():
+    """Biçim skill'i ürünün derlediği talimattan tanınır; seçilmeyen biçim ve görev skill'i (dizinde) biçim sayılmaz."""
+    import engine_bench
+
+    from modules.studio.contract import Definition, compose_system_prompt, select
+
+    skills, picked = engine_bench.platform_skills(), ("short-answer", "chart")
+    prompt = compose_system_prompt(Definition("strong", "Sen asistansın.", (), skills=picked), skills)
+    assert engine_bench.skill_view(prompt, select(picked, skills).tasks, skills) == (["short-answer"], ["chart"])
 
 
 def _grow(name, kind, n=1, **kw):
