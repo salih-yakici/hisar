@@ -323,20 +323,37 @@ NESTED = {
 }
 
 
+async def nested(kind, code_gates, **limits):
+    """İç içe koşunun kod çağrısı sırada; ana akışın ham metni."""
+    boss, script = NESTED[kind]
+    store = Store(StoredAssistant("hesap", "Hesap", Definition("medium", "Hesapla.", (), 0.1, code_exec=True), ()),
+                  StoredAssistant("yonetici", "Yönetici", boss, ()))
+    runner = AgentRunner(ScriptedModel(*script, answer("Sonuç 42.")),
+                         code_limits(delegates_per_assistant=3, **limits), Search(), Library(), ConcurrencyGate(), store,
+                         {"hesapla": CODE_SKILL}, model_context=lambda role: 16384, sandbox=code_sandbox(),
+                         files=FakeFiles(), code_gates=code_gates)
+    out = await runner.handle(PORTAL_USER, body(model="assistant:yonetici", stream=True))
+    return b"".join([c async for c in out.chunks]).decode()
+
+
 @pytest.mark.parametrize("kind", NESTED)
 async def test_nested_runs_wait_shows_on_the_main_stream(kind):
     """İç içe grafiğin kendi yazıcısı ana akışa ulaşmaz (LangGraph `subgraphs` kapalı): bildirim kökünkü, tek."""
-    boss, script = NESTED[kind]
     code_gates = gates()
     await full_then_freed(code_gates)
-    store = Store(StoredAssistant("hesap", "Hesap", Definition("medium", "Hesapla.", (), 0.1, code_exec=True), ()),
-                  StoredAssistant("yonetici", "Yönetici", boss, ()))
-    runner = AgentRunner(ScriptedModel(*script, answer("Sonuç 42.")), code_limits(delegates_per_assistant=3), Search(),
-                         Library(), ConcurrencyGate(), store, {"hesapla": CODE_SKILL}, model_context=lambda role: 16384,
-                         sandbox=code_sandbox(), files=FakeFiles(), code_gates=code_gates)
-    out = await runner.handle(PORTAL_USER, body(model="assistant:yonetici", stream=True))
-    raw = b"".join([c async for c in out.chunks]).decode()
-    assert [e["position"] for e in queued_in(raw)] == [1, 0]
+    assert [e["position"] for e in queued_in(await nested(kind, code_gates))] == [1, 0]
+
+
+@pytest.mark.parametrize("kind", NESTED)
+async def test_nested_runs_expired_wait_sends_no_zero_and_fails_the_code_step(kind):
+    code_gates = gates()
+    for _ in range(2):
+        await code_gates.tenant.enter(TENANT, 2)
+    raw = await nested(kind, code_gates, sandbox_queue_wait_s=0.05)
+    assert {e["position"] for e in queued_in(raw)} == {1}
+    end = json.loads([line for line in raw.splitlines() if line.startswith("data: {")][-1][6:])
+    code = end["metadata"]["steps"][0]["steps"][0]                       # iç koşunun adımı ana adımın altında
+    assert (code["tool"], code["ok"], code["error"]) == ("run_code", False, "failed")
 
 
 @pytest.mark.parametrize("caller", [PORTAL_USER, EMBED], ids=["portal", "embed"])
