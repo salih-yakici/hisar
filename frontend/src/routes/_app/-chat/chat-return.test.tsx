@@ -148,6 +148,54 @@ describe("Sohbet › boş sohbet de hatırlanır", () => {
   })
 })
 
+describe("Sohbet › açık koleksiyon sohbetindeyken menüden Sohbet", () => {
+  const PAGE = "/chat?assistant=collection:c-1"
+  /** Koleksiyon listesi `answer` çağrılana kadar gelmez */
+  function slowList() {
+    const base = globalThis.fetch
+    let answer: (list: object[]) => void = () => undefined
+    const list = new Promise<Response>((r) => (answer = (l) => r(new Response(JSON.stringify(l)))))
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url.endsWith("/collections") ? list : base(url, init)))
+    return (l: object[]) => answer(l)
+  }
+
+  it("liste beklenirken süren soru ve cevap ekranda kalır, yazma kutusu yeniden kurulmaz", async () => {
+    const runs = stubChat(routes())
+    const answer = slowList()
+    const { router } = await renderRoute(PAGE, MEMBER)
+    const box = await composer()
+    await ask("İlk soru")
+    runs[0].write("Yazıyor")
+    await screen.findByText("Yazıyor")
+    await menu("Sohbet")
+    await waitFor(() => expect(router.state.location.state.restoredChat).toBe(true))
+    await settle()
+    expect(screen.getByText("İlk soru")).toBeInTheDocument()
+    expect(screen.getByText("Yazıyor")).toBeInTheDocument()
+    expect(await composer()).toBe(box)
+    answer([{ id: "c-1", name: "İK belgeleri" }])
+    await settle()
+    expect(screen.getByText("Yazıyor")).toBeInTheDocument()
+    expect(await composer()).toBe(box)
+  })
+
+  it("boş sohbette yazılmış taslak korunur; liste gelince koleksiyon silinmişse varsayılan asistan", async () => {
+    stubApi(routes())
+    const answer = slowList()
+    const { router } = await renderRoute(PAGE, MEMBER)
+    const box = await composer()
+    await userEvent.type(box, "Yarım kalan")
+    await menu("Sohbet")
+    await waitFor(() => expect(router.state.location.state.restoredChat).toBe(true))
+    await settle()
+    expect(await composer()).toBe(box)
+    expect(box).toHaveValue("Yarım kalan")
+    answer([])
+    await expectSearch(router, NEW)
+    expect(remembered()).toEqual({ assistant: "general", conversation: undefined })
+  })
+})
+
 describe("Sohbet › hatırlanan artık açılamıyor", () => {
   const GONE = { [`/conversations/${X}`]: apiError(404, "not_found") }
 

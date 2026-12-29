@@ -1,5 +1,5 @@
 /** Sohbet ekranının hedefi: adresteki asistan, tanınmıyorsa varsayılan; ekranda açık olan sekmede hatırlanır (SSD). */
-import { useEffect, useEffectEvent } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { useLocation } from "@tanstack/react-router"
 
 import { GENERAL_VALUE, parseTarget } from "@/features/conversations/target"
@@ -36,6 +36,9 @@ export function useChatTarget(
   // Liste gelmeden karar verilmez
   const ready = settings !== undefined && !collection.checking
   const unknown = ready && assistant !== undefined && !known
+  // Boş ya da ilk cevabı süren sohbeti ekranda kurulu hedef: menüden yeniden Sohbet'e basınca liste beklenirken sökülmez
+  const [opened, setOpened] = useState<string>()
+  if (ready && !unknown && !conversation && opened !== assistant) setOpened(assistant)
   const leave = useEffectEvent(() => onGone(fallback ? { assistant: fallback } : {}))
   useEffect(() => {
     if (!ready || (!assistant && !conversation)) return
@@ -48,7 +51,7 @@ export function useChatTarget(
     /** Kurumda konuşulacak hiçbir hedef yok */
     empty: !fallback && !assistant,
     restored,
-    /** Hatırlanan hedef denetleniyor ya da adres değişiyor: eski konuşma okunmaz */
-    settling: collection.checking || (restored && unknown),
+    /** Ekran açılırken hatırlanan hedef denetleniyor ya da adres değişiyor: eski konuşma okunmaz */
+    settling: (collection.checking && opened !== assistant) || (restored && unknown),
   }
 }
