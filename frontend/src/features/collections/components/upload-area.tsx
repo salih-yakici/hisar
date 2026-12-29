@@ -5,72 +5,20 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { errorMessage, messageForCode } from "@/lib/errors"
 import { k } from "@/lib/i18n"
-import { useUploadDocument } from "../hooks/use-collections"
-import { ACCEPT_ATTRIBUTE, isAcceptedFile } from "../schemas"
-
-interface Item {
-  key: string
-  name: string
-  progress: number
-  state: "waiting" | "uploading" | "done" | "unchanged" | "error"
-  message?: string
-}
+import { useUploadQueue, type UploadItem } from "../hooks/use-upload-queue"
+import { ACCEPT_ATTRIBUTE } from "../schemas"
 
 /**
- * Sürükle-bırak + dosya seç (docs/10). Dosyalar SIRAYLA yüklenir (sunucu tek eşzamanlı indeksleme
- * yapar; paralel yükleme yalnızca saatlik sınırı hızlı tüketir). Yükleme bitince işleme durumu
- * doküman listesinde canlı izlenir; bu alan ekranı kilitlemez.
+ * Sürükle-bırak + dosya seç (docs/10). Yükleme bitince işleme durumu doküman listesinde canlı izlenir;
+ * bu alan ekranı kilitlemez.
  */
 export function UploadArea({ collectionId }: { collectionId: string }) {
-  const upload = useUploadDocument()
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
   const hintId = useId()
   const [dragging, setDragging] = useState(false)
-  const [items, setItems] = useState<Item[]>([])
-  const busy = items.some((i) => i.state === "waiting" || i.state === "uploading")
-
-  const patch = (key: string, change: Partial<Item>) =>
-    setItems((list) => list.map((i) => (i.key === key ? { ...i, ...change } : i)))
-
-  async function start(files: File[]) {
-    if (!files.length) return
-    const batch: Item[] = files.map((f, n) => ({
-      key: `${Date.now()}-${n}-${f.name}`,
-      name: f.name,
-      progress: 0,
-      state: isAcceptedFile(f.name) ? "waiting" : "error",
-      message: isAcceptedFile(f.name) ? undefined : messageForCode("unsupported_document_type"),
-    }))
-    setItems((list) => [...batch, ...list.filter((i) => i.state !== "done" && i.state !== "unchanged")])
-    for (const [n, file] of files.entries()) {
-      const item = batch[n]
-      if (item.state === "error") continue
-      patch(item.key, { state: "uploading" })
-      try {
-        const result = await upload.mutateAsync({
-          collectionId,
-          file,
-          onProgress: (progress) => patch(item.key, { progress }),
-        })
-        patch(item.key, {
-          state: result.unchanged ? "unchanged" : "done",
-          progress: 1,
-          message: result.unchanged
-            ? t("İçerik aynı; yeniden işlenmedi.")
-            : result.replaced
-              ? t("Yeni sürüm yüklendi.")
-              : undefined,
-        })
-        // İşleme durumu doküman listesinde; başarılı satır birkaç saniye sonra kalkar (hatalar kalır)
-        window.setTimeout(() => setItems((list) => list.filter((i) => i.key !== item.key)), DONE_VISIBLE_MS)
-      } catch (error) {
-        patch(item.key, { state: "error", message: errorMessage(error) })
-      }
-    }
-  }
+  const { items, busy, start } = useUploadQueue(collectionId)
 
   return (
     <section aria-label={t("Doküman yükle")} className="flex flex-col gap-3">
@@ -142,9 +90,7 @@ export function UploadArea({ collectionId }: { collectionId: string }) {
   )
 }
 
-const DONE_VISIBLE_MS = 4000
-
-const LABEL: Record<Item["state"], string> = {
+const LABEL: Record<UploadItem["state"], string> = {
   waiting: k("Bekliyor"),
   uploading: k("Yükleniyor…"),
   done: k("Yüklendi"),
