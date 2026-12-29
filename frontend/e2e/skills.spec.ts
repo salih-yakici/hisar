@@ -1,5 +1,5 @@
-/** H4 kabul ölçütü (ADR-045): kurum skill'i yaz → yayınla → asistana seç → asistanı yayınla → skill v2 → yayın
- * penceresinde "v1 → v2". Platform deposu okunur. */
+/** H4 kabul ölçütü (ADR-045): kurum skill'i yaz → yayınla → Skill'ler sayfasında gör ve düzenle (SKL) → asistana seç →
+ * asistanı yayınla → skill v2 → yayın penceresinde "v1 → v2". Platform deposu okunur. */
 import { expect, test } from "@playwright/test"
 
 import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
@@ -10,10 +10,10 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
   const id = Date.now().toString(36)
   const title = `E2E skill ${info.project.name} ${id}`
 
-  // Platform deposu varsayılan: aranır, karta tıklayınca yönerge önizlemede okunur
+  // Sayfa Hepsi ile açılır (SKL): hazır skill aranır, karta tıklayınca yönerge önizlemede okunur
   await page.goto("/skills")
   await page.getByRole("searchbox", { name: "Skill'lerde ara" }).fill("jql")
-  await page.getByRole("button", { name: /JQL yazımı/ }).click()
+  await page.getByRole("button", { name: "JQL yazımı", exact: true }).click()
   await expect(page.getByRole("dialog").getByText("statusCategory").first()).toBeVisible()
   await page.keyboard.press("Escape")
   await expectNoHorizontalScroll(page)
@@ -40,6 +40,18 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
   await dialog.getByLabel("Sürüm notu").fill("İlk")
   await dialog.getByRole("button", { name: "Yayınla" }).click()
   await expect(page.getByText("Yayında: v1")).toBeVisible()
+
+  // Skill'ler sayfası: kurumun skill'i süzgeç seçmeden kendi bölümünde; karttaki "Düzenle" düzenleyiciyi açar (SKL)
+  await page.goto("/skills")
+  await page.getByRole("searchbox", { name: "Skill'lerde ara" }).fill(title)
+  const own = page.getByRole("region", { name: "Kurumunun skill'leri" }).getByRole("article")
+  await expect(own).toHaveCount(1)
+  await expect(own.getByText("Yayında: v1")).toBeVisible()
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "96b-skill-kurum-karti")
+  await own.getByRole("link", { name: `${title}: düzenle`, exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/skills/e2e-skill-${info.project.name}-${id}$`))
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible()
 
   // Asistan: Yetenekler'de Görev grubunda kurum skill'i, seç → yayınla
   const created = await page.request.post("/api/assistants", {
