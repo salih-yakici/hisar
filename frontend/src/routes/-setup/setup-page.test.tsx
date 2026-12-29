@@ -84,9 +84,9 @@ async function toStyle() {
 }
 async function skipTo(heading: string) {
   while (!screen.queryByRole("heading", { name: heading })) {
-    const before = screen.getByRole("heading", { level: 2 }).textContent
+    const before = screen.getByRole("heading", { level: 1 }).textContent
     press("Şimdilik geç")
-    await waitFor(() => expect(screen.getByRole("heading", { level: 2 }).textContent).not.toBe(before))
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).not.toBe(before))
   }
 }
 function choose(...names: string[]) {

@@ -28,7 +28,7 @@ export function SetupStage({
       data-view={view}
       data-leaving={leaving || undefined}
     >
-      <div className="setup-brand">
+      <div className="setup-brand" translate="no">
         <FabreonMark size={26} /> Fabreon
       </div>
       <Button

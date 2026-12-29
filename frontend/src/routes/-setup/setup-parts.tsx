@@ -14,7 +14,7 @@ export interface StepProps {
   onSkip: () => void
 }
 
-const PILL = "h-12 rounded-full px-6 text-base max-md:h-12"
+const PILL = "h-12 rounded-full px-6 text-base max-md:h-12 max-sm:px-5"
 
 /** Adımın başlığı; odak adım değişince başlığa gelir (ilk adımda ad alanına). */
 export function StepHead({ step, title, lead }: { step: number; title: string; lead: string }) {
@@ -33,9 +33,9 @@ export function StepHead({ step, title, lead }: { step: number; title: string; l
           <i key={n} data-on={n <= step || undefined} />
         ))}
       </div>
-      <h2 tabIndex={-1} className="setup-heading mt-2 outline-none">
+      <h1 tabIndex={-1} className="setup-heading mt-2 outline-none">
         {title}
-      </h2>
+      </h1>
       <p className="mt-2.5 max-w-prose text-muted-foreground">{lead}</p>
     </div>
   )
@@ -62,7 +62,12 @@ export function StepActions({
       )}
       <span className="flex-1" />
       {onSkip && (
-        <Button type="button" variant="ghost" className={cn(PILL, "px-4 text-muted-foreground")} onClick={onSkip}>
+        <Button
+          type="button"
+          variant="ghost"
+          className={cn(PILL, "px-4 text-muted-foreground max-sm:px-2")}
+          onClick={onSkip}
+        >
           {t("Şimdilik geç")}
         </Button>
       )}

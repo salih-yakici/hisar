@@ -74,7 +74,7 @@ export function SetupWizard({
     if (form.formState.isDirty || step > 0) writeSession(STORAGE_KEYS.setupDraft, { ...current, step, done }, owner)
   }, [current, step, done, owner, form.formState.isDirty])
   useEffect(() => {
-    root.current?.querySelector<HTMLElement>(step === 0 ? "input" : "h2")?.focus({ preventScroll: true })
+    root.current?.querySelector<HTMLElement>(step === 0 ? "input" : "h1")?.focus({ preventScroll: true })
     document.querySelector(".setup-stage")?.scrollTo?.({ top: 0 })
   }, [step])
 
