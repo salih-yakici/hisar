@@ -349,7 +349,8 @@ Onaylar (sayılı), Kurumlar, İzleme, Katalog. Yalnızca sayılar, müşteri i�
 **Kurum kokpiti** (`/ops/tenants/<kurum>?tab=overview|health|settings|billing`): sekmeler Özet (sayılar, kullanım trendi, modeller, kurumun canlı kapasitesi) · Sağlık · Ayarlar · Faturalama (etkin ya da askıdaki kurumda); açık sekme adreste. Eski Türkçe değerler (`?tab=ozet` …) bir kez varsayılan sekmeye düşer (DZ5, TL 2026-11-22; geçiş kodu yok).
 
 **Kurum ayarları (kısıtlar):** en üstte Kapasite kartı (eşzamanlı asistan, sırada bekleme, kurum ve görev dakikada
-token / istek), sonra grup kartları; ad, anahtar, ipucu ve grupta arama, "yalnızca kuruma özel" süzgeci. Her satırda
+token / istek, açık sandbox, aynı anda çalışan kod ve kod sırasında bekleme), sonra grup kartları; ad, anahtar,
+ipucu ve grupta arama, "yalnızca kuruma özel" süzgeci. Her satırda
 ipucu (limits.toml satır yorumu, `hint`), bu kurumun ve önerilen değer, "Kuruma özel" rozeti, "Önerilene dön".
 
 ### Operatör konsolu › Modeller (ADR-026 eki)
@@ -1110,6 +1111,11 @@ Tüm sohbet bileşenleri (koleksiyon, asistan formu, playground) akış ucunu ku
 aradı…", "Bağlı sistemi sorguladı…"), metin gelmeye başlayınca imleçli "Asistan yazıyor…" balonu, `done` ile
 kaynaklar ve ölçü satırı. Hareket azaltma tercihinde imleç yanıp sönmez. Asistan formunun Davranış › Çalışma biçimi
 bölümünde "Cevabı yazıldıkça göster (akış)" anahtarı.
+Metinden sonra çalışan araç cevabın altında tek satırda görünür (kurumun bekleme ifadesi, "Kod çalıştırıyor…"); yeni
+metin gelince ya da araç bitince kalkar. **Kod çalıştırma sırası (CAK):** `queued` olayı `reason: "code"` ile gelince
+aynı satırda "Kod çalıştırma sırasındasın (3. sıra). Sıran gelince kendiliğinden başlar."; metin yokken bekleme
+etiketinin yerinde. `position: 0` yazıyı kaldırır, çalışan araç görünür. `reason` yoksa ya da tanınmıyorsa asistan
+sırasının yazısı. Çalışma panelinde rozet "Sırada · 3. sıra"; koşu başlamış olduğundan süre sayılmaya devam eder.
 
 ### Ses Stüdyosu (SES S2, ADR-088)
 

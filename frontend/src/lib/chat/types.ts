@@ -29,11 +29,17 @@ export interface ChatDecision {
 
 export type ChatReply = Schemas["ChatOut"]
 
+/** Sıradaki yer (ADR-087). `code`: kod çalıştırma sırası (CAK), koşu sürerken; değilse kurumun asistan kapısı. */
+export interface ChatQueue {
+  position: number
+  code: boolean
+}
+
 /** Akışta gelen ara olay (arayüz katmanı; api-client olaylarından eşlenir). */
 export type ChatProgress =
   | { kind: "delta"; text: string }
   | { kind: "step"; step: ChatStepRef }
-  | { kind: "queued"; position: number } // kurumun kapısı dolu: sıradaki yer (ADR-087)
+  | ({ kind: "queued" } & ChatQueue) // `position` 0: sıra geldi
   | { kind: "status"; text: string } // araç başladı: kurumun bekleme ifadesinden durum satırı (göç 0096)
 
 export interface ChatMessageIn {

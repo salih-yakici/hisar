@@ -27,7 +27,11 @@ function useElapsed(running: boolean): number {
 function Status({ activity, seconds }: { activity: ChatActivity; seconds: number }) {
   const { t } = useTranslation()
   if (activity.pending && activity.queued)
-    return <StatusBadge tone="neutral">{t("Sırada · {{position}}. sıra", { position: activity.queued })}</StatusBadge>
+    return (
+      <StatusBadge tone="neutral">
+        {t("Sırada · {{position}}. sıra", { position: activity.queued.position })}
+      </StatusBadge>
+    )
   if (activity.pending)
     return <StatusBadge tone="warning">{t("Çalışıyor · {{time}}", { time: clock(seconds) })}</StatusBadge>
   if (activity.failed) return <StatusBadge tone="danger">{t("Hata")}</StatusBadge>
@@ -39,7 +43,9 @@ function Status({ activity, seconds }: { activity: ChatActivity; seconds: number
 
 export function WorkPanel({ activity }: { activity: ChatActivity }) {
   const { t } = useTranslation()
-  const seconds = useElapsed(activity.pending && !activity.queued) // süre sıra bitince başlar
+  // Asistan sırasında koşu başlamamıştır, süre sıra bitince başlar; kod sırası (CAK) koşunun içindedir
+  const notStarted = !!activity.queued && !activity.queued.code
+  const seconds = useElapsed(activity.pending && !notStarted)
   const stepsEnd = useRef<HTMLDivElement>(null)
   const plan = latestPlan(activity.steps)
   const steps = activity.steps.filter((s) => s.tool !== PLAN_TOOL)
@@ -65,7 +71,7 @@ export function WorkPanel({ activity }: { activity: ChatActivity }) {
       </div>
       {idle ? (
         <p className="text-label text-muted-foreground">
-          {activity.pending && activity.queued
+          {activity.pending && notStarted
             ? t(
                 "Kurumunda şu an çok kişi asistan kullanıyor; koşu sırada bekliyor. Sıra gelince adımlar burada görünür."
               )

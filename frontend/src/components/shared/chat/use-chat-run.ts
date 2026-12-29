@@ -19,13 +19,13 @@ import type { ReactNode } from "react"
 import type { ChatTurn } from "@/lib/chat/api"
 import { isInputBlock } from "@/lib/errors"
 import { writeNote } from "@/lib/errors-after-write"
-import type { ChatDecision, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
+import type { ChatDecision, ChatProgress, ChatQueue, ChatReply, ChatStepRef } from "@/lib/chat/types"
 
 type Turn = ChatTurn
 type UserTurn = Extract<Turn, { role: "user" }>
-/** `queued`: kurumun kapısı doluyken sıradaki yer; koşu başlayınca kalkar (ADR-087). `statusLine`: çalışan aracın durum
- * satırı (bekleme ifadesi, göç 0096); araç bitince kalkar. */
-type Live = { text: string; steps: ChatStepRef[]; queued?: number; statusLine?: string }
+/** `queued`: sıradaki yer; sıra gelince ya da koşu ilerleyince kalkar (ADR-087, CAK). `statusLine`: çalışan aracın durum
+ * satırı (bekleme ifadesi, göç 0096); araç bitince ya da yeni metin gelince kalkar. */
+type Live = { text: string; steps: ChatStepRef[]; queued?: ChatQueue; statusLine?: string }
 
 interface RunState {
   turns: Turn[]
@@ -111,9 +111,9 @@ class RunStore {
       this.set((s) => ({
         live:
           p.kind === "queued"
-            ? { ...s.live, queued: p.position }
+            ? { ...s.live, queued: p.position > 0 ? { position: p.position, code: p.code } : undefined }
             : p.kind === "delta"
-              ? { ...s.live, queued: undefined, text: s.live.text + p.text }
+              ? { ...s.live, queued: undefined, statusLine: undefined, text: s.live.text + p.text }
               : p.kind === "status"
                 ? { ...s.live, queued: undefined, statusLine: p.text }
                 : { ...s.live, queued: undefined, statusLine: undefined, steps: [...s.live.steps, p.step] },

@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { act, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 import { clock } from "./run-details-model"
 import { WorkPanel } from "./work-panel"
 
@@ -27,10 +27,24 @@ describe("WorkPanel", () => {
   })
 
   it("kurumun kapısı doluyken sırayı gösterir, süre sayılmaz (ADR-087)", () => {
-    render(<WorkPanel activity={{ ...base, pending: true, queued: 2 }} />)
+    render(<WorkPanel activity={{ ...base, pending: true, queued: { position: 2, code: false } }} />)
     expect(screen.getByText("Sırada · 2. sıra")).toBeTruthy()
     expect(screen.getByText(/koşu sırada bekliyor/)).toBeTruthy()
     expect(screen.queryByText(/Çalışıyor/)).toBeNull()
+  })
+
+  it("kod sırasında yeri gösterir; koşu başlamıştır, süre baştan sayılmaz (CAK)", () => {
+    vi.useFakeTimers()
+    const running = { ...base, pending: true }
+    const { rerender } = render(<WorkPanel activity={running} />)
+    act(() => vi.advanceTimersByTime(5000))
+    rerender(<WorkPanel activity={{ ...running, queued: { position: 3, code: true } }} />)
+    expect(screen.getByText("Sırada · 3. sıra")).toBeTruthy()
+    expect(screen.queryByText(/koşu sırada bekliyor/)).toBeNull()
+    act(() => vi.advanceTimersByTime(5000))
+    rerender(<WorkPanel activity={running} />)
+    expect(screen.getByText("Çalışıyor · 00:10")).toBeTruthy()
+    vi.useRealTimers()
   })
 
   it("onay bekleyen cevabı ve hatayı ayırır", () => {

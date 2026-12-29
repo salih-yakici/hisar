@@ -32,6 +32,8 @@ const CAPACITY = [
   "task_tpm",
   "background_runs_per_tenant",
   "sandbox_concurrency",
+  "sandbox_active_per_tenant",
+  "sandbox_queue_wait_s",
 ]
 
 /**

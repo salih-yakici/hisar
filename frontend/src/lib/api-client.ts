@@ -186,7 +186,8 @@ export type StreamEvent =
       catalog?: string | null
       title?: string | null
     }
-  | { type: "queued"; position: number } // ADR-087: kurumun kapısı dolu, koşu sırada
+  // Sırada (ADR-087): `reason` yoksa kurumun asistan kapısı, "code" kod çalıştırma sırası (CAK; 0 = sıra geldi)
+  | { type: "queued"; position: number; reason?: string }
   | { type: "status"; text: string } // araç başladı: kurumun bekleme ifadesinden durum satırı (göç 0096)
   | ({ type: "done" } & Record<string, unknown>)
   | { type: "error"; code: string; message: string; details?: { field: string; issue: string }[] }

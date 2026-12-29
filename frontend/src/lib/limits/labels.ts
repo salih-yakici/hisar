@@ -30,6 +30,10 @@ const LIMIT_LABELS = {
   agent_concurrency: { label: k("Eşzamanlı asistan"), unit: "count" },
   agent_queue_wait_s: { label: k("Sırada bekleme (sohbet)"), unit: "seconds" },
   agent_queue_wait_background_s: { label: k("Sırada bekleme (arka plan)"), unit: "seconds" },
+  // Kod çalıştırma sırası (CAK): aynı anda komut çalıştıran sandbox; açık bekleyen sandbox `sandbox_concurrency`
+  sandbox_active_per_tenant: { label: k("Aynı anda çalışan kod (kurum)"), unit: "count" },
+  sandbox_active_total: { label: k("Aynı anda çalışan kod (platform)"), unit: "count" },
+  sandbox_queue_wait_s: { label: k("Sırada bekleme (kod çalıştırma)"), unit: "seconds" },
   tool_call_timeout_s: { label: k("Araç zaman aşımı"), unit: "seconds" },
   context_chunks: { label: k("Aramada en çok parça"), unit: "count" },
   conversation_messages_max: { label: k("Konuşma başına ileti"), unit: "count" },

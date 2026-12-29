@@ -43,6 +43,13 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(customerLimits(limits, ["team_tpm"])).toEqual([])
   })
 
+  it("kod çalıştırma sırasının kısıtları okunur adla (CAK)", () => {
+    expect(limitLabel("sandbox_active_per_tenant")).toBe("Aynı anda çalışan kod (kurum)")
+    expect(limitLabel("sandbox_active_total")).toBe("Aynı anda çalışan kod (platform)")
+    expect(limitLabel("sandbox_queue_wait_s")).toBe("Sırada bekleme (kod çalıştırma)")
+    expect(formatLimit("sandbox_queue_wait_s", 120)).toBe("120 sn")
+  })
+
   // DZ4 adım 6d kısıtları ve tarayıcı sonucu (teslim şartı 5)
   it("araç sonucu ve bütçe kısıtlarının panel adı ve birimi var", () => {
     for (const key of [

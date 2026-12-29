@@ -1,11 +1,11 @@
-/** Süren ya da durdurulan cevap: canlı metin, son adımın adı; durdurulunca not ve yarım metin kalır. */
+/** Süren ya da durdurulan cevap: canlı metin, sıra ya da son adımın adı; durdurulunca not ve yarım metin kalır. */
 import { useEffect, useRef, useState } from "react"
 import type { RefObject } from "react"
 import { ArrowDownIcon, SquareIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { ChatStepRef } from "@/lib/chat/types"
+import type { ChatQueue, ChatStepRef } from "@/lib/chat/types"
 import { StreamingAnswer } from "@/components/shared/chat/answer-parts"
 import { PlanCard, latestPlan } from "./plan-card"
 import { stepLabel } from "./steps"
@@ -18,7 +18,7 @@ export function LiveAnswer({
   speaker,
   pendingLabel,
 }: {
-  live: { text: string; steps: ChatStepRef[]; queued?: number; statusLine?: string }
+  live: { text: string; steps: ChatStepRef[]; queued?: ChatQueue; statusLine?: string }
   stopped: boolean
   showPlan: boolean
   speaker?: ChatSpeaker
@@ -26,31 +26,47 @@ export function LiveAnswer({
 }) {
   const { t } = useTranslation()
   const plan = showPlan ? latestPlan(live.steps) : null
+  // Sıra ya da çalışan araç: metin gelmeden bekleme etiketinin yerinde, metinden sonra cevabın altında
+  const waiting = live.queued
+    ? live.queued.code
+      ? t("Kod çalıştırma sırasındasın ({{position}}. sıra). Sıran gelince kendiliğinden başlar.", {
+          position: live.queued.position,
+        })
+      : t(
+          "Şu an kurumunda çok kişi asistan kullanıyor; sıradasın ({{position}}. sıra). Sıran gelince kendiliğinden başlar.",
+          { position: live.queued.position }
+        )
+    : live.statusLine && live.statusLine + "…"
   return (
     <li className="flex flex-col gap-2">
       {plan && plan.items.length > 0 && <PlanCard plan={plan} live={!stopped} />}
-      {live.text ? (
-        <StreamingAnswer text={live.text} speaker={speaker} />
-      ) : (
-        !stopped && (
+      {live.text && <StreamingAnswer text={live.text} speaker={speaker} />}
+      {!stopped &&
+        (live.text ? (
+          // Canlı bölge satır boşken de durur: sonradan gelen satır ekran okuyucuda okunur
+          <p
+            role="status"
+            className={waiting ? "flex items-center gap-2.5 text-label text-muted-foreground" : "sr-only"}
+          >
+            {waiting && (
+              <>
+                <span
+                  aria-hidden
+                  className="size-2 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
+                />
+                <span>{waiting}</span>
+              </>
+            )}
+          </p>
+        ) : (
           <div role="status" aria-live="polite" className="flex flex-col gap-2">
             <span className="text-label text-muted-foreground">
-              {live.queued
-                ? t(
-                    "Şu an kurumunda çok kişi asistan kullanıyor; sıradasın ({{position}}. sıra). Sıran gelince kendiliğinden başlar.",
-                    { position: live.queued }
-                  )
-                : live.statusLine
-                  ? live.statusLine + "…"
-                  : live.steps.length
-                    ? stepLabel(live.steps[live.steps.length - 1]) + "…"
-                    : pendingLabel}
+              {waiting || (live.steps.length ? stepLabel(live.steps[live.steps.length - 1]) + "…" : pendingLabel)}
             </span>
             <Skeleton className="h-4 w-3/4 rounded-sm" />
             <Skeleton className="h-4 w-1/2 rounded-sm" />
           </div>
-        )
-      )}
+        ))}
       {stopped && (
         <p role="status" className="rounded-md border bg-muted/40 px-3 py-2 text-label text-muted-foreground">
           {t("Durdurdun. Sorun yazı kutusunda; düzeltip yeniden gönderebilirsin. Bu tur konuşmaya kaydedilmedi.")}

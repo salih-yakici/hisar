@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import type { AttachmentRef, FeedbackInput, MessageFeedback } from "@/lib/chat/api"
-import type { ChatReply, ChatStepRef } from "@/lib/chat/types"
+import type { ChatQueue, ChatReply, ChatStepRef } from "@/lib/chat/types"
 import type { VoiceTicket } from "@/lib/voice-call/transport"
 
 /** Kayıtlı konuşmada cevaba geri bildirim (ADR-036); taslak denemede verilmez. */
@@ -43,8 +43,8 @@ export interface ChatActivity {
   stopped?: boolean
   steps: ChatStepRef[]
   reply: ChatReply | null
-  /** Kurumun kapısı dolu, koşu sırada: sıradaki yer (ADR-087) */
-  queued?: number
+  /** Koşu ya da kod çalıştırması sırada (ADR-087, CAK) */
+  queued?: ChatQueue
 }
 /** Sesli konuşma (SES S6): ses kanalı açık, yayındaki asistanda ya da genel sohbette (GSA, kurum anahtarı `voice_call`).
  * Bilet çağırandan (`POST /voice/agent/sessions`);
