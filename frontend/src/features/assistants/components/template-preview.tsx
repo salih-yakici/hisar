@@ -1,19 +1,8 @@
 import type { ReactNode } from "react"
-import {
-  BriefcaseIcon,
-  FileTextIcon,
-  HeadsetIcon,
-  KanbanIcon,
-  LandmarkIcon,
-  LayoutTemplateIcon,
-  MonitorCogIcon,
-  ScaleIcon,
-  ShieldCheckIcon,
-  UsersIcon,
-} from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
+import { CategoryIcon } from "@/components/shared/category-icon"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { formatDate } from "@/lib/format"
 import { isNewTemplate } from "../templates"
@@ -25,35 +14,6 @@ const toolLabel = (name: string) => TOOLS.find((x) => x.name === name)?.label ??
 /** Skill kısa adı → görünen ad; verilmezse kısa ad (operatör konsolunda kurum skill listesi yok). */
 export type SkillName = (slug: string) => string
 const sameName: SkillName = (slug) => slug
-
-/** Kategori simgesi (resim yok, SGT); kategori katalog verisinden, bilinmeyende genel simge. */
-const ICON = "size-5"
-const CATEGORY_ICONS: Record<string, ReactNode> = {
-  Finans: <LandmarkIcon className={ICON} />,
-  Genel: <FileTextIcon className={ICON} />,
-  Güvenlik: <ShieldCheckIcon className={ICON} />,
-  Hukuk: <ScaleIcon className={ICON} />,
-  IT: <MonitorCogIcon className={ICON} />,
-  "İnsan kaynakları": <UsersIcon className={ICON} />,
-  "Müşteri hizmetleri": <HeadsetIcon className={ICON} />,
-  Ofis: <BriefcaseIcon className={ICON} />,
-  "Proje yönetimi": <KanbanIcon className={ICON} />,
-}
-
-/** Kategori simgesi kutusu (kart ve panel başlığı). */
-export function TemplateIcon({ category, className }: { category: string; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground",
-        className
-      )}
-    >
-      {CATEGORY_ICONS[category] ?? <LayoutTemplateIcon className={ICON} />}
-    </span>
-  )
-}
 
 /** Doğrulanmış / Önizleme ve operatör şablonunun "Yeni" rozeti. */
 export function TemplateBadges({ template: tpl }: { template: Template }) {
@@ -184,7 +144,7 @@ export function TemplatePreview({ template: tpl }: { template: Template }) {
       className="flex flex-col gap-6 rounded-xl border bg-card p-5 shadow-xs"
     >
       <div className="flex items-start gap-3">
-        <TemplateIcon category={tpl.category} />
+        <CategoryIcon category={tpl.category} />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge tone="neutral">{tpl.category}</StatusBadge>

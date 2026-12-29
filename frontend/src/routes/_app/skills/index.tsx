@@ -7,7 +7,8 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
-import { SkillsPanel, type SkillsQuery } from "@/features/skills/components/skills-panel"
+import { SkillsPanel } from "@/features/skills/components/skills-panel"
+import type { SkillsQuery } from "@/features/skills/skill-item"
 import { skillKindValues, skillOutSourceValues } from "@/lib/api-types.gen"
 import { can } from "@/lib/permissions"
 
@@ -36,7 +37,7 @@ function SkillsPage() {
   const canManage = can(me, "studio.skills.manage")
   const query: SkillsQuery = {
     q: search.q ?? "",
-    source: search.source ?? search.tab ?? "platform",
+    source: search.source ?? search.tab ?? "all",
     kind: search.kind ?? "",
     category: search.category ?? "",
   }
@@ -45,8 +46,8 @@ function SkillsPage() {
     void navigate({
       search: {
         q: merged.q || undefined,
-        source: merged.source === "platform" ? undefined : merged.source,
-        kind: merged.kind === "task" || merged.kind === "format" ? merged.kind : undefined,
+        source: merged.source === "all" ? undefined : merged.source,
+        kind: merged.kind || undefined,
         // Kaynak değişince başka kaynağın kategorisi kalmasın
         category: next.source ? undefined : merged.category || undefined,
       },
@@ -57,9 +58,7 @@ function SkillsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("Skill'ler")}
-        description={t(
-          "Asistanların bir işi nasıl yapacağını anlatan yönergeler. Platformun hazır skill'lerini kullan ya da kurumuna özel skill yaz."
-        )}
+        description={t("Bir işin nasıl yapılacağını bir kez yaz, bütün asistanların aynı şekilde yapsın.")}
         actions={
           canManage ? (
             <Button asChild>

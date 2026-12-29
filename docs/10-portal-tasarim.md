@@ -323,7 +323,8 @@ panelde kalır, kapanınca karta döner. Operatör konsolu önizlemesi aynı ayr
 **Göz atma (genişleyebilir düzen):** üstte arama (Türkçe harf ve aksan duyarsız, `lib/text-search`), veriden üretilen
 süzgeç çipleri (sayılarıyla; yeni kategori ya da tür gelince kod değişmez), sıralama; kart ızgarası (3 / 2 / 1 sütun),
 24'erli "Daha fazla göster", boş sonuçta "Süzgeci temizle"; ayrıntı sağdan çekmecede. Skill'ler, Katalog ve Araçlar › Hazır
-sistemler bunu kullanır; yeni içerik türleri de buna taşınır.
+sistemler bunu kullanır; yeni içerik türleri de buna taşınır. Skill'ler yalnız ızgarayı alır (bölüm başına bir kez); araç
+çubuğu sayfanın kendi satırıdır.
 
 "Bu şablonla başla" → çatallama modalı:
 1. Asistana ad ver
@@ -1081,11 +1082,15 @@ penceresinde "Bağımlılık uyarıları" bölümü (engellemez); panelde "Dikka
 görünmez); bağlantı silme, araç kapatma (araç penceresinde bir aracın işareti kalkınca) ve skill silme onayında
 "Etkilenecek asistanlar".
 
-**Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skills`, owner/admin). Göz atma
-düzeninde tek liste; varsayılan kaynak **Platform** (süzgeç: Platform / Kurumun / Hepsi), tür (Görev / Biçim), kategori,
-arama; durum adreste (`?q=&source=&kind=&category=`; eski `?tab=` çalışır). Kart: ad, tür, kaynak, kategori, dosya sayısı,
-kurum skill'inde yayın durumu. Önizleme çekmecesi: biçimli yönerge, dosyalar, önerilen bağlantılar; kurum skill'inde
-"Düzenle". Başlıkta ve ızgaranın başında (kurumun skill'lerine bakarken ya da hiç yokken) **"Kendi skill'ini yaz"**. Düzenleyici (`/skills/new`, `/skills/$slug`): ad → kısa ad
+**Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skills`, owner/admin). Sayfa
+**Hepsi** ile açılır, iki bölüm: üstte **Kurumunun skill'leri**, altta **Hazır skill'ler**; ikisi de ada göre, "Daha fazla
+göster" bölüm başına. Arama, kaynak sekmeleri (Hepsi / Kurumun / Platform, sayılarıyla), kategori ve tür listeleri ikisini
+birlikte süzer; sonucu olmayan bölüm görünmez. Durum adreste (`?q=&source=&kind=&category=`; Hepsi yazılmaz, eski `?tab=`
+çalışır); kaynak değişince kategori sıfırlanır. Kart: kategori simgesi, ad, "kategori · tür", açıklama, dosya sayısı; kurum
+skill'inde yayın durumu ve doğrudan **Düzenle**. Kartın geri kalanı önizleme çekmecesini açar: kurum skill'inde üstte
+"Düzenle", sonra dosyalar, önerilen bağlantılar, biçimli yönerge. **"Kendi skill'ini yaz"** başlıkta; kurumun hiç skill'i
+yokken (süzgeç boş, kaynak Platform değil) bölümün yerinde açıklamasıyla da. Eşleşme yoksa "Süzgeci temizle" (kaynağa
+dokunmaz). Düzenleyici (`/skills/new`, `/skills/$slug`): ad → kısa ad
 önerisi, tür seçimi (Görev / Biçim, açıklamalı), açıklama ("model bu metne bakıp ne zaman kullanacağına karar
 verir"), yönerge (karakter sayacı), ek dosyalar (görevde), yaşam döngüsü şeridi + Yayınla penceresi (istem
 enjeksiyonu uyarıları, yayındakine göre fark, sürüm notu), Sürümler (fark + "Bu sürüme dön"), Kullanan asistanlar,

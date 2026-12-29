@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 import { BrowseCard } from "@/components/shared/browse/browse"
+import { CategoryIcon } from "@/components/shared/category-icon"
 import { TEMPLATE_CARD_SKILLS } from "../templates"
 import type { Template } from "../types"
-import { TemplateBadges, TemplateIcon, type SkillName } from "./template-preview"
+import { TemplateBadges, type SkillName } from "./template-preview"
 
 /**
  * Şablon kartı (resimsiz, SGT): kategori simgesi, ad, kategori, rozet, 3 satır açıklama, en çok 4 yetenek çipi ("+N"),
@@ -29,7 +30,7 @@ export function TemplateCard({
   return (
     <BrowseCard onOpen={onOpen} className="min-h-56 gap-3 p-5">
       <span className="flex items-start gap-3">
-        <TemplateIcon category={tpl.category} />
+        <CategoryIcon category={tpl.category} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-card-title leading-snug font-semibold break-words">{tpl.name}</span>
           <span className="text-xs text-muted-foreground">{tpl.category}</span>
