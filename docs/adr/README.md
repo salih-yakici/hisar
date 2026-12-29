@@ -4193,6 +4193,8 @@ bulamazsa koşu kilitlenir).
 `GateProbe` (salt okuma), uygulaması `RedisGateProbe` (süresi dolmamış kira ve sinyali taze bekleyen, `ZCOUNT`);
 ops-api `GET /ops/capacity` (operatör). Redis'te `ops` kullanıcısına `%R~gate:*` ve `zcount` (yazma yok).
 
+**Ek (CAK, 2026-12-29; plan `docs/planlar/CAK.md` sürüm 3.1).** Madde 4'teki iki değer değişti: `agent_concurrency` 10 → 30, `sandbox_concurrency` 4 → 36 (30 kök koşu ile alt asistan ve tarayıcı payı). Bu, "tek seferde en çok iki kat" kuralının (docs/11 › Gevşetme süreci) TL onaylı, tek seferlik istisnasıdır; dayanak 30 eşzamanlı kod işinin yerel küme ölçümüdür, sunucu yük denemesiyle kesinleşir. Aynı kapı kod çalıştırma için ayrı anahtarlarla da kullanılır: `sandbox_active_per_tenant` 8, platformda `sandbox_active_total` 10, `sandbox_queue_wait_s` 120. `team_tpm` değişmedi: 30 ağır koşu bu sınırı aşabilir, artırmak ayrı karardır.
+
 ---
 
 ## ADR-088 — Ses hizmetleri: Whisper + VoxCPM2, voice modülü ve voice-service (SES, 2026-11-07)
