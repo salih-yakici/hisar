@@ -465,7 +465,7 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   projeler kapalıysa 403 `projects_disabled`). `project_id` alanı proje dışı sohbette `null`.
 - Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı; genel sohbette kurumun
   verdiği ad, yoksa "Genel asistan" (IKK; tek konuşma yanıtında da). Kullanım, sağlık, değer, koşu izi ve kullanım
-  deseni yanıtlarındaki genel asistan adı da böyledir; operatörün kurumlar arası listesinde sabit ad kalır.
+  deseni yanıtlarındaki genel asistan adı da böyledir; operatörün sağlık ekranlarında sabit ad kalır.
 - `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
   pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
   yalnızca cevap başarılıysa yazılır; akışta son olayda. `messages` biçimi (durumsuz) taslak deneme ve eski

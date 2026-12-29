@@ -1,5 +1,5 @@
 """Operatör: kurumlar arası asistan sağlığı (ADR-032). Yalnızca sayılar ve eşik işaretleri; kurum ayrıntısında
-kurum yöneticisinin gördüğü raporun aynısı (içerik yok)."""
+kurum yöneticisinin gördüğü raporun aynısı (içerik yok); yalnız genel asistana kurumun verdiği ad görünmez (IKK)."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -48,8 +48,8 @@ class OpsHealthService:
         return sorted(rows, key=ops_sort_key)
 
     async def tenant_report(self, slug: str, days: int) -> HealthReport:
-        """Kurumun son `days` günü, kurumun bugününde biten (BK D3)."""
+        """Kurumun son `days` günü, kurumun bugününde biten (BK D3). Genel asistan sabit adıyla (IKK)."""
         entry = next((r for r in await self._directory.list() if r["slug"] == slug), None)
         if entry is None:
             raise AppError("tenant_not_found", 404, "Kurum bulunamadı")
-        return await self._health.report_for_tenant(entry["tenant_id"], None, None, days=days)
+        return await self._health.report_for_tenant(entry["tenant_id"], None, None, days=days, given_name=False)

@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
+from apps.shared.views.assistant_health_service import AssistantHealthService
 from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
@@ -115,7 +116,6 @@ async def client(parts, monkeypatch):
     app.state.test_pricing = pricing
     from apps.ops_api.views.health import OpsHealthService
     from apps.shared.views.assistant_health import HealthThresholds
-    from apps.shared.views.assistant_health_service import AssistantHealthService
     health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90, lambda: CLOCK), HealthThresholds())
     from hisar_core.limits import load_defaults, load_hints
     from modules.platform.services.ops_limits import OpsLimitsService
@@ -537,6 +537,31 @@ async def test_assistant_health_across_tenants_flags_and_tenant_report(client, p
     assert tenant_day != CLOCK.date()
     assert (report["end"], report["start"]) == (tenant_day.isoformat(), (tenant_day - timedelta(days=6)).isoformat())
     assert (await client.get("/ops/tenants/yok/assistant-health")).status_code == 404
+
+
+async def test_operator_sees_fixed_general_assistant_name(client, parts):
+    """IKK: kurumun genel asistana verdiği ad operatörün iki sağlık ekranında da görünmez; kurumun raporunda görünür."""
+    world, _, idp, _ = parts
+    acme = world.add_tenant("acme", status=TenantStatus.ACTIVE)
+    async with world(acme.id) as uow:
+        await uow.general_assistant.save(enabled=True, instructions=None, actor="test", identity={"name": "Ada"})
+    counts = {"assistant_slug": "general-assistant", "runs": 3, "answered": 2, "not_found": 0, "errors": 1, "avg_ms": 9,
+              "p95_ms": 9}
+    world.run_stats = {acme.id: {"per_assistant": [counts], "recent": [
+        {"started_at": CLOCK, "assistant_slug": "general-assistant", "error_code": "x", "error_category": "internal",
+         "guard_rule": None, "request_id": "ab"}]}}
+    world.ops_health_rows = [{"tenant_id": acme.id, "assistant_name": None, "our_errors": 1, "avg_context_tokens": 0,
+                              **counts}]
+    await _login(client, idp, _operator())
+    listed = await client.get("/ops/assistant-health", params={"days": 7})
+    report = await client.get("/ops/tenants/acme/assistant-health")
+    assert (listed.status_code, report.status_code) == (200, 200)
+    assert "Ada" not in listed.text + report.text
+    body = report.json()
+    assert listed.json()["rows"][0]["assistant_name"] == "Genel asistan"
+    assert (body["assistants"][0]["name"], body["recent_errors"][0]["assistant_name"]) == ("Genel asistan",) * 2
+    own = await AssistantHealthService(world, 90, lambda: CLOCK).report_for_tenant(acme.id, None, None)
+    assert (own.assistants[0].name, own.recent_errors[0].assistant_name) == ("Ada", "Ada")
 
 
 async def test_chat_message_limit_in_console_chat_group_within_bounds(client, parts):

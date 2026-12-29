@@ -81,9 +81,10 @@ class HealthReport:
     reliability: list[Reliability] = field(default_factory=list[Reliability])   # DG: yakalanıp yeniden denenen sorunlar
 
 
-def assistant_names(assistants: Iterable[Assistant], general: GeneralAssistantSettings) -> dict[str, str]:
-    """slug → kurumun gördüğü ad: yerleşikler (genel asistanda kurumun verdiği ad, IKK) ve kurumun asistanları."""
-    named = {GENERAL_SLUG: general.name} if general.name else {}
+def assistant_names(assistants: Iterable[Assistant], general: GeneralAssistantSettings | None) -> dict[str, str]:
+    """slug → görünen ad: yerleşikler (genel asistanda kurumun verdiği ad, IKK) ve kurumun asistanları. `general` yoksa
+    (operatör ekranı) genel asistanın adı sabittir."""
+    named = {GENERAL_SLUG: general.name} if general and general.name else {}
     return {**BUILTIN_NAMES, **named, **{a.slug: a.name for a in assistants}}
 
 

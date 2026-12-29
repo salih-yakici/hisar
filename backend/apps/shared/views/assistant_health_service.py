@@ -32,9 +32,11 @@ class AssistantHealthService:
         return await self.report_for_tenant(actor.tenant_id, start, end)
 
     async def report_for_tenant(self, tenant_id: UUID, start: date | None, end: date | None,
-                                slug: str | None = None, *, days: int | None = None) -> HealthReport:
+                                slug: str | None = None, *, days: int | None = None,
+                                given_name: bool = True) -> HealthReport:
         """Yetki çağıranda: kurum yöneticisi (`report`) ya da operatör konsolu (ops-api, ADR-032). İçerik yok. Gün,
-        aralık ve "bugün" kurumun diliminde (BK D3); `days`: kurumun bugününde biten son N gün (operatör)."""
+        aralık ve "bugün" kurumun diliminde (BK D3); `days`: kurumun bugününde biten son N gün (operatör).
+        `given_name`: genel asistan kurumun verdiği adla mı (IKK); operatörde sabit ad."""
         async with self._scope(tenant_id) as uow:
             tz = await uow.tenants.timezone()
             today = tenant_today(tz, self._now())
@@ -44,7 +46,7 @@ class AssistantHealthService:
             start = max(start, today - timedelta(days=self._retention - 1))     # saklama süresinden eskisi yok
             end = max(end, start)
             assistants = await uow.assistants.list()
-            names = assistant_names(assistants, await uow.general_assistant.get())
+            names = assistant_names(assistants, await uow.general_assistant.get() if given_name else None)
             rows = await uow.runs.per_assistant(start, end, slug, timezone=tz)
             categories = await uow.runs.errors_by_category(start, end, slug, timezone=tz)
             guards = await uow.runs.guard_blocks(start, end, slug, timezone=tz)
