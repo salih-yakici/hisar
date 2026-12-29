@@ -1,6 +1,6 @@
 # CAK — Kod çalıştırma kalabalıkta da hızlı; sohbet hiç kilitlenmez
 
-**Durum: sürüm 3 (2026-12-29). TL onayladı ("Uygun"; soru 1: ikisi de, soru 2: en çok 24 saat, 36 açık alan). Tasarım kapısı bekliyor. Sürüm 2'yi TL onayladı ("onaylıyorum"); tasarım kapısı YENİDEN dedi, `security` veto koymadı (koşullu).**
+**Durum: sürüm 3.1 (2026-12-29; sürüm 3'e `public-api-engineer` koşulları işlendi, kabul ve sayılar aynı). Sürüm 3'ü TL onayladı ("Uygun"; soru 1: ikisi de, soru 2: en çok 24 saat, 36 açık alan); 3.1'in üç ekini de onayladı ("Uygundur": akışı kapalı asistanda canlı bağlantı ve sıra yazısı, komut payı en çok 100 sn, kaydı en çok 60 sn bekleme). Tasarım kapısı bekliyor. Sürüm 2'yi TL onayladı ("onaylıyorum"); tasarım kapısı YENİDEN dedi, `security` veto koymadı (koşullu).**
 
 ## Sayfa 1 — TL için
 
@@ -91,9 +91,9 @@ M1 (ADR-065) kendi kaydet / geri yükle kodunu bırakmak istedi; yalnız tek aç
 | Açık alan dolu | Çağrı çalışma yerini bırakır (yoksa açık alanların komutları yer bulamaz), kısa aralıkla yeniden sıraya girip dener. Bu durumda geliş sırası kesin değildir. Platform tavanı dolunca da aynı |
 | Bekleme | `sandbox_queue_wait_s` 120, bir çağrının **bütün** beklemelerinin toplamı. Dolarsa bugünkü `sandbox_busy` iletisi harfiyen. Redis yoksa sırasız çalışılmaz, var olan hata döner |
 | Ömür | Kod oturumunun ömrü 90 sn; koşu yaşadıkça 15 sn'de bir yenilenir (`HEARTBEAT_S`). Tavan koşunun en uzun süresi. Tarayıcı oturumu bugünkü gibi (`sandbox_session_ttl_s`) |
-| Araç süresi | Kod araçlarında bekleme + açılış + komut (120 + 60 + 60 sn; `timeout_for`, sunum aracı emsali). `max_run_s`'e **bir** kod çağrısının farkı eklenir, turla çarpılmaz: 2.700 → 2.910 sn (çarpılsaydı 16.000'i aşardı). Bu tavanı aşan koşunun alanı düşer |
+| Araç süresi | Kod araçlarında bekleme + açılış + komut (120 + 60 + 60 sn; komut payı en çok 100; `timeout_for`, sunum aracı emsali). `max_run_s`'e **bir** kod çağrısının farkı eklenir, turla çarpılmaz: 2.700 → 2.910 sn (çarpılsaydı 16.000'i aşardı). Bu tavanı aşan koşunun alanı düşer |
 | Bozuk açılış | Üst süre 60 sn; açılış çalışma yerini en çok 15 sn tutar, sonra yer bırakılır, komut için yeniden sıraya girilir. Hazır olmama ve claim hatası var olan "Kod çalıştırma ortamına ulaşılamadı" iletisiyle döner, alan bırakılır. Aynı koşuda ikinci başarısız açılıştan sonra yenisi denenmez |
-| Kapanış | Açılış koşuda tek uçuş; durdurulsa da sonucu beklenir. Kaydet + kapat iptalden bağımsız tamamlanır; kapatma hatası yutulmaz |
+| Kapanış | Açılış koşuda tek uçuş; durdurulsa da sonucu beklenir. Kaydet + kapat iptalden bağımsız tamamlanır; cevap onu en çok 60 sn bekler, sonra gider ve iş arkada sürer (o anda gelen mesaj önceki kaydı görebilir; birleştirme kuralı kaybı önler). Kapatma hatası yutulmaz |
 | Kapı anahtarı | Koşu kapısından ayrı ad alanı; platform anahtarı kurum kimliğiyle çakışamaz. Kira tavanı açılış + komut payı. Kod sırası kendi hatası ve ölçümüyle, `agent_busy` ve asistan sırası ölçümüne karışmaz |
 | Boşta kapatma | Yapılmaz: boş alan 12–36 MB, kazancı karmaşıklığına değmez |
 | Ağlı oturum | Kapsam dışı, havuzsuz. Vekil belirteci 16. dakikada biter: alan yaşar, ağı kesilir (bilinen sınır) |
@@ -120,10 +120,35 @@ M1 (ADR-065) kendi kaydet / geri yükle kodunu bırakmak istedi; yalnız tek aç
 - **Olaylar:** `sandbox.opened` (`open_ms`, `pooled`), `sandbox.open_failed` (`reason`, `open_ms`), `agent.code_queue` (`waited_ms`, `result`, `scope`), `agent.sandbox_closed` (`held_ms`, `busy_ms`), `agent.sandbox_close_failed`, `agent.workspace_saved` (`bytes`, `ms`, `merged`), `agent.workspace_save_failed`, `agent.workspace_restore_failed` (`code`). Konuşma kimliği, anahtar, dosya adı, `tar` çıktısı ve sandbox hata metni yazılmaz.
 
 ### Ekran ve olay
-- `queued` olayına isteğe bağlı `reason: "code"`; yoksa bugünkü anlam. `position: 0` = sıra geldi, yazı kalkar. Alan harness → `agent_client.py` → `chat_io.py` → ön yüz boyunca taşınır; Agent Protocol `custom` olayında da görünür (docs/03, `public-api-engineer` onayı).
+- **Olay kuralı** (docs/03'e aynen):
+  - `queued` olayına isteğe bağlı `reason: "code"` eklenir. Asistan sırasının biçimi bayt bayt aynı kalır (`{"type", "position"}`; `reason: null` yok).
+  - `position: 0` = sıra geldi, yazı kalkar; yalnız `reason: "code"` ile gelir. Hiç beklenmediyse olay gelmez.
+  - Koşuda birden çok kez ve cevap metninden sonra da gelebilir; 0'dan sonra yeniden 1 ve üstü gelebilir. Bekleme sürerken son olay 15 sn'de bir aynen yinelenir (iki sırada da).
+  - İstemci tanımadığı `reason`'ı genel sıra sayar. Bekleme süresi dolarsa 0 gelmez, sırayı `ok: false` olan `step` kapatır.
+  - Koşu düzeyindedir, çağrı kimliği taşımaz: paralel kod çağrılarında 0 yalnız bekleyen kalmayınca yayılır.
+- **Taşıma:** harness → `agent_client.py` → `chat_io.py` → ön yüz. `agent_client.py` bugün 0'ı 1'e çeviriyor (`or 1`); alanın yokluğu ile 0 ayrılır. `/v1/runs` akışında olay görünmez.
+- **`sandbox_busy` aynı:** kod, 429 ve ileti değişmez; adımda `error: "failed"`. Sıra beklemesi araç süresinden önce dolar, `timeout` görünmez.
 - `live-answer.tsx`: metin varken kod sırası metnin altında, yokken bugünkü yerinde. Asistan sırasının yazısı değişmez. Ek davranış (soru 1): metinden sonra adım sürüyorsa adım adı aynı satırda; yeni metin gelince kalkar.
-- Gömülü pencerenin yazısı değişmez, zaten genel ("Şu an yoğun; sıradasın"); `embed.py` 0'ı iletmez. Orada cevap metni başladıktan sonra sıra görünmez (bilinen sınır).
+- **Gömülü pencere:** sıra yazısı değişmez, zaten genel ("Şu an yoğun; sıradasın"). `embed.py` 0'ı iletir, `reason`'ı taşımaz; `frame.js` 0 gelince var olan "Araç kullanıyor…" (`T.tool`) yazısını gösterir. Cevap metni başladıktan sonra sıra görünmez (bilinen sınır). Önbellekteki eski pencere en çok 5 dakika "0. sıra" gösterebilir.
 - Modele giden metin eklenmez; "başka bir çalıştırmada açık" iletisi silinir.
+
+### Sessizlik süresi (portal → agent-service okuma sınırı `agent_timeout_s` 180 sn)
+Sınır, koşunun toplamı değil, iki veri arasındaki boşluktur (`httpx` okuma süresi). Akışta en uzun boşluklar, koddan hesap:
+
+| Boşluk | Bugün | Bu planla |
+|---|---|---|
+| Asistan sırası + ilk model parçası | 60 + 120 = 180, tam sınırda | son yineleme 15 + 120 = 135 |
+| Kod sırası | — | 15 |
+| Yer alındıktan sonra açılış (geri yükleme dahil) + komut | 30 (araç süresi) | 60 + 60 = 120; kurum komut süresini yükseltirse komut payı 100'de kesilir, en çok 160 (bugün araç süresi 30 olduğundan kimse kaybetmez; docs/11'e yazılır) |
+| Adımdan sonra model | 120 (`litellm_timeout_s`) | 120 |
+| Teslim + kaydet + kapat | sınırsız | kaydet + kapat en çok 60; süre dolarsa cevap gider, kapanış arkada sürer |
+
+Değişmeyen: uzun düşünme gibi olay üretmeyen model işi ve alt asistan (`delegate_timeout_s` 180, sıra beklemesi bunun içinde) bugünkü sınırda kalır. Alt asistanın sıra olayının ana akışa yansıyıp yansımadığına adım 3'te bakılır.
+
+**Akışsız yol.** Orada hiç ara veri yok: koşunun **toplamı** 180 sn'yi aşınca kesilir (bugün de). Portal bu yolu, asistanın "Cevabı yazıldıkça göster" ayarı kapalıyken kullanıyor; tek kod çağrısı 240 sn sürebildiğinden kabul 1 bozulurdu.
+- **Karar:** bu asistanlarda da portal ve gömülü pencere iç akış ucunu çağırır. agent-service metin ve adım yerine SSE yorum satırı yollar (SDK yorumları atlar, kaynağında var), yalnız `queued` geçer, cevap bugünkü gibi sonda tek parça gelir. Boşluk hesabı böylece yukarıdakiyle aynı olur. Kodlayıcı `run_stream.py`'de; yalnız portal sohbet ve gömme anahtarında, müşteri API'si değişmez.
+- **Reddedilen:** `agent_timeout_s`'i büyütmek. 5 dakikalık kurum belirtecinin payı (`EXPIRY_MARGIN_S` 200) bu süreye bağlı; 240 sn üstü değer belirteci fiilen önbelleğe alınamaz yapardı.
+- **Bilinen sınır:** akışsız uçlar (`/embed/v1/chat`, portalın akışsız sohbet uçları; bizim ekranlarımız kullanmaz), `CHAT_STREAMING=false` kurulumu ve değerlendirme koşusu toplam 180 sn'de kesilir.
 
 ### Kapasite ve önerilen varsayılanlar
 | Kısıt | Bugün → öneri | Dayanak |
@@ -148,24 +173,32 @@ Eski `w-` alanları en çok 24 saatte denetleyicice silinir, içerikleri taşın
 | Kısıtlar | `catalog.py` (`_GLOBAL`, `BOUNDS`), `limits.toml`, docs/11 (tablo ve kapasite planı), `test_limits_defaults.py`; kurumlarda kayıtlı eski değerler ölçülür | 1, 4 |
 | Kısıt adları | `lib/limits/labels.ts`, `tenant-limits.tsx` › `CAPACITY` | 2 |
 | `queued` | `api-client.ts`, `lib/chat/{api,types}.ts`, `use-chat-run.ts`, `live-answer.tsx` ve testleri; çalışma paneli (`chat-conversation.tsx`) aynı değeri alır | 2 |
-| `queued` (sunucu) | `agent_runner.py`, `agent_client.py`, `chat_io.py`; `embed.py` alanı taşımaz, 0'ı eler (danışılan `public-api-engineer`) | 3, 5 |
+| `queued` (sunucu) | `agent_runner.py`, `agent_client.py`, `chat_io.py`; `embed.py` 0'ı iletir, `reason`'ı taşımaz; `frame.js` (399 satır, tek satır değişir) | 3, 5 |
+| Akışı kapalı asistan | `run_stream.py`, `agent_runner.py` (agent-service); `chat_calls.py`, `embed_service.py` (portal); `test_agent_client.py`, `test_gateways.py`, `test_embed_api.py` | 3, 5 |
+| `gate_queue.turns` | Yineleme; asistan sırasında da (`test_agent_runner.py`) | 3 |
 | `FileStore`, `Gate`, `CodeTools`, `ToolSetup`, `toolbox.timeout_for`, `run_graph.close_sessions`, `max_run_s` | Harness testleri, `test_gate.py`; `evals` ve runs-worker aynı bileşim. `agent_runner.py` (398) ve `tool_middleware.py` (390) 400 satır sınırında: yeni kod ayrı dosyada | 3 |
 | `Sandboxes` | + arşiv aktarımı ve ömür yenileme (adım 3); `workspace` / `persistent` önce kullanımdan çıkar (3), sonra silinir (4); `HttpSandboxes`, `api/sessions.py`, sahteler, `test_sandboxes.py`, `test_agent_sandbox.py` | 3, 4 |
 | `SandboxObjectSweep` | + `workspaces/`; `test_object_sweep.py` | 3 |
 | `SandboxCluster.suspend / resume` | silinir; `state`, `renew`, `annotations` kalır | 4 |
 | `SandboxFiles` | + sohbet arşivlerini sil; `conversations`, `projects`, `workflows/events.py` | 5 |
 | `infra` | kova ilkeleri, `hisar-base.yaml`, `k8s_workspace_check.py`, Makefile, pano | 1, 6 |
-| ANAYASA §16 `SandboxCluster` satırı | "kalıcı alanın çalıştırma içi sınırı" sözü eskir; yönetici TL'ye ayrıca sorar | — |
+| ANAYASA §16 `SandboxCluster` satırı | düzeltildi (53d3858f) | — |
 
 ### Adımlar
 1. **platform-engineer** (kısıtlar, docs/11), **devops** (`limits.toml`, kova ilkeleri; izinli ve reddedilen işlemler gerçek depoda denenir).
 2. **frontend-engineer** (ekran, kısıt adları, docs/10). Kaynaktan önce gider; `reason` gelmezse bugünkü davranış.
-3. **agent-engineer** (sıra, dosya saklama, ömür, açılış hatası, arşiv ucu, süpürme; docs/03, docs/07).
+3. **agent-engineer** (sıra, dosya saklama, ömür, açılış hatası, arşiv ucu, süpürme, akışı kapalı asistanın iç akışı; docs/07). docs/03 aynı commit'te: olay kuralı, `sandbox_busy` açıklaması, dış zaman aşımı ve aşağıdaki iki değişiklik satırı.
 4. **agent-engineer** (diskli yolun ve kalkan kısıtın silinmesi, platform tavanı, `ReadError` nedeni; docs/02, ADR ekleri).
-5. **platform-engineer** (sohbet silme yolları, `queued` alanının taşınması ve `embed.py`; docs/02 silme tablosu).
+5. **platform-engineer** (sohbet silme yolları, `queued` alanının taşınması, akışı kapalı asistanda iç akış; docs/02 silme tablosu). Aynı itişte **public-api-engineer** (`embed.py`, `frame.js`, testleri). 3 ve 5 birlikte itilir, sırası önemsiz: eski ve yeni sürüm birbirini anlar.
 6. **devops** (küme denetimi, yük ve çökme denemesi, yetki daraltma, pano, docs/08).
 
-`security` danışılan ve veto: 1, 3, 4, 5, 6. `public-api-engineer`: 3 (onay), 5 (`embed.py`). Adım 4 ve 6 aynı itişte. Testler birim + sözleşme.
+`security` danışılan ve veto: 1, 3, 4, 5, 6. `public-api-engineer`: 3 (docs/03 ve dış testlere onay), 5. Adım 3 ve 5 sonunda `npm run gen:api` farkına bakılır. Adım 4 ve 6 aynı itişte. Testler birim + sözleşme.
+
+**docs/03 › Dış sözleşme değişiklikleri (iki satır, "CAK sürümü" tarihli)**
+1. `queued`: `position` ≥ 1, yalnız koşu başlamadan → isteğe bağlı `reason: "code"`, `position: 0` = sıra geldi, metinden sonra da ve beklerken yinelenerek gelebilir. Etkilenen: `/v1/chat/completions` akışı, Agent Protocol akışı, gömülü sohbet akışı (`reason` yok). Geçiş: hemen; istemci 0'da sıra yazısını kaldırır.
+2. Kod çalıştırma sınırı doluyken adım hemen başarısız → en çok `sandbox_queue_wait_s` (120 sn) bekler, sonra aynı hata; koşunun en uzun süresi 2.700 → 2.910 sn. Etkilenen: kod çalıştıran asistan, bütün dış koşu uçları.
+
+Ayrıca `sandbox_busy` açıklaması: "Eşzamanlı sandbox sınırı dolu; kod çalıştırmada `sandbox_queue_wait_s` kadar beklendikten sonra". Dış zaman aşımı: kod çalıştıran akışsız istek ve `/v1/runs` akışı bir çağrıda yaklaşık 4 dakika sessiz kalabilir; istemci ve vekil okuma süresi buna göre ayarlanır, uzun işte `background: true` önerilir.
 
 ### Doğrulama
 - **Kırmızıdan yeşile:** sürüm 1'deki yedi yolun her biri: iki paralel ilk çağrı, claim sonrası hata, askı, yarım sürdürme, açılırken durdurma, araç süresinin dolması, kesilen kapanış. Sonraki mesaj çalışır **ve** açık alan kalmaz.
@@ -173,9 +206,15 @@ Eski `w-` alanları en çok 24 saatte denetleyicice silinir, içerikleri taşın
 - **Açılış:** hiç hazır olmayan alan doğru ileti ve `sandbox.open_failed` verir; 10 bozuk açılış başka koşunun komutunu 15 sn'den uzun bekletmez.
 - **Dosya:** kaydet / yükle; birleşme; üç okuma durumu; okunamayan, bozuk ve sığmayan arşivde eski kaydın değişmemesi; silinen sohbete geri yazmama; A kurumunun B'ye erişememesi; kötü arşiv (`..`, bağ, bomba, FIFO, ekilmiş `skills/`).
 - **Silme:** sohbet, toplu, proje, asistan, koleksiyon ayrı ayrı; kişi için süpürücü süresi (ya da seçilirse önekle silme). **Günlük:** ayırt edici dosya adı hiçbir alanda geçmez.
+- **Dış sözleşme (dosyanın sahibi yazar, `public-api-engineer` onaylar):**
+  - `/v1/chat/completions` akışı: `hisar` tam `{"type", "position", "reason"}`, `delta` boş; metinden sonraki olay metni ve `metadata.answer`'ı değiştirmez. Agent Protocol `custom` olayında aynı gövde.
+  - Asistan sırası yalnız `{"type", "position"}`. `/v1/runs` akışında sıra olayı çıkmaz, olay düzeni aynı.
+  - `agent_client.py`: 0 → 0, `reason` taşınır. Gömme: `reason` çıkmaz, 0 iletilir, yazı `T.tool` olur.
+  - Bekleme dolunca adım `ok: false`, `error: "failed"`. Paralel iki çağrıda 0 yalnız ikisi de sıradan çıkınca gelir.
+- **Sessizlik:** beklerken 15 sn'de bir yineleme (iki sırada da); akışı kapalı asistanda portal ve gömmede sıra yazısı gelir, metin ve adım gelmez, cevap tek parça; aynı asistan müşteri API'sinde bugünkü gibi. Kısaltılmış okuma süresiyle: süreyi aşan beklemede akış kesilmez.
 - **Ekran (vitest):** metin varken ve yokken kod sırası; asistan sırası yazısının aynı kalması; sıra gelince kalkması; adım satırı. Tarayıcıda geniş ve dar ekran.
 - **Gerçek küme (yerel):** `make sandbox-check`; 30 iş × 3 koşu 0 hata, sonda açık alan 0 (süre yalnız kaydedilir); **36 açık alan doluyken** agent-service öldürülür, yeni mesaj 2 dakikada çalışır; ikinci oturum birincinin dosya ve sürecini görmez; komut sonrası arka plan süreci denenir, sonucu ADR-065 ekine yazılır.
-- **Sunucu (TL):** hazır alanın açıldığı ayrıca ölçülür; aynı yük denemesi gVisor ile, son iş ≤ 60 sn. Sıra payları ve havuz bununla kesinleşir.
+- **Sunucu (TL):** WAF arkasından 4 dakikalık sessiz akış bir kez denenir; kesiliyorsa ayrı karar. Hazır alanın açıldığı ayrıca ölçülür; aynı yük denemesi gVisor ile, son iş ≤ 60 sn. Sıra payları ve havuz bununla kesinleşir.
 - Sonda tek tam koşu ve teslim kapısı.
 
 ### İzleme
@@ -185,6 +224,7 @@ Eski `w-` alanları en çok 24 saatte denetleyicice silinir, içerikleri taşın
 | "iyi bir çözüm bul" | Kabul 1, 2; havuz, ölçüm |
 | Tasarım kapısı bulgu 1, 2, 3 | Açık alan dolu ve ömür; Ekran ve olay; Kişi (soru 2) |
 | Kapının 10 küçük eksiği | Bozuk açılış; Eski kayıt açılamadı; Ağlı oturum; Araç süresi; Kapı anahtarı; `_purge`; depo ölçümü; kısıt adları; Boyut; Arşiv güvenliği |
+| `public-api-engineer` koşul 1–8 | Taşıma; Olay kuralı; Gömülü pencere; Sessizlik süresi; docs/03 ve WAF denemesi; `sandbox_busy`; değişiklik satırları; Dış sözleşme testleri |
 | `security` koşul 1–13 | Kişi; Silme; Saklama ve yedek; Yer; Kova; Kaydetme; Arşiv güvenliği; Arşiv ucu; Adalet; Çalışma sırası ve kapı anahtarı; Kapanış ve gerçek küme; Olaylar; `patch` |
 
 ## Ekler — ADR metni (harfiyen; TL onayıyla yazılır)
