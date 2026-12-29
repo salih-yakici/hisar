@@ -309,8 +309,10 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
 - **Gereken boş bellek** (runc ile ölçüm, 2026-12-29): k3s konteynerinin 2,2 GB'lık tabanına, 20 MB dosyası olan her
   pod toplu kayıtta yaklaşık 75 MB ekler. Kapanan alanın podu birkaç saniye daha yer tutar: 36 alanlık bir kurumda aynı
   anda en çok 45 pod olur (alan + hazır havuz + 8 geçiş payı). Hesap (ölçülmedi, aynı oranla): bir dolu kurum 5,6 GB →
-  sunucuda en az 8 GB boş bellek ve `SANDBOX_K8S_MEM_LIMIT=8g`; platform tavanı 72 alan (iki kurum, 90 pod) 9 GB → en
-  az 12 GB ve `12g`. Komutların kendi kullanımı (alan başına en çok `sandbox_memory_mb`) ve gVisor payı bunun üstünedir.
+  sunucuda en az 8 GB boş bellek ve `SANDBOX_K8S_MEM_LIMIT=8g` (varsayılan); platform tavanı 72 alan (iki kurum, 90
+  pod) 9 GB → en az 12 GB ve `12g`. Komutların kendi kullanımı (alan başına en çok `sandbox_memory_mb`) ve gVisor payı
+  bunun üstünedir. `.env`'inde eski `SANDBOX_K8S_MEM_LIMIT=6g` satırı olan kurulumda değer kendiliğinden değişmez:
+  satır elle `8g` yapılır; yeni sınır `make up-app` ile konteyner yeniden kurulunca geçer.
 - **Taşma davranışı**: fork bombası bellek sınırını doldurursa çekirdek `sandboxd`'yi de öldürebilir; Kubernetes
   konteyneri yeniden başlatır (~1 sn), çalışma alanı korunur, yarıdaki komut ölür. Yalnızca o kurumun oturumu etkilenir.
 - **Kaçış denetimi**: `make sandbox-check` — kaçış (`k8s_escape_check.py`: ağ, jeton, kök, yetki, fork bombası,

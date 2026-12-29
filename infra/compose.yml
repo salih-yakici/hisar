@@ -1340,7 +1340,7 @@ services:
     privileged: true            # M1 K4: k3s kendi kapsayıcı çalışma zamanını yönetir (k3d ile aynı)
     tmpfs: ["/run", "/var/run"]
     ulimits: {nproc: 65535, nofile: {soft: 65535, hard: 65535}}
-    mem_limit: ${SANDBOX_K8S_MEM_LIMIT:-6g}
+    mem_limit: ${SANDBOX_K8S_MEM_LIMIT:-8g}
     volumes:
       - sandboxk8s:/var/lib/rancher/k3s
       - ./sandbox/k8s/kubelet.conf:/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-hisar.conf:ro
