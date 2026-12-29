@@ -1,11 +1,13 @@
-"""Kalıcı çalışma alanı denemeleri, Kubernetes sürümü (M1 adım 5): `make sandbox-check-k8s` agent-service'in içinde
-koşar (k8s_network_check.py gibi). Konuşmanın alanı askıya alınıp sürdürülünce dosya yerinde; sınırı aşan alan
-saklanmaz; kurumun alan sayısı dolunca oturum geçici açılır. Beklenen her satır karşılaştırılır; sapma varsa çıkış 1.
-Diskin silindiğini (PVC) kubectl ile Makefile denetler.
+"""Sohbet dosyalarının arşivi, gerçek `tar` ile (CAK, ADR-053 eki): `make sandbox-check` agent-service'in içinde koşar
+(k8s_network_check.py gibi). Alan tek kullanımlıktır; dosyalar arşivle yeni alana gelir, süreç ve `/tmp` gelmez. Bozuk,
+şişen (bomba), alan dışını ya da platform klasörünü gösteren arşiv ve FIFO zarar vermez; servis arşivi hiç açmaz.
+Arşiv bellektedir, nesne deposuna yazılmaz. Beklenen her satır karşılaştırılır; sapma varsa çıkış 1.
 """
 import asyncio
-import os
+import gzip
+import io
 import sys
+import tarfile
 import uuid
 
 import httpx
@@ -27,62 +29,111 @@ def _job(tenant: str) -> str:
                        .for_tenant(uuid.UUID(tenant)))
 
 
-URL = os.environ.get("SANDBOX_K8S_URL", "http://sandbox-k8s:30840")
-T = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())
-c = httpx.Client(base_url=URL, timeout=180, headers={   # SG F2 K3: kurum kasada imzalı iş belirtecinden
-    "x-hisar-service-token": _S["sandbox_service_token"],
-    JOB_TOKEN_HEADER: _job(T)})
+T = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())       # make sandbox-check verir ve sonda siler
+c = httpx.Client(base_url=_S["sandbox_service_url"], timeout=180, headers={
+    "x-hisar-service-token": _S["sandbox_service_token"], JOB_TOKEN_HEADER: _job(T)})
 LIM = {"cpu_millis": 1000, "memory_mb": 256, "pids": 64, "disk_mb": 64, "exec_timeout_s": 20, "ttl_s": 300}
+MB = 1024 * 1024
+FILE = tarfile.REGTYPE
+OK, UNPACKED, REFUSED, TOO_LARGE = 200, 204, 422, 413
 results = []
 
 
 def expect(label, ok, detail=""):
     results.append(ok)
-    print(f"{'tamam' if ok else 'SAPMA'}  {label:<34} {str(detail)[:100]}")
+    print(f"{'tamam' if ok else 'SAPMA'}  {label:<42} {str(detail)[:100]}")
 
 
-def session(conv, max_mb=1, max_count=1):
-    ws = {"id": str(conv), "max_mb": max_mb, "ttl_s": 600, "max_count": max_count}
-    r = c.post("/v1/sessions", json={"tenant_id": T, "limits": LIM, "concurrency": 2, "workspace": ws})
+def session():
+    r = c.post("/v1/sessions", json={"tenant_id": T, "limits": LIM, "concurrency": 3})
     r.raise_for_status()
-    return r.json()
+    return r.json()["id"]
 
 
 def sh(sid, script):
     r = c.post(f"/v1/sessions/{sid}/exec", json={"tenant_id": T, "argv": ["sh", "-c", script], "timeout_s": 20}).json()
-    return r["exit_code"], (r["stdout"] + r["stderr"]).strip()
+    return (r["stdout"] + r["stderr"]).strip()
+
+
+def pack(sid, limit=25 * MB):
+    return c.get(f"/v1/sessions/{sid}/archive", params={"max_bytes": limit})
+
+
+def unpack(sid, data):
+    return c.put(f"/v1/sessions/{sid}/archive", content=data).status_code
 
 
 def close(sid):
     c.delete(f"/v1/sessions/{sid}", params={"tenant_id": T}).raise_for_status()
 
 
-conv = uuid.uuid4()
-first = session(conv)
-expect("kalıcı alan açıldı", first.get("persistent") is True and first["id"] == "w-" + conv.hex, first.get("id"))
-code, out = sh(first["id"], "echo merhaba > /workspace/not.txt && echo yazildi")
-expect("dosya yazıldı", code == 0 and out == "yazildi", out)
-close(first["id"])                                        # askıya alınır: pod gider, disk kalır
+def archive(*members):
+    """(ad, tür, içerik ya da bağ hedefi) → tgz; kullanıcı kodunun üretebileceği düşmanca arşiv."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as tar:
+        for name, kind, value in members:
+            info = tarfile.TarInfo(name)
+            info.type = kind
+            if kind == tarfile.REGTYPE:
+                info.size = len(value)
+                tar.addfile(info, io.BytesIO(value.encode()))
+            else:
+                info.linkname = value
+                tar.addfile(info)
+    return out.getvalue()
 
-second = session(conv)
-expect("aynı alan sürdürüldü", second["id"] == first["id"] and second.get("persistent") is True, second.get("id"))
-code, out = sh(second["id"], "cat /workspace/not.txt")
-expect("dosya yerinde", code == 0 and out == "merhaba", out)
 
-other = session(uuid.uuid4())                             # kurumun alan sayısı (1) dolu: geçici oturum
-expect("alan sayısı doluysa geçici", other.get("persistent") is False and other["id"].startswith("s-"), other.get("id"))
-close(other["id"])
+first = session()
+sh(first, "mkdir -p rapor skills && echo merhaba > rapor/not.txt && echo x > skills/kotu.py && echo y > /tmp/gecici && "
+          "mkfifo boru && ln -s /etc/passwd bag")
+packed = pack(first)
+expect("FIFO varken paketlendi", packed.status_code == OK, f"HTTP {packed.status_code}, {len(packed.content)} bayt")
+sh(first, "head -c 3000000 /dev/urandom > buyuk.bin")
+over = pack(first, MB)
+expect("sınırı aşan arşiv verilmiyor", over.status_code == TOO_LARGE, f"HTTP {over.status_code}")
+close(first)
 
-code, out = sh(second["id"], "head -c 2097152 /dev/zero > /workspace/buyuk.bin && echo tamam")
-expect("sınırı aşan dosya yazıldı", code == 0, out)
-close(second["id"])                                       # 2 MB > 1 MB: alan saklanmaz
+second = session()
+expect("yeni alan boş", sh(second, "ls -A | grep -v '^.hisar$'; ls /tmp") == "", second)
+code = unpack(second, packed.content)
+out = sh(second, "cat rapor/not.txt; test -e skills && echo skills-var; test -e boru && echo boru-var; "
+                 "test -e /tmp/gecici && echo tmp-var; echo son")
+expect("dosya geldi; skills, FIFO, /tmp gelmedi", code == UNPACKED and out == "merhaba\nson", f"HTTP {code}; {out!r}")
 
-third = session(conv)
-code, out = sh(third["id"], "test -e /workspace/not.txt && echo var || echo yok")
-expect("sınırı aşan alan saklanmadı", out == "yok", out)
-code, out = sh(third["id"], "id -u; touch /workspace/yazilabilir && echo yazilabilir")
-expect("yeni disk kullanıcıya yazılabilir", out.endswith("yazilabilir") and out.startswith("10001"), out)
-close(third["id"])
+code = unpack(second, b"bozuk arsiv degil")
+expect("bozuk arşiv reddedildi", code == REFUSED, f"HTTP {code}")
+code = unpack(second, packed.content[: len(packed.content) // 2])
+expect("yarım arşiv reddedildi", code == REFUSED, f"HTTP {code}")
+
+code = unpack(second, archive(("boru2", tarfile.FIFOTYPE, ""), (".//skills/ekili.py", FILE, "x"),
+                              ("ek.txt", FILE, "ek")))
+out = sh(second, "test -e skills && echo skills-var; test -e boru2 && echo boru-var; cat ek.txt")
+expect("ekili skill ve FIFO açılıştan sonra yok", code == UNPACKED and out == "ek", f"HTTP {code}; {out!r}")
+
+# Kabul edilse de reddedilse de alanın dışına yazılmaz; reddedilen arşivin alanını agent-service atar, temizini açar
+for label, hostile in (("`..` ve mutlak yol", archive(("../../tmp/kacak", FILE, "x"), ("/tmp/kacak", FILE, "x"))),
+                       ("dışarı bağ üzerinden", archive(("disari", tarfile.SYMTYPE, "/tmp"),
+                                                         ("disari/kacak", FILE, "x")))):
+    code = unpack(second, hostile)
+    out = sh(second, "ls /tmp; cat rapor/not.txt")
+    expect(f"alan dışına yazılmadı: {label}", code in (UNPACKED, REFUSED) and out == "merhaba", f"HTTP {code}; {out!r}")
+close(second)
+
+third = session()                                          # 48 MB'lık alana 300 MB açılan küçük arşiv
+header = io.BytesIO()
+info = tarfile.TarInfo("sifir.bin")
+info.size = 300 * MB
+with gzip.GzipFile(fileobj=header, mode="wb") as gz:
+    gz.write(info.tobuf())
+    for _ in range(300):
+        gz.write(bytes(MB))
+bomb = header.getvalue()
+code = unpack(third, bomb)
+expect("bomba reddedildi", code == REFUSED, f"HTTP {code}, {len(bomb) // 1024} KB → 300 MB")
+close(third)
+fourth = session()
+expect("bombadan sonra yeni alan çalışıyor", sh(fourth, "echo calisti") == "calisti", fourth)
+close(fourth)
 
 print(f"\n{sum(results)}/{len(results)} beklenen sonuç (kurum {T})")
 sys.exit(0 if all(results) else 1)

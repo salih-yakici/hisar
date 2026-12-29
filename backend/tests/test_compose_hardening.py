@@ -442,9 +442,17 @@ def test_sandbox_service_is_confined_to_tenant_namespaces():
     role = docs[("ClusterRole", "hisar-sandbox-service")]["rules"]
     pods = next(r for r in role if r["resources"] == ["pods"])
     assert set(pods["verbs"]) == {"get", "list", "watch"}  # pod oluşturamaz; sandbox'ı denetleyici açar
+    boxes = next(r for r in role if r["resources"] == ["sandboxes"])
+    assert set(boxes["verbs"]) == {"get", "list", "watch"}  # askıya alma kalktı (CAK): yalnızca claim yönetilir
     assert not any("*" in r["verbs"] or "secrets" in r["resources"] for r in role)
     for ns in ("hisar-sandbox", "sandbox-egress"):
         assert docs[("Namespace", ns)]["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"
+
+
+def test_update_applies_the_cluster_base_objects():
+    """k3s bağlı dosyayı yalnızca açılışta uygular: yetki daraltması güncellemede açıkça uygulanmalı (CAK adım 6)."""
+    recipe = (INFRA_DIR / "Makefile").read_text(encoding="utf-8").split("\nsandbox-cluster-service:")[1].split("\n\n")[0]
+    assert recipe.index("hisar-base.yaml") < recipe.index("sandbox-service.yaml")
 
 
 def test_sandbox_workload_cannot_outrank_its_managers():

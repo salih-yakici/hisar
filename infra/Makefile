@@ -25,7 +25,7 @@ EVAL_PY = PYTHONPATH=.:../evals uv run python
 # yok: yerelde yalnızca kubectl'in kendi süresi. Komut `</dev/null` ile: ayrı süreç grubu uçbirimden okursa durdurulur
 bounded = $(if $(shell command -v timeout),timeout -k 10 $(1) )
 
-.PHONY: help lint init check-env check-env-core bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-voice-outcome eval-guard eval-projects eval-tools eval-harness eval-patterns eval-retrieval eval-compaction eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync litellm-settings gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild telephony-tls jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env check-env-core bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-load-check sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-voice-outcome eval-guard eval-projects eval-tools eval-harness eval-patterns eval-retrieval eval-compaction eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync litellm-settings gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild telephony-tls jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -142,6 +142,8 @@ sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kü
 		$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null; \
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n sandbox-egress create secret generic sandbox-egress \
 		--from-literal=secret="$$egress" --dry-run=client -o yaml | $(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null
+	@# Temel nesneler (RBAC, ilkeler): k3s dosyayı açılışta uygular; güncellenen dosyayı çalışan konteyner görmez
+	$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - < sandbox/k8s/hisar-base.yaml
 	$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - < sandbox/k8s/sandbox-egress.yaml
 	$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - < sandbox/k8s/sandbox-service.yaml
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n sandbox-egress rollout restart deploy/sandbox-egress >/dev/null
@@ -175,21 +177,17 @@ drill-restart: ## SG F2 P3: yeniden başlatma tatbikatı — koşu sürerken iş
 	@test -n "$(t)" -a -n "$(a)" || { echo "kullanım: make drill-restart t=<kurum kısa adı> a=<yayımlanmış asistan>"; exit 2; }
 	python3 drill/restart_drill.py $(t) $(a)
 
-sandbox-check: ## Sandbox kaçış, ağ ve kalıcı alan denemeleri (ADR-042, M1); make up-app sonrası, sunucuda gVisor ile de
+sandbox-check: ## Sandbox kaçış, ağ ve sohbet dosyası arşivi denemeleri (ADR-042, CAK); make up-app sonrası, sunucuda gVisor ile de
 	COMPOSE="$(COMPOSE)" python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:3}
 	@N=$$(python3 -c 'import uuid;print(uuid.uuid4())'); W=$$(python3 -c 'import uuid;print(uuid.uuid4())'); \
 	ns(){ echo kurum-$$(echo $$1 | tr -d -); }; \
 	cleanup(){ $(call bounded,90)$(COMPOSE) exec -T sandbox-k8s kubectl delete namespace $$(ns $$N) $$(ns $$W) \
 	  --wait=false --ignore-not-found --request-timeout=60s </dev/null >/dev/null; }; trap cleanup EXIT; \
 	$(COMPOSE) exec -T agent-service python - $$N < sandbox/k8s_network_check.py && \
-	$(COMPOSE) exec -T agent-service python - $$W < sandbox/k8s_workspace_check.py && \
-	$(call bounded,180)$(COMPOSE) exec -T sandbox-k8s kubectl -n $$(ns $$W) delete sandboxclaims --all --wait=true \
-	  --timeout=120s </dev/null >/dev/null && \
-	for i in $$(seq 1 30); do \
-	  pvc=$$($(call bounded,20)$(COMPOSE) exec -T sandbox-k8s kubectl -n $$(ns $$W) get pvc --no-headers \
-	    --request-timeout=10s </dev/null 2>/dev/null) && test -z "$$pvc" && \
-	  { echo "tamam  claim silinince disk (PVC) silindi"; exit 0; }; sleep 2; done; \
-	echo "SAPMA  claim silindi ama disk (PVC) duruyor"; exit 1
+	$(COMPOSE) exec -T agent-service python - $$W < sandbox/k8s_workspace_check.py
+
+sandbox-load-check: ## Kod çalıştırma yük ve çökme denemesi (CAK): 30 iş × 3, çökme, yalıtım; kendi deneme kurumuyla [n=<iş>]; sakin saatte
+	COMPOSE="$(COMPOSE)" python3 sandbox/load_check.py $(or $(n),30)
 
 sandbox-init: ## SUNUCU: gVisor (runsc, sabit sürüm) /opt/hisar/gvisor'a; k3s'e compose.gvisor.yml bağlar (root; Docker'a dokunmaz)
 	@test "$$(uname -s)" = Linux || { echo "sandbox-init yalnızca Linux sunucuda (yerelde runc, yalıtım zayıf)"; exit 1; }

@@ -62,7 +62,7 @@ rules:
     verbs: [get, list, watch, create, update, patch, delete]
   - apiGroups: [agents.x-k8s.io]
     resources: [sandboxes]
-    verbs: [get, list, watch, patch]            # kalıcı alan: askıya alma / sürdürme (operatingMode, M1 adım 5)
+    verbs: [get, list, watch]                   # yalnızca okur: alan tek kullanımlık, durumu claim'den yönetilir (CAK)
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
