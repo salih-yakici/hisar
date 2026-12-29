@@ -22,12 +22,13 @@ from modules.conversations.contract import (
     PORTAL_ASSISTANT,
     AssistantGateway,
     ChatAnswer,
-    ChatDelta,
     ChatEvent,
     ChatMessage,
     ModelGateway,
     ProjectInstructions,
     clean_messages,
+    single_answer,
+    whole_answer,
 )
 from modules.conversations.domain.feedback import SHARED_QUESTION_MAX
 from modules.conversations.ports import ConversationsScope, ConversationsUnit
@@ -212,11 +213,13 @@ class CallSender:
         return replace(answer, duration_ms=round((time.monotonic() - started) * 1000))
 
     async def open(self, call: Call) -> AsyncIterator[ChatEvent]:
-        """Akış kapalıysa (platform ya da asistan) tek seferlik cevap tek parça olarak gelir — arayüz aynı."""
-        if not (self._streaming and call.stream):
-            return _single(await self.send(call))
+        """Akış platformda kapalıysa tek seferlik cevap tek parça olarak gelir. Asistanda kapalıysa çağrı yine akışlıdır
+        (CAK: sıra yazısı ve canlı bağlantı), cevap sonda tek parça — arayüz aynı."""
+        if not self._streaming or not (call.stream or call.is_agent):
+            return single_answer(await self.send(call))
         await self._keys.admit(call.actor.tenant_id, call.per_minute)
-        return self._relay(call, await self._key(call))
+        events = self._relay(call, await self._key(call))
+        return events if call.stream else whole_answer(events)
 
     async def _relay(self, call: Call, key: str) -> AsyncIterator[ChatEvent]:
         started, emitted = time.monotonic(), False
@@ -267,12 +270,6 @@ def with_extras(call: Call, attachments: list[dict[str, Any]] | None = None, act
     if workspace is not None:
         call.metadata["hisar_workspace"] = str(workspace)
     return call
-
-
-async def _single(answer: ChatAnswer) -> AsyncIterator[ChatEvent]:
-    if answer.answer:
-        yield ChatDelta(answer.answer)
-    yield answer
 
 
 def _timed(event: ChatEvent, started: float) -> ChatEvent:

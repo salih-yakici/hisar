@@ -8,7 +8,14 @@ from hisar_core.errors import AppError
 from hisar_core.gateway_errors import block_error
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.conversations.contract import ChatAnswer, ChatProgress, ChatQueued, ChatStep
+from modules.conversations.contract import (
+    ChatAnswer,
+    ChatDelta,
+    ChatProgress,
+    ChatQueued,
+    ChatStatus,
+    ChatStep,
+)
 from scripts.openapi import schema
 from tests.contracts.platform.fakes import claims
 
@@ -255,7 +262,29 @@ async def test_widget_stream_respects_assistant_switch(client, idp, world, gatew
     auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
     r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "x"}]}, headers=auth)
     events = [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")]
-    assert [e["type"] for e in events] == ["delta", "done"] and getattr(assistants, "streams", 0) == 0
+    assert [e["type"] for e in events] == ["delta", "done"] and assistants.streams == 1      # iç akış (CAK)
+    assert events[0]["text"] == events[1]["answer"]
+
+
+async def test_widget_switched_off_stream_shows_only_the_turn(client, idp, world, gateway, assistants, monkeypatch):
+    """CAK: akışı kapalı asistanda pencereye yalnız sıra ve bitmiş cevap gider; ara metin, adım ve durum çıkmaz."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    await client.put(f"/assistants/{a['id']}", headers=CSRF, json={
+        "name": a["name"], "definition": {**a["definition"], "stream": False}, "collection_ids": []})
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+
+    async def run(*_args, **_kwargs):
+        yield ChatStatus("Belgelerde arıyor")
+        yield ChatDelta("ham-metin")
+        yield ChatQueued(1, "code")
+        yield ChatProgress(ChatStep("run_code", {}, True))
+        yield ChatAnswer("Tamam.", (), ())
+
+    monkeypatch.setattr(assistants, "stream", run)
+    r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "x"}]}, headers=auth)
+    events = [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")]
+    assert events[:2] == [{"type": "queued", "position": 1}, {"type": "delta", "text": "Tamam."}]
+    assert [e["type"] for e in events[2:]] == ["done"] and "ham-metin" not in r.text
 
 
 async def test_widget_stream_error_frame_carries_only_side(client, idp, world, gateway, assistants, monkeypatch):

@@ -1,7 +1,18 @@
 """HTTP sözleşmesi: sohbet akışı (SSE) — delta / step / done / error, sınırlar akıştan önce, gövde sınırı."""
 import json
 
+import pytest
+
 from apps.portal_api import dependencies as deps
+from hisar_core.errors import AppError
+from modules.conversations.contract import (
+    ChatAnswer,
+    ChatDelta,
+    ChatProgress,
+    ChatQueued,
+    ChatStatus,
+    ChatStep,
+)
 from modules.studio.contract import Definition
 
 from .conftest import CSRF
@@ -39,7 +50,52 @@ async def test_stream_falls_back_to_single_chunk_when_assistant_stream_off(clien
                          json={"name": a["name"], "definition": definition, "collection_ids": []})
     assert r.status_code == 200 and r.json()["definition"]["stream"] is False
     events = _events((await client.post(f"/assistants/{a['id']}/chat/stream", json=MSG, headers=CSRF)).text)
-    assert [e["type"] for e in events] == ["delta", "done"] and getattr(assistants, "streams", 0) == 0
+    assert [e["type"] for e in events] == ["delta", "done"] and assistants.streams == 1      # iç akış (CAK)
+    assert events[0]["text"] == events[1]["answer"] == "On dört gün [1]."
+
+
+async def test_switched_off_stream_shows_only_the_turn_and_the_final_answer(client, idp, world, assistants,
+                                                                            monkeypatch):
+    """CAK: ara metin (koruma sonradan değiştirmiş olabilir), adım ve durum satırı çıkmaz; yalnız sıra ve cevap."""
+    await _setup(client, idp, world)
+    a = await _create(client, [])
+    await client.put(f"/assistants/{a['id']}", headers=CSRF, json={
+        "name": a["name"], "definition": {**a["definition"], "stream": False}, "collection_ids": []})
+
+    async def run(*_args, **_kwargs):
+        yield ChatQueued(3)
+        yield ChatStatus("Belgelerde arıyor")
+        yield ChatDelta("ham-metin")
+        yield ChatQueued(2, "code")
+        yield ChatQueued(0, "code")
+        yield ChatProgress(ChatStep("run_code", {}, True))
+        yield ChatAnswer("Maskeli cevap.", (), ())
+
+    monkeypatch.setattr(assistants, "stream", run)
+    text = (await client.post(f"/assistants/{a['id']}/chat/stream", json=MSG, headers=CSRF)).text
+    events = _events(text)
+    assert events[:4] == [{"type": "queued", "position": 3}, {"type": "queued", "position": 2, "reason": "code"},
+                          {"type": "queued", "position": 0, "reason": "code"},
+                          {"type": "delta", "text": "Maskeli cevap."}]
+    assert [e["type"] for e in events[4:]] == ["done"] and "ham-metin" not in text
+
+
+@pytest.mark.parametrize("stream", [True, False])
+async def test_request_is_not_resent_once_an_event_came(client, idp, world, assistants, monkeypatch, stream):
+    await _setup(client, idp, world)
+    a = await _create(client, [])
+    await client.put(f"/assistants/{a['id']}", headers=CSRF, json={
+        "name": a["name"], "definition": {**a["definition"], "stream": stream}, "collection_ids": []})
+    sent = []
+
+    async def run(*_args, **_kwargs):
+        sent.append(1)
+        yield ChatStatus("Belgelerde arıyor")
+        raise AppError("invalid_api_key", 401, "x")
+
+    monkeypatch.setattr(assistants, "stream", run)
+    await client.post(f"/assistants/{a['id']}/chat/stream", json=MSG, headers=CSRF)
+    assert len(sent) == 1
 
 
 async def test_platform_switch_off_disables_streaming_and_reports_feature(client, idp, world, assistants, monkeypatch):

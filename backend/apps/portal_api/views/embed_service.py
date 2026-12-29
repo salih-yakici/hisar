@@ -18,10 +18,11 @@ from hisar_core.resource_access import Level
 from modules.conversations.contract import (
     AssistantGateway,
     ChatAnswer,
-    ChatDelta,
     ChatEvent,
     ChatMessage,
     clean_messages,
+    single_answer,
+    whole_answer,
 )
 from modules.platform.contract import (
     AGENT_CALLS_BUCKET,
@@ -154,13 +155,14 @@ class EmbedService:
 
     async def chat_stream(self, token: str, messages: list[ChatMessage],
                           action: dict[str, Any] | None = None) -> AsyncIterator[ChatEvent]:
-        """Akışlı pencere sohbeti (ADR-022). Platform ya da asistanın `stream` ayarı kapalıysa tek parça."""
+        """Akışlı pencere sohbeti (ADR-022). Platformda kapalıysa tek parça; asistanda kapalıysa
+        çağrı yine akışlı (CAK: sıra yazısı ve canlı bağlantı), cevap sonda tek parça."""
         session, team, slug, messages, stream, meta = await self._prepare(token, messages, action)
         model = session.model
-        if not (self._streaming and stream):
-            answer = await self.chat_prepared(session, team, slug, model, messages, meta)
-            return _single(answer)
-        return self._relay(session, team, slug, model, messages, await self._key(session, team, slug), meta)
+        if not self._streaming:
+            return single_answer(await self.chat_prepared(session, team, slug, model, messages, meta))
+        events = self._relay(session, team, slug, model, messages, await self._key(session, team, slug), meta)
+        return events if stream else whole_answer(events)
 
     async def chat_prepared(self, session: EmbedSession, team: str, slug: str, model: str,
                             messages: list[ChatMessage], meta: dict[str, Any] | None = None) -> ChatAnswer:
@@ -274,9 +276,3 @@ def _require_active(tenant: Tenant | None) -> Tenant:
 
 def _subject(session: EmbedSession) -> str:
     return f"embed:{session.assistant_slug}:{'kisitli' if session.restricted else 'acik'}"
-
-
-async def _single(answer: ChatAnswer) -> AsyncIterator[ChatEvent]:
-    if answer.answer:
-        yield ChatDelta(answer.answer)
-    yield answer
