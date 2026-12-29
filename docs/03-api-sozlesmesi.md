@@ -757,7 +757,10 @@ adı taşımaz; araç bitince `step` gelir. Müşteri API'sinde ve sesli görü�
 `{"type": "step_started", "kind", "status" (ses türlerinde null), "say"}` (`say`: sıradaki sesli ara cümle), Agent
 Protocol'de `custom` olayında. Gömülü pencere (`/embed/v1/chat/stream`) de `status` alır.
 Araçtan önceki söz de akar ve son cevapta yer almayabilir; yetkili cevap `metadata.answer`.
-`done.answer` yetkili cevaptır. Akış öncesi hatalar normal HTTP hata yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında aynı uç `delta` + `done` döner.
+`done.answer` yetkili cevaptır. Akış öncesi hatalar normal HTTP hata yanıtıdır; ilk 15 sn'de hiç olay gelmezse yanıt
+200 ile başlar, veri gelene kadar 15 sn'de bir ":" ile başlayan SSE yorum satırı gider ve sonraki hata `error` olayıdır
+(kod aynı). `CHAT_STREAMING=false` kurulumunda aynı uç `delta` + `done` döner. Asistanın `stream: false` ayarında da
+cevap sonda tek `delta` + `done`'dır; öncesinde yalnızca `queued` ve yorum satırı gelebilir (CAK).
 `GET /auth/me` → `features.chat_streaming`. Müşteri API'sinde `stream: true` artık gerçek akış (son parçada
 `metadata.answer`, araç adımları `hisar` alanında); asistanın `stream` ayarı kapalıysa tek parça.
 
@@ -1334,8 +1337,10 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   gelirse aynısını bir kez yeniden gönderir. Süre dolunca saklanan istek silinir ve kutu açılır; geç gelen belirteç
   yalnız sonraki isteklerde kullanılır, ziyaretçi soruyu yeniden yazar ya da kartı yeniden onaylar. Reddedilen istek
   işlenmemiştir; onayın süresi ve sahibi sunucuda yeniden denetlenir.
-- Akış (ADR-022): sınır ve yetki hataları akış başlamadan normal HTTP hatasıdır. `CHAT_STREAMING=false` veya
-  asistanın `stream: false` ayarında aynı uç tek `delta` + `done` döner. `done` iç kimlik, adım argümanı ve
+- Akış (ADR-022): sınır ve yetki hataları akış başlamadan normal HTTP hatasıdır; ilk olaydan önceki öteki hatalar da,
+  ne kadar geç gelirse gelsin. `CHAT_STREAMING=false` kurulumunda aynı uç tek `delta` + `done` döner. Asistanın
+  `stream: false` ayarında da cevap sonda tek `delta` + `done`'dır; öncesinde yalnızca `queued`, ondan sonraki
+  sessizlikte yorum satırı gelebilir (CAK) ve `queued`'dan sonraki hata `error` olayıdır. `done` iç kimlik, adım argümanı ve
   kullanım taşımaz (pencere üçüncü taraf sayfada çalışır). Parçalar geçicidir, kesin cevap `done.answer`'dır. Model
   cevap üretemezse hata `assistant_unavailable` olarak gelir.
 - Koruma engeli (KSD2, KYR): pencere engel metnini kendisi seçer. Hata `{field: "message", issue: "tenant"}`
