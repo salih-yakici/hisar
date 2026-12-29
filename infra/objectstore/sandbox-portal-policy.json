@@ -23,6 +23,16 @@
       ]
     },
     {
+      "Sid": "PortalWorkspacesDelete",
+      "Effect": "Allow",
+      "Action": [
+        "s3:DeleteObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::sandbox/workspaces/*"
+      ]
+    },
+    {
       "Sid": "BucketLocation",
       "Effect": "Allow",
       "Action": [

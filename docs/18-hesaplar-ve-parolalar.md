@@ -308,9 +308,9 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 | `portal-docs` | `OBJECTSTORE_PORTAL_DOCS_SECRET` | portal-api | `documents` kovasına yükle / sil |
 | `ingest` | `OBJECTSTORE_INGEST_SECRET` | ingest-worker | `documents` kovasından oku / sil |
 | `langfuse` | `LANGFUSE_S3_SECRET_KEY` | Langfuse | yalnızca `langfuse` kovası |
-| `portal-files` | `OBJECTSTORE_PORTAL_FILES_SECRET` | portal-api | `sandbox/attachments/*` yaz / sil (ham ek), `sandbox/generated/*` oku (indirme) — ADR-042 |
+| `portal-files` | `OBJECTSTORE_PORTAL_FILES_SECRET` | portal-api | `sandbox/attachments/*` yaz / sil (ham ek), `sandbox/generated/*` oku (indirme), `sandbox/workspaces/*` yalnızca sil (sohbet silinince dosyaları; CAK) — ADR-042 |
 | `rag-docs` | `OBJECTSTORE_RAG_DOCS_SECRET` | rag-service | `documents` kovasına yaz / sil, okuma yok (portal-docs ile aynı politika; genel RAG API'si, M2) |
-| `agent-files` | `OBJECTSTORE_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz — ADR-042 (çalışma alanı M1'den beri kümede) |
+| `agent-files` | `OBJECTSTORE_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz ve oku, `sandbox/workspaces/*` yaz ve oku (sohbet dosyaları; silme ve listeleme yok; CAK) — ADR-042 |
 | `ingest` (ek politika) | — | ingest-worker | `sandbox` kovasında listele / sil (süpürücü) |
 | `docgen` | `OBJECTSTORE_DOCGEN_SECRET` (kasada `DOCGEN_STORE_SECRET`) | docgen-service | yalnızca `docgen` kovasının `docgen/` önekine yaz / oku / sil, listeleme yok (SM, ADR-108); portal-api'de docgen kullanıcısı yok |
 | `portal-images` | `OBJECTSTORE_PORTAL_IMAGES_SECRET` (kasada `IMAGES_STORE_SECRET`) | portal-api | `conversations/images/*` yaz / sil, yalnızca `images/` önekinde listele, okuma yok (sohbet resmi; GR, K8) |
