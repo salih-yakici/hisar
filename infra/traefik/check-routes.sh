@@ -25,6 +25,9 @@ check open GET  "$P" /api/tenants/me
 check open GET  "$P" /api/tenants/me/general-assistant/collections   # GY aşama 1: genel asistan koleksiyonları
 check open GET  "$P" /api/tenants/me/presentations   # GY 9d: kurum sunum anahtarı (yalnız PUT, 9e; GET 405)
 check open GET  "$P" /api/tenants/me/image-input     # GR 5: kurum resim girdisi anahtarı (yalnız PUT; GET 405)
+check open GET  "$P" /api/tenants/me/general-assistant/setup   # IKK: kurumun ilk kurulumu (yalnız POST; GET 405)
+check open GET  "$P" /api/tenants/me/logo            # IKK: kurum logosu (yalnız PUT, DELETE; GET 405)
+check open GET  "$P" /api/tenants/me/logo.webp       # IKK: kurum logosunun görseli
 check open GET  "$P" /api/users
 check open GET  "$P" /api/api-keys
 check open GET  "$P" /api/presentation-templates      # SM: kurum sunum şablonları (portal-api)
