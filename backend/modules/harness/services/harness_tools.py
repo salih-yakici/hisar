@@ -199,7 +199,7 @@ class DelegateTool:
                         write=self.resolver.sub_write(ctx, sub_assistant, approvals=sub_scope is not None),
                         sub=SubRun(depth=self.depth + 1, chain=(*self.chain, assistant.slug),
                                    deadline=time.monotonic() + limit, scope=sub_scope, result=child,
-                                   resuming=self.resuming, files=self.files)), timeout=limit)
+                                   resuming=self.resuming, files=self.files, queue=run.queue)), timeout=limit)
             except GraphInterrupt:
                 # Alt asistan onay bekliyor: kart bu (kök) çalıştırmanın; zincir karta yazılır, durma yukarı taşınır
                 proposed = child.pending_action

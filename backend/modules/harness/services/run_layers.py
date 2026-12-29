@@ -29,6 +29,7 @@ from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import VOICE_HINT
 from modules.harness.domain.run_context import RunContext
+from modules.harness.services.code_queue import QueueNotice
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.harness import Layer
 from modules.harness.services.plan_view import RunStart
@@ -157,6 +158,7 @@ class RunState:
     plan_notice: str | None = None      # planın cevaba eklenen sabit notu (zorunlu adım, bütçe; PY)
     # Koşunun teslim edilen dosya sayacı (SM): kökte yeni, alt koşuda kökünkü (`SubRun.files`; `RunGraph` verir)
     files: FileQuota = field(default_factory=FileQuota)
+    queue: QueueNotice = field(default_factory=QueueNotice)     # kod sırası olayı (CAK): kökte yeni, alt koşuda kökünkü
 
     def measured(self, used: int) -> None:
         """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""

@@ -142,10 +142,13 @@ class Toolbox:
 
     def timeout_for(self, name: str, default: float) -> float:
         """Araç katmanının süre sınırı: genel `tool_call_timeout_s`; sunum aracında docgen istemcisinin kendi süresi
-        daha uzunsa o (çizim genel sınırla kesilmez; istemcinin süresi dolunca Türkçe araç hatası, SM).
+        daha uzunsa o (çizim genel sınırla kesilmez; istemcinin süresi dolunca Türkçe araç hatası, SM);
+        kod aracında sıra + açılış + komut (her pay içeride ayrı kesilir, CAK).
         Bağlı sistem çağrısında geçidinkini aşmaz: geçit önce keserse cevapsızlık sıradan hatadan ayrılamaz (CY2)."""
         if name == CREATE_PRESENTATION and self._presentation is not None:
             return max(default, self._presentation.timeout_s)
+        if name in CODE_TOOLS and self._code is not None:
+            return max(default, self._code.timeout_s)
         return min(default, MCP_CALL_TIMEOUT_S) if name in self._mcp else default
 
     def step_name(self, name: str, args: dict[str, Any] | None = None) -> str:

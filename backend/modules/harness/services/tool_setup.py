@@ -23,6 +23,7 @@ from modules.harness.domain.attachments import Attachment
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import current_question
 from modules.harness.domain.file_quota import FileQuota
+from modules.harness.domain.gate import code_call_s
 from modules.harness.domain.policy import (
     browser_tools_allowed,
     code_network_allowed,
@@ -46,13 +47,14 @@ from modules.harness.ports import (
     ToolCatalog,
 )
 from modules.harness.services.browser_tools import BrowserTools
+from modules.harness.services.code_queue import CodeGates, CodeQueue, QueueNotice, shares
 from modules.harness.services.code_tools import CodeTools
 from modules.harness.services.presentation_tool import PresentationPorts, PresentationTool
 from modules.harness.services.token_budget import TOKEN_COUNTER
 from modules.harness.services.tool_middleware import public_args
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
 from modules.harness.services.web_search_tool import WebSearchPorts, WebSearchTool
-from modules.sandbox.contract import WorkspaceSpec
+from modules.harness.services.workspace_files import WorkspaceFiles
 
 log = logging.getLogger("hisar.agent")
 DELEGATE_TOOL = "ask_assistant"      # alt asistan (ADR-047)
@@ -73,22 +75,24 @@ class ToolSetup:
                  sandbox: Sandbox | None, files: FileStore | None, sandbox_domains: SandboxPolicy | None,
                  browser: BrowserMcp | None = None, web_search: WebSearchPorts | None = None,
                  local_now: Callable[[uuid.UUID], Awaitable[datetime]] | None = None,
-                 presentation: PresentationPorts | None = None) -> None:
+                 presentation: PresentationPorts | None = None, code_gates: CodeGates | None = None) -> None:
         """`web_search`: kurulumun web araması (WA); `local_now`: kurumun saati (sayaç dönemi); `presentation`:
-        kurulumun sunum motoru bağı (SM; docgen bağlı değilse None)."""
+        kurulumun sunum motoru bağı (SM; docgen bağlı değilse None). `code_gates`: kod çalıştırma sırası (CAK;
+        yoksa kod araçları verilmez)."""
         self._models, self._limits, self._model_name = models, limits, model_name
         self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
         self._sandbox, self._files, self._sandbox_domains = sandbox, files, sandbox_domains
         self._browser = browser
         self._web_search, self._local_now = web_search, local_now
-        self._presentation = presentation
+        self._presentation, self._code_gates = presentation, code_gates
 
     async def code_tools(self, ctx: RunContext, assistant: AssistantDefinition,
-                         attachments: list[Attachment], depth: int = 0) -> CodeTools | None:
+                         attachments: list[Attachment], notice: QueueNotice, depth: int = 0) -> CodeTools | None:
         """Kod çalıştırma araçları (ADR-042): asistanda açık ve sandbox bağlıysa (her kanalda, görevde de). Oturum
-        tembel açılır; ağı kurumun izin listesiyle, değerlendirme ve önizlemede ağsız (`code_network_allowed`)."""
-        caller = ctx.caller
-        if self._sandbox is None or not code_tools_allowed(assistant_code_exec=assistant.code_exec):
+        tembel açılır; ağı kurumun izin listesiyle, değerlendirme ve önizlemede ağsız (`code_network_allowed`).
+        `notice`: koşunun sıra olayı."""
+        caller, gates = ctx.caller, self._code_gates
+        if self._sandbox is None or gates is None or not code_tools_allowed(assistant_code_exec=assistant.code_exec):
             return None
         tenant = caller.tenant_id
         get = self._limits.get
@@ -118,16 +122,18 @@ class ToolSetup:
         if self._sandbox_domains is not None and code_network_allowed(ctx.channel,
                                                                       assistant_network=assistant.code_network):
             domains = tuple(await self._sandbox_domains.list(tenant))     # kesilmez: sondaki engel düşerdi (KGD)
-        workspace = None
-        # Kalıcı alan yalnızca kök çalıştırmada: alt asistanlar (paralel olabilir) konuşmanın alanına yazmaz
-        workspace_id = ctx.workspace_id if depth == 0 else None
-        if workspace_id is not None:
-            workspace = WorkspaceSpec(workspace_id, await get(tenant, Limit.SANDBOX_WORKSPACE_MB),
-                                      60 * await get(tenant, Limit.SANDBOX_WORKSPACE_TTL_MIN),
-                                      await get(tenant, Limit.SANDBOX_WORKSPACES_PER_TENANT))
-        return CodeTools(self._sandbox, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY), inputs,
-                         limits["exec_timeout_s"], domains, workspace,
-                         output_chars=await get(tenant, Limit.CODE_OUTPUT_CHARS))
+        # Sohbetin dosyaları yalnızca kök çalıştırmada: alt asistan (paralel olabilir) konuşmanın kaydına dokunmaz
+        conversation = ctx.workspace_id if depth == 0 else None
+        stored_mb = await get(tenant, Limit.SANDBOX_WORKSPACE_MB)       # 0: hiç saklanmaz
+        workspace = WorkspaceFiles(files, gates.workspace, tenant, conversation, stored_mb * 1024 * 1024) if (
+            conversation is not None and files is not None and stored_mb > 0) else None
+        wait_s, exec_s = await get(tenant, Limit.SANDBOX_QUEUE_WAIT_S), limits["exec_timeout_s"]
+        queue = CodeQueue(gates, tenant, shares(await get(tenant, Limit.SANDBOX_ACTIVE_PER_TENANT),
+                                                await get(tenant, Limit.SANDBOX_ACTIVE_TOTAL), wait_s,
+                                                code_call_s(0, exec_s)), notice)
+        return CodeTools(self._sandbox, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY), inputs, exec_s,
+                         domains, workspace, queue=queue, output_chars=await get(tenant, Limit.CODE_OUTPUT_CHARS),
+                         keeps_files=conversation is not None)
 
     async def browser_tools(self, ctx: RunContext, assistant: AssistantDefinition,
                             *, write: bool) -> BrowserTools | None:

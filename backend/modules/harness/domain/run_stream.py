@@ -106,6 +106,18 @@ class AgentProtocolParts:
         return self._event("end", None)
 
 
+class QuietParts(AgentProtocolParts):
+    """Akışı kapalı asistanın iç akışı (CAK): portal ve gömülü pencere bağlantısı canlı kalır, sıra olayı görünür.
+    Metin parçası ve adım yerine sabit yorum satırı gider (istemci atlar); cevap sonda, denetimden geçmiş hâliyle."""
+    _SILENT = b": bekliyor\n\n"
+
+    def delta(self, text: str) -> bytes:
+        return self._SILENT
+
+    def step(self, item: dict[str, Any]) -> bytes:
+        return super().step(item) if item.get("type") == "queued" else self._SILENT
+
+
 async def single_parts(completion: dict[str, Any]) -> AsyncIterator[bytes]:
     """Akış kapalıyken (platform ya da asistan) tek seferlik cevap Agent Protocol akışı olarak."""
     parts = AgentProtocolParts()

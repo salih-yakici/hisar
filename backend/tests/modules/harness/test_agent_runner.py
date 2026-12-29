@@ -129,6 +129,8 @@ class Limits:
                        Limit.TASK_AUTO_FAILURES_TO_LOWER: 3, Limit.TASK_MEMORY_ITEMS: 100,
                        Limit.PLAN_STEPS_PER_RUN: 8, Limit.PLAN_TIMEOUT_S: 600, Limit.PLAN_TOKEN_BUDGET: 200000,
                        Limit.PLAN_ESCALATE_AFTER_CALLS: 3, Limit.SANDBOX_SESSION_TTL_S: 900,
+                       Limit.SANDBOX_QUEUE_WAIT_S: 5, Limit.SANDBOX_EXEC_TIMEOUT_S: 60,
+                       Limit.SANDBOX_ACTIVE_PER_TENANT: 2, Limit.SANDBOX_ACTIVE_TOTAL: 3,
                        Limit.PRESENTATIONS_ALLOWED: 1} | {
             Limit(k): v for k, v in over.items()}
 
@@ -1477,6 +1479,14 @@ def code_sandbox(exit_code=0):
 class FakeFiles:
     def __init__(self):
         self.saved, self.raw = [], {f"attachments/{TENANT}/a1": b"bolge,tutar\n"}
+        self.workspaces, self.workspace_writes = {}, []
+
+    async def read_workspace(self, tenant_id, conversation_id):
+        return self.workspaces.get((tenant_id, conversation_id))
+
+    async def save_workspace(self, tenant_id, conversation_id, data):
+        self.workspaces[(tenant_id, conversation_id)] = data
+        self.workspace_writes.append(data)
 
     async def read_attachment(self, tenant_id, key):
         return self.raw.get(key) if key.startswith(f"attachments/{tenant_id}/") else None
@@ -1491,12 +1501,12 @@ class FakeFiles:
         return [f for rid, f in getattr(self, "of_run", []) if rid == run_id]
 
 
-def code_limits():
-    return Limits(sandbox_cpu_millis=1000, sandbox_memory_mb=512, sandbox_pids=64, sandbox_disk_mb=128,
-                  sandbox_exec_timeout_s=30, sandbox_session_ttl_s=300, sandbox_concurrency=2,
-                  sandbox_output_files_max=5, sandbox_output_max_bytes=1000, sandbox_output_retention_days=7,
-                  sandbox_domains_per_tenant=50, sandbox_workspace_mb=1, sandbox_workspace_ttl_min=60,
-                  sandbox_workspaces_per_tenant=20)
+def code_limits(**over):
+    return Limits(**{"sandbox_cpu_millis": 1000, "sandbox_memory_mb": 512, "sandbox_pids": 64, "sandbox_disk_mb": 128,
+                     "sandbox_exec_timeout_s": 30, "sandbox_session_ttl_s": 300, "sandbox_concurrency": 2,
+                     "sandbox_output_files_max": 5, "sandbox_output_max_bytes": 1000,
+                     "sandbox_output_retention_days": 7, "sandbox_domains_per_tenant": 50, "sandbox_workspace_mb": 1,
+                     "agent_concurrency": 50} | over)
 
 
 class FakeDomains:
@@ -1507,13 +1517,13 @@ class FakeDomains:
         return self.domains
 
 
-def code_runner(model, sandbox, files, skills=None, network=False, domains=None, **kw):
+def code_runner(model, sandbox, files, skills=None, network=False, domains=None, limits=None, **kw):
     from modules.studio.contract import Skill
     skill = Skill("excel-report", "Excel raporu", "Veri", "Excel üret", "Betiği çalıştır", kind="task",
                   files=(("scripts/report.py", "print(1)"),))
     stored = StoredAssistant("veri", "Veri", Definition("medium", "Veri asistanı.", (), skills=("excel-report",),
                                                         code_exec=True, code_network=network), ())
-    return AgentRunner(model, code_limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
+    return AgentRunner(model, limits or code_limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
                        skills or {"excel-report": skill}, sandbox=sandbox, files=files, sandbox_domains=domains, model_context=lambda role: 16384, **kw)
 
 
@@ -1579,27 +1589,16 @@ async def test_network_domains_only_when_assistant_allows():
     assert sandbox.opened[0].domains == () and "Ağ yok" in run["description"]
 
 
-async def test_workspace_lives_in_the_sandbox_only_in_portal_chat():
-    """ADR-053, M1 adım 5: portal sohbetinde oturum konuşmanın kalıcı alanında açılır (agent-sandbox diski); önceki
-    çıktılar previous/ altına alınır, teslim edilmeyecek girdiler kapanışta silinir. API'de alan yok; alan sayısı
-    doluysa (oturum geçici) düzenleme de yok."""
-    conv, tidy = uuid.uuid4(), ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/input"]
-    meta = {"hisar_workspace": str(conv)}
-    sandbox = code_sandbox()
-    model = ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
-    await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri", metadata=meta))
-    spec = sandbox.opened[0].workspace
-    assert (spec.id, spec.max_mb, spec.ttl_s, spec.max_count) == (conv, 1, 3600, 20)
-    scripts = [a[0] for a in sandbox.execs]
-    assert any(a[:2] == ["bash", "-c"] and "previous" in a[2] and a[2].endswith("mkdir -p output") for a in scripts)
-    assert tidy in scripts
-    for caller, persistent in ((CALLER, False), (PORTAL_USER, False)):
-        sandbox = code_sandbox()
-        sandbox.workspace_full = not persistent                  # kurumun alan sayısı dolu: oturum geçici
-        model = ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
+async def test_workspace_hint_only_in_portal_chat_and_the_space_is_not_persistent():
+    """ADR-053, CAK: alan tek kullanımlık; konuşmanın dosyaları depodan (`test_workspace_files.py`). Araç açıklaması
+    portal sohbetinde alanın korunduğunu söyler, API'de söylemez."""
+    meta = {"hisar_workspace": str(uuid.uuid4())}
+    for caller, kept in ((PORTAL_USER, True), (CALLER, False)):
+        sandbox, model = code_sandbox(), ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
         await code_runner(model, sandbox, FakeFiles()).handle(caller, body(model="assistant:veri", metadata=meta))
-        assert (sandbox.opened[0].workspace is None) == (caller is CALLER)
-        assert not any(a[0][:2] == ["bash", "-c"] or a[0] == tidy for a in sandbox.execs)
+        run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "run_code")["function"]
+        assert ("Çalışma alanı bu konuşma boyunca korunur" in run["description"]) is kept
+        assert sandbox.opened[0].workspace is None and sandbox.opened[0].id.startswith("s-")
 
 
 async def test_failing_code_reports_error_and_session_still_closes():

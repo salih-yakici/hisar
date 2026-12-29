@@ -231,14 +231,19 @@ class RunGraph:
             await self.close_sessions(r)
 
     async def close_sessions(self, r: RunState) -> None:
-        if r.own_browser is not None:     # koşu bitince kapanır; onayda durduysa karar gelene kadar açık kalır
-            await r.own_browser.finish(keep=r.result.pending_action is not None)
-        if r.code is not None and r.sub.shared is None:   # oturum her durumda kapanır; çıktılar teslim edilir
-            tenant = r.ctx.caller.tenant_id
-            # Sınır koşu toplamı (`FileQuota`, kök ve alt koşular ortak): kod çıktısı kalan yer kadar teslim edilir
-            room = r.files.room(await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX))
-            delivered = await r.code.finish(self._setup.saver(r.ctx, r.assistant), room,
-                                            await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
-            r.files.add(len(delivered))
-            r.result.files.extend(delivered)
-            r.result.sandbox = r.code.isolation
+        code = r.code if r.sub.shared is None else None        # alt görev kökün alanını kullanır; kapanış kökte
+        try:
+            if r.own_browser is not None:     # koşu bitince kapanır; onayda durduysa karar gelene kadar açık kalır
+                await r.own_browser.finish(keep=r.result.pending_action is not None)
+            if code is not None:
+                tenant = r.ctx.caller.tenant_id
+                # Sınır koşu toplamı (`FileQuota`, kök ve alt koşular ortak): kod çıktısı kalan yer kadar teslim edilir
+                room = r.files.room(await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX))
+                delivered = await code.deliver(self._setup.saver(r.ctx, r.assistant), room,
+                                               await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
+                r.files.add(len(delivered))
+                r.result.files.extend(delivered)
+                r.result.sandbox = code.isolation
+        finally:
+            if code is not None:              # teslim kesilse de (istemci koptu) alan kaydedilir ve kapanır (CAK)
+                await code.close()

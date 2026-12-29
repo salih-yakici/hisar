@@ -9,10 +9,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-import secrets
 import time
 import uuid
-from collections import defaultdict
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Coroutine, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -30,12 +28,11 @@ from modules.harness.domain.attachments import Attachment, read_attachments
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import Decision as ApprovalDecision
-from modules.harness.domain.gate import LEASE_S
 from modules.harness.domain.policy import Decision, draft_write_allowed, write_mode
 from modules.harness.domain.prompt import HarnessPrompt
 from modules.harness.domain.run_context import RunContext, action, run_context
 from modules.harness.domain.run_record import RunRecord, ToolCall, classify
-from modules.harness.domain.run_stream import AgentProtocolParts, Encoder, OpenAIChunks, single_parts
+from modules.harness.domain.run_stream import AgentProtocolParts, Encoder, OpenAIChunks, QuietParts, single_parts
 from modules.harness.ports import (
     AssistantCatalog,
     BrowserMcp,
@@ -58,10 +55,12 @@ from modules.harness.ports import (
 )
 from modules.harness.services.agent_sources import AgentSources, StudioAgentSource
 from modules.harness.services.assistant_resolver import AssistantResolver
+from modules.harness.services.code_queue import CodeGates
 from modules.harness.services.engine import AgentEngine
 from modules.harness.services.gate_lease import GateLease, run_limit_s
 from modules.harness.services.gate_queue import enter, new_ticket, turns
 from modules.harness.services.image_input import ImageInput
+from modules.harness.services.local_gate import ConcurrencyGate
 from modules.harness.services.presentation_tool import PresentationPorts
 from modules.harness.services.run_result import as_sse, completion, error_body, final_events, finish
 from modules.harness.services.tenant_clock import TenantClockSource
@@ -73,58 +72,6 @@ from modules.studio.contract import DRAFT_SLUG, WaitPhraseSource
 
 log = logging.getLogger("hisar.agent")
 _Item = dict[str, Any] | tuple[str, Any]    # akış kuyruğu: olay ya da son öğe ("done" | "error", değer)
-
-
-class ConcurrencyGate:
-    """Kiracı başına eşzamanlı ajan (agent_concurrency), süreç içi. Çok kopyada Redis karşılığı kullanılır
-    (adapters/redis_gate.py, ADR-048); arayüz ve kira davranışı aynı (ports.Gate, DZ3 A2): kimlikli kira, tazelenmeyen
-    kira `LEASE_S` sonra düşer, çıkış yalnızca kendi kirasını siler."""
-
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
-        self._clock = clock
-        self._leases: dict[uuid.UUID, dict[str, float]] = defaultdict(dict)   # kira → son tazeleme
-        self._waiting: dict[uuid.UUID, list[str]] = defaultdict(list)    # sıra (ADR-087): ilk gelen ilk girer
-
-    def _live(self, tenant_id: uuid.UUID) -> dict[str, float]:
-        leases, cutoff = self._leases[tenant_id], self._clock() - LEASE_S
-        for lease in [k for k, beat in leases.items() if beat <= cutoff]:
-            del leases[lease]
-        return leases
-
-    def _add(self, tenant_id: uuid.UUID, limit: int, lease: str) -> bool:
-        leases = self._live(tenant_id)
-        if len(leases) >= limit:
-            return False
-        leases[lease] = self._clock()
-        return True
-
-    async def enter(self, tenant_id: uuid.UUID, limit: int) -> str | None:
-        lease = secrets.token_hex(8)
-        return lease if self._add(tenant_id, limit, lease) else None
-
-    async def join(self, tenant_id: uuid.UUID, limit: int, ticket: str) -> int:
-        waiting = self._waiting[tenant_id]
-        if ticket not in waiting:
-            waiting.append(ticket)
-        rank, free = waiting.index(ticket), limit - len(self._live(tenant_id))
-        if rank < free and self._add(tenant_id, limit, ticket):
-            waiting.remove(ticket)
-            return 0
-        return rank - max(free, 0) + 1
-
-    async def cancel(self, tenant_id: uuid.UUID, ticket: str) -> None:
-        if ticket in self._waiting[tenant_id]:
-            self._waiting[tenant_id].remove(ticket)
-
-    async def renew(self, tenant_id: uuid.UUID, lease: str) -> bool:
-        leases = self._live(tenant_id)
-        if lease not in leases:
-            return False
-        leases[lease] = self._clock()
-        return True
-
-    async def leave(self, tenant_id: uuid.UUID, lease: str) -> None:
-        self._leases[tenant_id].pop(lease, None)
 
 
 class AgentRunner:
@@ -147,13 +94,14 @@ class AgentRunner:
                  browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None,
                  wait_phrases: WaitPhraseSource | None = None, zones: TenantTimezones | None = None,
                  web_search: WebSearchPorts | None = None, presentation: PresentationPorts | None = None,
-                 saved_reasoning: SavedReasoning | None = None) -> None:
+                 saved_reasoning: SavedReasoning | None = None, code_gates: CodeGates | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5). `model_sampling`: rol → modelin örnekleme
         şeması (MAY); verilmezse asistanın gelişmiş değerleri gönderilmez. `model_reasoning`: rol → düşünme (RE).
         `saved_reasoning`: kişinin genel sohbet seviyesi (GDS; yoksa kurumunki). `model_vision` / `images`: rol → resim
-        girdisi ve kuralı (GR; yoksa resimli istek 422). `fallback_vision`: yedek modelin adı → resim girdisi."""
+        girdisi ve kuralı (GR; yoksa resimli istek 422). `fallback_vision`: yedek modelin adı → resim girdisi.
+        `code_gates`: kod çalıştırma sırası (CAK); verilmezse süreç içi."""
         if model_context is None:
             raise TypeError("AgentRunner: model_context gerekli (models.toml)")
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -176,7 +124,8 @@ class AgentRunner:
         setup = ToolSetup(models, limits, model_name, mcp_directory, mcp_tools, sandbox, files,
                           sandbox_domains, browser,     # tarayıcı (TA): sandbox + MCP istemcisi varsa
                           web_search, self._clock.local,   # web araması (WA): kurulumda açıksa; ay kurumun saatiyle
-                          presentation)                    # sunum (SM): docgen bağlıysa
+                          presentation,                    # sunum (SM): docgen bağlıysa
+                          code_gates or CodeGates(ConcurrencyGate(), ConcurrencyGate(), ConcurrencyGate()))
         self._engine = AgentEngine(
             models=models, limits=limits, search=search, library=library, store=store,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
@@ -233,10 +182,12 @@ class AgentRunner:
         wait = await self._limits.get(tenant, Limit.AGENT_QUEUE_WAIT_BACKGROUND_S if ctx.durable
                                       else Limit.AGENT_QUEUE_WAIT_S)
         max_run = await run_limit_s(self._limits, tenant)      # kiranın tazelenme tavanı (DZ3 A2)
-        if body.get("stream") and self._streaming and assistant.stream:
+        # Akışı kapalı asistanda portal ve gömülü pencere: bağlantı canlı, yalnız sıra olayı, cevap sonda (CAK)
+        quiet = protocol == "agent" and not assistant.stream and (caller.is_portal_chat or caller.is_embed)
+        if body.get("stream") and self._streaming and (assistant.stream or quiet):
             # Gerçek akış: sıra akışın içinde ("sırada" olayları), kapı akış bitince bırakılır (_stream_events
             # finally). Akış hiç başlatılmazsa kapıya da girilmez
-            encoder = AgentProtocolParts() if protocol == "agent" else \
+            encoder = QuietParts() if quiet else AgentProtocolParts() if protocol == "agent" else \
                 OpenAIChunks(agent_id(assistant.slug))
             ticket = new_ticket()
             return Stream(self._stream_events(ctx, assistant, messages, collections, body.get("max_tokens"),

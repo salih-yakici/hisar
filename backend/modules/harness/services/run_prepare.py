@@ -78,7 +78,7 @@ class RunPreparation:
         if r.result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": r.result.mcp_tools_dropped, "kept": len(r.mcp)})
         r.code = (shared.code if assistant.code_exec else None) if shared else await self._setup.code_tools(
-            ctx, assistant, attachments or [], depth)
+            ctx, assistant, attachments or [], r.queue, depth)
         r.own_browser = await self._setup.browser_tools(ctx, assistant, write=r.write != "deny"
                                                         and not assistant.browser_read_only) if depth == 0 else None
         r.browser = scoped_browser(r.own_browser, shared, assistant, r.write)
@@ -156,7 +156,7 @@ class RunPreparation:
                              harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, PLAN_TOOL, SEARCH_TOOLS, REMEMBER,
                                                       RECALL, REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT,
                                                       CURRENT_TIME}),
-                             autonomy=self._autonomy,
+                             autonomy=self._autonomy, queue=r.queue,
                              wait=await self._wait_phrases.effective(tenant)
                              if sink is not None and self._wait_phrases is not None else {})
         if action is not None or "search_documents" not in assistant.tools or r.sub.resuming or r.recovered \

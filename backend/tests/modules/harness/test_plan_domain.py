@@ -17,7 +17,7 @@ from modules.harness.domain.clarify import (
     may_ask,
     step_arguments,
 )
-from modules.harness.domain.gate import max_run_s
+from modules.harness.domain.gate import code_call_s, max_run_s
 from modules.harness.domain.plan import (
     Plan,
     PlanBudget,
@@ -207,3 +207,9 @@ def test_plan_limits_are_tenant_editable_with_bounds_and_max_run_includes_plan_t
     assert [BOUNDS[k][0] for k in keys] == [1, 1, 1, 0]                  # plan için 0 yok; yükseltmede 0 = kapalı
     assert BOUNDS[Limit.PLAN_TIMEOUT_S] == (1, 900)                       # oturum ömrünü (900 sn) aşamaz
     assert [max_run_s(64, 30, 180, 600)] == [64 * 30 + 180 + 600]       # plan süresi tavana eklenir
+
+
+def test_max_run_adds_one_code_call_not_one_per_turn():
+    """CAK: 120 bekleme + 60 açılış + 60 komut, aracın kendi 30 sn'si düşülür; komut payı 100'de kesilir."""
+    assert max_run_s(64, 30, 180, 600, code_call_s(120, 60)) == 2910
+    assert code_call_s(120, 300) == 120 + 60 + 100 and max_run_s(1, 300, 0, 0, code_call_s(120, 60)) == 300

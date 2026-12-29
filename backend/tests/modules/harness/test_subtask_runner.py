@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from modules.harness.domain.agent import ActionDecision, AgentResult
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import SharedSessions
+from modules.harness.services.code_queue import QueueNotice
 from modules.harness.services.subtask_tool import SubTaskResult, SubTaskRunner
 from modules.harness.services.tool_middleware import ApprovalScope
 from tests.modules.harness.test_agent_runner import Limits
@@ -31,7 +32,7 @@ def _runner(pausable, assistant=None):
         return AgentResult(answer="tamam")
 
     run = SimpleNamespace(assistant=assistant or base(), result=AgentResult(answer=""),
-                          approvals=ApprovalScope("th", "d1/", "is", []))
+                          approvals=ApprovalScope("th", "d1/", "is", []), queue=QueueNotice())
     runner = SubTaskRunner(RunContext(PORTAL), run, (), resolver, Limits(), sub_run, pausable, ("kok",), None,
                            False, SharedSessions(), asyncio.Semaphore(1))
     return runner, seen, resolver

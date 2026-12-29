@@ -32,9 +32,10 @@ from modules.harness.adapters.pg_web_search_usage import PgWebSearchUsage
 from modules.harness.adapters.pg_webhooks import PgWebhooks
 from modules.harness.adapters.redis_gate import RedisGate
 from modules.harness.adapters.s3_file_store import S3FileStore
-from modules.harness.services.agent_runner import ConcurrencyGate
 from modules.harness.services.agent_sources import MarketplaceAgentSource
 from modules.harness.services.caller_service import CallerService
+from modules.harness.services.code_queue import CodeGates
+from modules.harness.services.local_gate import ConcurrencyGate
 from modules.harness.services.presentation_tool import PresentationPorts
 from modules.harness.services.run_service import Handler, RunService
 from modules.harness.services.web_search_tool import WebSearchPorts
@@ -65,9 +66,12 @@ def build_scaling(state: AppState, settings: AgentSettings) -> None:
         state.secret_box = crypto
     if not settings.agent_redis_url:
         state.agent_gate = ConcurrencyGate()
+        state.code_gates = CodeGates(ConcurrencyGate(), ConcurrencyGate(), ConcurrencyGate())
         return
     state.redis = redis_from_url(settings.agent_redis_url)
     state.agent_gate = RedisGate(state.redis)
+    # Kod çalıştırma (CAK): kurum payı, platform toplamı ve konuşma kilidi ayrı ad alanlarında
+    state.code_gates = CodeGates(*(RedisGate(state.redis, space=f"gate:{name}") for name in ("code", "total", "files")))
 
 
 def build_sandbox(settings: AgentSettings, client: httpx.AsyncClient,

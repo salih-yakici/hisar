@@ -730,6 +730,7 @@ yanıt `text/event-stream`:
 
 ```
 data: {"type": "queued", "position": 2}                                         ← kurumun kapısı doluyken (ADR-087)
+data: {"type": "queued", "position": 1, "reason": "code"}                       ← kod çalıştırma sırası (0: sıra geldi)
 data: {"type": "status", "text": "Belgelerde arıyor"}                           ← araç başladı (göç 0096)
 data: {"type": "step", "tool": "search_documents", "ok": true, "arguments": {...}}
 data: {"type": "delta", "text": "Yıllık izin "}
@@ -741,6 +742,15 @@ data: {"type": "error", "code": "assistant_unavailable", "message": "..."}      
 değiştikçe yeniden gelir, sıra gelince koşu kendiliğinden başlar. Müşteri API'sinde aynı bilgi `hisar` parçasında
 (`{"type": "queued", "position": n}`), Agent Protocol'de `custom` olayında; akışsız çağrı sessizce bekler.
 `agent_queue_wait_s` (arka planda `agent_queue_wait_background_s`) içinde sıra gelmezse `agent_busy`.
+**Kod çalıştırma sırası (CAK)** aynı olayı isteğe bağlı `reason: "code"` ile yollar; asistan sırasında alan yoktur:
+- `position: 0` sıra geldi demektir, sıra yazısı kalkar; yalnızca `reason: "code"` ile gelir. Hiç beklenmediyse olay
+  gelmez.
+- Koşuda birden çok kez ve cevap metninden sonra da gelebilir; 0'dan sonra yeniden 1 ve üstü gelebilir. Bekleme
+  sürerken son olay 15 sn'de bir aynen yinelenir (iki sırada da).
+- İstemci tanımadığı `reason`'ı genel sıra sayar. Bekleme süresi (`sandbox_queue_wait_s`) dolarsa 0 gelmez, sırayı
+  `ok: false` olan `step` kapatır.
+- Olay koşu düzeyindedir, çağrı kimliği taşımaz: paralel kod çağrılarında 0 yalnızca bekleyen kalmayınca gelir.
+- `/v1/runs` akışında sıra olayı görünmez.
 `status`: bir araç çalışmaya başladı; metin kurumun bekleme ifadesinden (göç 0096, `/tenants/me/wait-phrases`), araç
 adı taşımaz; araç bitince `step` gelir. Müşteri API'sinde ve sesli görüşmede aynı bilgi `hisar` parçasında
 `{"type": "step_started", "kind", "status" (ses türlerinde null), "say"}` (`say`: sıradaki sesli ara cümle), Agent
@@ -1296,7 +1306,9 @@ GET  /embed/v1/session    Authorization: Bearer <belirteç> → {assistant_name,
 POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages, action?: {id, decision}}
           → {answer, sources: [{n, filename, heading_path, page_from}], pending_action?, action?, files: [{id, name, size}]}
 POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} ·
+          status {text} · queued {position} (0 = sıra geldi; reason bu uçta yok) ·
           done {answer, sources, pending_action?, action?, files} · error {code, message?, details?}
+          Akış başladıktan sonra veri yokken ":" ile başlayan SSE yorum satırı gelebilir; istemci atlar.
           error.details yalnızca şunlardır: koruma engelinin tarafı [{field: "side", issue: "input" | "output"}]
           (input: ziyaretçinin iletisi, output: asistanın cevabı) ve kurumun ret metni işareti
           {field: "message", issue: "tenant"}; message yalnızca bu işaretle (content_blocked) gelir ve kurumun
@@ -2205,7 +2217,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `four_eyes_self` | 403 | İsteyen kendi isteğini onaylayamaz |
 | `installation_exists` | 409 | Pazaryeri (MP): bu kısa adla kurulu bir ajan var |
 | `installation_limit_reached` | 429 | Pazaryeri (MP): kurumun kurulu ajan sınırı (`installations_per_tenant`) |
-| `sandbox_busy` | 429 | Eşzamanlı sandbox sınırı dolu |
+| `sandbox_busy` | 429 | Eşzamanlı sandbox sınırı dolu; kod çalıştırmada `sandbox_queue_wait_s` kadar beklendikten sonra |
 | `browser_not_configured` | 409 | Tarayıcı açılamadı: kurumun izin verdiği alan adı yok ya da kurumun sandbox sınırı tarayıcıya küçük (en az 500 mCPU, 768 MiB; TA, ADR-078) |
 | `browser_disabled` | 503 | Tarayıcı bu kurulumda kapalı (tarayıcı imajı ya da çıkış vekili yok) |
 | `browser_unavailable` | 502 | Tarayıcıya ulaşılamadı; biraz sonra tekrar (TA, ADR-078) |
@@ -3264,8 +3276,10 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   düşürülemez, metni değiştirilemez; geçmeyen düzenlemede plan yürütülmez ve karar `rejected` olur. Plan onayı yazma
   onayının yerine geçmez: adımdaki her yazma kendi `requires_action`'ını açar.
 - **Süre:** senkron ve akış koşusunun en uzun süresi kurumun kısıtlarından `agent_max_turns × tool_call_timeout_s +
-  delegate_timeout_s + plan_timeout_s`'dir (önerilen varsayılanlarla 2100 sn'den 2700 sn'ye çıktı, PY); istemci
-  zaman aşımını buna göre ayarlar ya da `background: true` kullanır.
+  delegate_timeout_s + plan_timeout_s` ve bir kod çağrısının farkıdır (`sandbox_queue_wait_s` + 60 + komut süresi, en
+  çok 100, eksi `tool_call_timeout_s`; önerilen varsayılanlarla 2910 sn, CAK); istemci zaman aşımını buna göre ayarlar
+  ya da `background: true` kullanır. Kod çalıştıran akışsız istek ve `/v1/runs` akışı bir çağrıda yaklaşık 4 dakika
+  sessiz kalabilir; istemci ve vekil okuma süresi buna göre ayarlanır, uzun işte `background: true` önerilir.
 - Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`harness.runs`), `runs-worker` yürütür (kopya sayısı
   ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. Kurtarılan
   çalıştırmada bekleyen bir onay varsa çalıştırma aynı işlemle `requires_action` döner: `action.id`, `arguments` ve
@@ -3540,6 +3554,8 @@ kuralındadır (eşanlamlı dönüş yok).
 | AHD sürümü | belge araması kaynak bulamayınca cevap sabit "bulunamadı" ya da "koleksiyon yok" metniydi, `metadata.not_found` bunu bildiriyordu; kaynak bulamayan alt asistanın adımı `ok: false`; akışta arama öncesi metin tutuluyor, bir kez `step_started` (`kind: "general"`) geliyordu | modelin cevabı aynen döner; `metadata.not_found` aynı biçimde kalır, yalnız aramanın kaynak bulmadığını bildirir ve cevabın içeriği hakkında bir şey söylemez; alt asistanın adımı `ok: true`; metin tutulmadan akar, tutma için gönderilen `step_started` gelmez | `POST /v1/chat/completions` (akışlı ve akışsız), Agent Protocol koşuları, `/v1/runs`, gömülü sohbet (yalnız cevap metni ve akış) | yanıtta hemen; `not_found` gelince cevabı gizleyen ya da kendi metnini koyan istemci bunu bırakır |
 | AHD sürümü | kaynak adı ve madde numarasıyla yazılmış atıf (ör. `[İzin Yönetmeliği, Madde 4]`) sunucuda `[n]`'ye çevriliyordu | modelin yazdığı atıf aynen döner; `metadata.sources` ve `[n]` eşleşmesi aynı | `POST /v1/chat/completions`, Agent Protocol koşuları, `/v1/runs`, gömülü sohbet | yanıtta hemen; istemci kaynak listesini `metadata.sources`'tan alır |
 | AHD sürümü | model akışı başladıktan sonra susar ya da koparsa `internal_error`: düz model adında ilk metinden önce HTTP 500, asistanda akışın hata olayı; gömülü sohbette `assistant_unavailable` | susarsa `model_timeout` (504), koparsa `gateway_unavailable` (502): düz model adında ilk metinden önce HTTP durumuyla, asistanda aynı kodla hata olayı (`/v1/runs`'ta `run.failed`). Yedek model tanımlıysa ve cevap verirse hata gelmez. Gömülü sohbette susma `model_timeout`, kopma yine `assistant_unavailable`. Düz model adında metin aktıktan sonra değişiklik yok: akış hata olayı olmadan kesilir | `POST /v1/chat/completions`, `/v1/runs`, Agent Protocol koşuları, gömülü sohbet (hepsi akışlı istekte) | yanıtta hemen; eşanlamlı yok. `internal_error`'a göre yeniden deneyen istemci iki kodu ekler; `x-should-retry: false` ya da `details` içinde `write` satırı varsa yinelemez |
+| CAK sürümü | akıştaki `queued` olayı: `position` ≥ 1, yalnızca koşu başlamadan önce | isteğe bağlı `reason: "code"` (kod çalıştırma sırası); `position: 0` = sıra geldi; cevap metninden sonra da ve beklerken yinelenerek gelebilir | `POST /v1/chat/completions` akışı (`hisar`), Agent Protocol akışı (`custom`), `POST /embed/v1/chat/stream` (`reason` yok) | hemen; istemci 0'da sıra yazısını kaldırır |
+| CAK sürümü | kod çalıştırma sınırı doluyken adım hemen başarısız (`sandbox_busy`) | en çok `sandbox_queue_wait_s` (120 sn) bekler, sonra aynı hata; koşunun en uzun süresi 2700 → 2910 sn | kod çalıştıran asistan, bütün dış koşu uçları | hemen; istemci ve vekil okuma süresini › Çalıştırmalar › Süre'ye göre ayarlar |
 
 AHD notu (ADR-111): tarih "AHD sürümü", sunucunun AHD'li sürümle güncellendiği (`update.sh`) gündür.
 

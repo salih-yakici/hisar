@@ -41,6 +41,7 @@ from hisar_core.processes import RUNS_APP
 from modules.harness.adapters.catalog_files import load_harness
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.harness.contract import HARNESS_EVENTS_QUEUE, RUNS_QUEUE
+from modules.harness.services.code_session import drain
 from modules.harness.workflows.events import HarnessEvents
 from modules.harness.workflows.retention import HarnessRetention
 from modules.harness.workflows.runs import RunWorkflows
@@ -84,6 +85,7 @@ async def main() -> None:
                                  settings.assistant_run_retention_days)
 
     async def cleanup() -> None:
+        await drain()                                    # süren kaydet + kapat işleri (CAK)
         await state.checkpointers.close()
         state.jobs_client.destroy()
         await state.http.aclose()

@@ -30,6 +30,7 @@ from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
 from modules.harness.adapters.catalog_files import load_harness
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
+from modules.harness.services.code_session import drain
 from modules.inference.adapters.toml_catalog import catalog
 from modules.studio.adapters.catalog_files import load_skills
 
@@ -75,6 +76,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                     app.state.sandbox = build_sandbox(settings, sandbox_client)
                     with metrics.serve(settings.metrics_port):
                         yield
+                    await drain()                      # süren kaydet + kapat işleri (CAK); istemci ve depo açıkken
         finally:
             await app.state.checkpointers.close()
             if getattr(app.state, "web_http", None) is not None:

@@ -298,16 +298,16 @@ async def test_with_every_switch_off_the_model_gets_no_capability_tool():
 async def test_code_and_files_run_raw_attachment_in_the_conversation_workspace_without_network():
     """Kabul 2 ve koşul 3: ham ek `input/`, kalıcı alan konuşma kimliği; kurumun izin listesi olsa da ağsız, tarayıcı
     yok; belge araçları bağlı koleksiyonla."""
-    conv, sandbox = uuid.uuid4(), code_sandbox()
+    conv, sandbox, files = uuid.uuid4(), code_sandbox(), FakeFiles()
     attachments = [{"name": "satis.xlsx", "text": "bolge,tutar", "raw_key": f"attachments/{TENANT}/a1"}]
     model = ScriptedModel(tool_call("run_code", {"code": "print(42)"}), answer("Dosya hazır: rapor.xlsx"))
-    out = await portal_runner(model, ALL_ON, sandbox=sandbox, domains=FakeDomains("pypi.org")).handle(
+    out = await portal_runner(model, ALL_ON, sandbox=sandbox, files=files, domains=FakeDomains("pypi.org")).handle(
         PORTAL, body(model=GENERAL, metadata={"attachments": attachments, "hisar_workspace": str(conv)}))
     names = tools_of(model.calls[0])
     assert CODE | set(GENERAL_DOCUMENT_TOOLS) | {"calculate"} <= names
     assert not {n for n in names if n.startswith("browser")} and WEB_SEARCH not in names   # web: kurulumda yok
     opened = sandbox.opened[0]
-    assert sandbox.written["input/satis.xlsx"] == b"bolge,tutar\n" and opened.workspace.id == conv
+    assert sandbox.written["input/satis.xlsx"] == b"bolge,tutar\n" and (TENANT, conv) in files.workspaces
     assert opened.domains == ()                                                             # koşul 3
     assert out.body["metadata"]["files"][0]["name"] == "rapor.xlsx"
 

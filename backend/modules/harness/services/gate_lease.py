@@ -11,11 +11,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
+from contextlib import aclosing
 from uuid import UUID
 
 from hisar_core.limits import Limit
-from modules.harness.domain.gate import HEARTBEAT_S, max_run_s
+from modules.harness.domain.gate import HEARTBEAT_S, code_call_s, max_run_s
 from modules.harness.ports import Gate, TenantLimits
+from modules.harness.services.gate_queue import new_ticket, places
 
 log = logging.getLogger("hisar.agent")
 
@@ -25,7 +28,9 @@ async def run_limit_s(limits: TenantLimits, tenant_id: UUID) -> int:
     return max_run_s(await limits.get(tenant_id, Limit.AGENT_MAX_TURNS),
                      await limits.get(tenant_id, Limit.TOOL_CALL_TIMEOUT_S),
                      await limits.get(tenant_id, Limit.DELEGATE_TIMEOUT_S),
-                     await limits.get(tenant_id, Limit.PLAN_TIMEOUT_S))
+                     await limits.get(tenant_id, Limit.PLAN_TIMEOUT_S),
+                     code_call_s(await limits.get(tenant_id, Limit.SANDBOX_QUEUE_WAIT_S),
+                                 await limits.get(tenant_id, Limit.SANDBOX_EXEC_TIMEOUT_S)))
 
 
 class GateLease:
@@ -67,3 +72,18 @@ class GateLease:
             if not alive:
                 log.warning("agent.gate_lease_lost")
                 return
+
+
+async def acquire(gate: Gate, key: UUID, limit: int, wait_s: float, hold_s: float,
+                  on_wait: Callable[[int], None] = lambda position: None) -> GateLease | None:
+    """Sıraya girer, sıra gelince yaşam sinyali işleyen kirayı döner; `wait_s` dolarsa None. `on_wait`: sıradaki yer."""
+    ticket = new_ticket()
+    async with aclosing(places(gate, key, limit, wait_s, ticket)) as spots:
+        async for position in spots:
+            if position:
+                on_wait(position)
+                continue
+            lease = GateLease(gate, key, ticket, hold_s)
+            lease.start()
+            return lease
+    return None

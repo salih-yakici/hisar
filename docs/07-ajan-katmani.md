@@ -123,7 +123,8 @@ almaz (`mcp_action_not_found`): eski bir kart onaylansa da dış çağrı yapıl
 **1.5 kararları (harness altında aynen geçerli).** Tur sınırı
 `agent_max_turns` (asistanın `max_tool_calls`'ı daha küçükse o); sınıra gelindiğinde model
 araçsız bir kez daha çağrılır ve eldekiyle cevap verir. Her araç `tool_call_timeout_s` ile
-sınırlı (bağlı sistem çağrısı en çok 30 sn, geçidin sınırı; sunum aracı docgen istemcisinin kendi süresiyle, aşağıda); hata modele "araç başarısız" olarak döner, döngü sürer. Kiracı başına eşzamanlı ajan
+sınırlı (bağlı sistem çağrısı en çok 30 sn, geçidin sınırı; sunum aracı docgen istemcisinin kendi süresiyle, kod araçları
+sıra + açılış + komut süresiyle, aşağıda); hata modele "araç başarısız" olarak döner, döngü sürer. Kiracı başına eşzamanlı ajan
 `agent_concurrency` (kopyalar arası Redis kapısı, ADR-048). **Sıra (ADR-087):** kapı doluysa istek reddedilmez,
 sıraya girer (ilk gelen ilk girer; Redis'te bekleyen kümesi + yaşam sinyali, sessiz bekleyen düşer); akışta
 `queued` olayı, sohbet `agent_queue_wait_s`, arka plan / görev `agent_queue_wait_background_s` bekler, sonra
@@ -132,7 +133,7 @@ yer almaz: kökün payından, koşu başına `delegate_parallel_max` (alt asista
 `hisar_agent_queue_wait_seconds`. **Kira (DZ3 A2, ANAYASA §5):** her giriş kimlikli kısa bir kiradır
 (`domain/gate.py`: `LEASE_S` 60 sn, yaşam sinyali `HEARTBEAT_S` 15 sn); koşu sürdükçe `GateLease`
 (`services/gate_lease.py`) kirayı tazeler, en çok kısıtlardan hesaplanan en uzun koşu kadar
-(`agent_max_turns × tool_call_timeout_s + delegate_timeout_s`; thread'e bağlanan bekleyişin tavanı da bu). Çıkış
+(`max_run_s`, aşağıda › Bütçe; thread'e bağlanan bekleyişin tavanı da bu). Çıkış
 yalnızca kendi kirasını siler ve `anyio.CancelScope(shield=True)` içinde tamamlanır (Redis adaptörü; istemci
 koptuğunda da); çalışmazsa (süreç çöktü) tazelenmeyen kira `LEASE_S` sonra düşer. Kokpitteki yük okuma aynı süreyle
 sayar.
@@ -207,8 +208,8 @@ kapalıyken talimat ve araçlar bugünküyle bayt bayt aynı, kurum talimatı he
 anahtardan etkilenmez. Talimatın belge bölümü belge yokken bugünkü metinle aynıdır; öbür bölümler
 yeteneğe göre eklenir. Plan modundaki genel adım kökün belge araçlarını ve koleksiyonlarını, kök açıksa web aracını alır;
 kod ve hesap almaz (`READ_SCOPE`). Dosya ekleme anahtarı conversations'ta uygulanır.
-Bilinen davranış: dosya ekleme anahtarı kapatılınca yeni ek alınmaz, ama anahtar açıkken konuşmanın kalıcı çalışma
-alanına (ADR-053) yazılmış ham ekler ve türev dosyalar `sandbox_workspace_ttl_min` dolana kadar kalır; kod çalıştırma
+Bilinen davranış: dosya ekleme anahtarı kapatılınca yeni ek alınmaz, ama anahtar açıkken konuşmanın saklanan
+dosyalarına (ADR-053) yazılmış ham ekler ve türev dosyalar `sandbox_workspace_ttl_min` dolana kadar kalır; kod çalıştırma
 açıksa model bunlara `list_files` / `read_file` ile erişebilir. Erişim aynı kişi ve konuşmayla sınırlıdır, kiracı
 sınırı aşılmaz.
 Bilinen davranış: plan modunda karar beklerken (plan onayı ya da netleştirme sorusu) kurum `plan_mode_allowed`
@@ -450,8 +451,8 @@ kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = Araçlar kartı (bağlı
 ## Kod çalıştırma (H5, ADR-042)
 
 `code_exec` açık asistan her kanalda (portal, önizleme, değerlendirme, API, gömülü pencere, görev — ADR-086) dört araç alır: `run_code` (Python ya da bash),
-`write_file`, `read_file`, `list_files`. Sandbox oturumu ilk kod aracında açılır (`services/code_tools.py`),
-çalıştırma bitince — hata ya da onayda durma dahil — kapanır. Açılışta girdiler kopyalanır: görev skill'lerinin
+`write_file`, `read_file`, `list_files`. Sandbox oturumu ilk kod aracında açılır (`services/code_tools.py`), tek
+kullanımlıktır, çalıştırma bitince — hata ya da onayda durma dahil — kapanır. Açılışta girdiler kopyalanır: görev skill'lerinin
 dosyaları `skills/<slug>/`, ham sohbet ekleri `input/<ad>` (yalnızca kiracının öneki). `output/` altındakiler
 teslim edilir (nesne deposu + `generated_files`). Tek satırlık `python …` komutu Python kodu olarak gönderilirse
 kabukta çalışır (küçük model hatası). Kod ve çıktı loglanmaz; adımda yalnızca portal kullanıcısına gösterilir.
@@ -480,7 +481,34 @@ taşır). Bilinçli sınır: imzalayabilen servis ele geçerse her kurum adına 
 sandbox-service kurumu yalnızca bundan okur; gövdedeki `tenant_id` çelişirse 404. Sızan servis belirteciyle başka kurumun
 oturumu açılamaz. Tarayıcı geçidinin başlıkları her çağrıda yeniden imzalanır.
 
-**Ağ ve kalıcı çalışma alanı (H13, ADR-053).** Asistanda `code_network` açık ve kurumun izin listesi doluysa oturum
+**Sıra (CAK; `services/code_queue.py`).** Aynı anda alan açan ya da komut çalıştıran çağrı sayısı sınırlıdır: önce
+kurumun (`sandbox_active_per_tenant`), sonra platformun (`sandbox_active_total`) kapısı; ikisi de ADR-087'nin Redis
+kapısı, ayrı anahtar ad alanında. Kurumun etkin payı en çok platform toplamının bir eksiği. Yer model düşünürken,
+onayda ve kaydederken tutulmaz. Kurumun açık alan sınırı (`sandbox_concurrency`) doluysa çağrı yerini bırakıp kısa
+aralıkla yeniden dener. Bir çağrının bütün beklemeleri `sandbox_queue_wait_s`'den düşer; dolunca `sandbox_busy`. Redis'e
+ulaşılamazsa sırasız çalıştırılmaz. Akıştaki `queued` olayında yer yalnızca kurumun kendi sırasındandır; platform ya da
+açık alan beklenirken 1. Olay koşunundur (`QueueNotice`): alt asistanın ve alt görevin beklemesi de ana akışta görünür.
+Adil paylaşımdır, güvenlik sınırı değil: komuttan sonra arka planda süren süreç yer tutmaz; kesin sınır pod kaynakları,
+açık alan sayısı ve kotadır.
+
+**Alanın yaşamı (CAK; `services/code_session.py`).**
+- Açılış koşuda tek uçuştur ve en çok 60 sn sürer (dosyaların geri gelmesi dahil); çalışma yerini en çok 15 sn tutar,
+  uzarsa bırakır ve komut yeniden sıraya girer. Komutun payı ayrıdır: `sandbox_exec_timeout_s`, en çok 100 sn.
+- Hazır olmayan alan "Kod çalıştırma ortamına ulaşılamadı" der; aynı koşuda ikinci başarısız açılıştan sonra yenisi
+  denenmez.
+- Oturumun ömrü 90 sn'dir, koşu yaşadıkça 15 sn'de bir yenilenir. Süreç çökerse alan en geç 90 sn'de düşer. Alan koşu
+  ortasında kaybolursa kod aracı ulaşılamadı der; yeni alan açılmaz, o koşu dosyaları kaydetmez.
+- Kaydet + kapat istekten bağımsız görevdir: durdurulan ya da kopan koşuda da tamamlanır. Cevap onu en çok 60 sn bekler,
+  kaydetme en çok 120 sn sürer. Süreç kapanırken 8 sn beklenir (`drain`).
+- Bilinen sınır: ağlı oturumda vekil belirteci 16. dakikada biter, alan yaşar ama ağı kesilir.
+
+**Akışı kapalı asistan (CAK).** "Cevabı yazıldıkça göster" kapalıyken de portal sohbeti ve gömülü pencere iç akış ucunu
+kullanır: metin ve adım yerine sabit SSE yorum satırı, yalnızca sıra olayı ve sonda tek parça cevap gider
+(`run_stream.py` › `QuietParts`). Karar asistan tanımından ve anahtarın türünden verilir. Müşteri API'si değişmez.
+Bilinen sınır: akışsız uçlar (`/embed/v1/chat`, portalın akışsız sohbet uçları), `CHAT_STREAMING=false` kurulumu ve
+değerlendirme koşusu toplam 180 sn'de (`agent_timeout_s`) kesilir.
+
+**Ağ ve sohbetin dosyaları (H13, ADR-053).** Asistanda `code_network` açık ve kurumun izin listesi doluysa oturum
 listeyle açılır; `run_code` açıklaması izinli alanları söyler (vekil ortamda hazır, `urllib.request` yeter).
 Değerlendirme (kayıt kipi dahil, DAK) ve pencere önizlemesinde (KGD) ayar açık olsa da oturum ağsız açılır ve araç
 açıklaması "Ağ yok" der (`domain/policy.py` › `code_network_allowed`): değerlendirme yalnız ölçer, önizleme yalnız
@@ -489,8 +517,19 @@ dahil), API, gömülü pencere ve görev asistanın ayarına uyar. Önizlemede w
 Kayıtlı liste kod ve tarayıcı oturumuna kesilmeden gider (KGD): `sandbox_domains_per_tenant` yalnızca yeni kaydı
 durdurur. Sınır sonradan düşürülürse önceden kaydedilen engeller de izinli adlar da geçerli kalır; bir adı kapatmak
 için listeden silinir. sandbox-service oturumda en çok 1024 desen kabul eder; aşan liste kesilmez, oturum açılmaz.
-Portal sohbetinde `metadata.hisar_workspace` (konuşma kimliği) varsa açılışta önceki arşiv geri yüklenir (önceki
-`output/` → `previous/`), kapanışta `/workspace` saklanır; açıklamaya "çalışma alanı bu konuşma boyunca korunur" eklenir.
+Portal sohbetinde `metadata.hisar_workspace` (konuşma kimliği) varsa kök koşunun alanı açılırken önceki arşiv nesne
+deposundan (`workspaces/<kurum>/<konuşma>.tgz`) geri yüklenir (önceki `output/` → `previous/`), koşu biterken ya da
+onayda dururken saklanır; açıklamaya "çalışma alanı bu konuşma boyunca korunur" eklenir. Kurallar
+(`services/workspace_files.py`, CAK):
+- Kaydederken depo yeniden okunur: açılıştakiyle aynıysa yazılır; aynı sohbetin başka koşusu yazmışsa var olan dosyalar
+  ezilmeden birleştirilir, aynı adda son bitiren kazanır. Oku, birleştir, yaz konuşma başına kısa kilit altındadır;
+  kilit alınamazsa yazılmaz.
+- Açılışta varken şimdi yoksa sohbet silinmiştir, yazılmaz. Süpürücü süren koşunun kaydını silmesin diye açılışta okunan
+  arşiv aynı içerikle yeniden yazılır (saklama süresi baştan başlar).
+- Okunamayan, bozuk ya da sığmayan arşivde koşu boş alanla sürer ve kaydetmez; önceki kayıt kalır.
+- `sandbox_workspace_mb` sıkıştırılmış arşivin sınırıdır (en çok 25; 0: hiç saklanmaz). Aşan alan yazılmaz, önceki kayıt
+  kalır; kişiye bildirilmez, günlükte görünür (`agent.workspace_save_failed`; bilinen sınır).
+- Cevap kaydı beklemeden gittiyse hemen gelen mesaj önceki kaydı görebilir; birleştirme kaybı önler.
 
 ## Web tarayıcısı (TA, ADR-078)
 
@@ -863,7 +902,8 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   Zorunlu adımın notu bundan etkilenmez. Planlayıcının girdisi turun sonuçlarını da taşır ve bütçeden düşer.
   Kullanıcısız kanalda koşu biter, kendiliğinden sürmez. Zorunlu satır sayısı adım sınırını aşarsa plan başlamaz ve bu
   açıkça söylenir. En uzun koşu `max_run_s = tur × araç süresi + alt asistan süresi
-  + plan süresi` (kurum kapısının kirası ve thread bekleyişi).
+  + plan süresi + bir kod çağrısının farkı` (sıra beklemesi + 60 + komut payı − araç süresi; turla çarpılmaz) — kurum
+  kapısının kirası ve thread bekleyişi.
 - **Plan onayı (K1):** `plan_approval` ("Planı önce bana sor", yalnızca `when_needed` / `always`) açıkken planlayıcıdan
   sonra, ilk adımdan önce bugünkü kart açılır (`PLAN_BINDING`, `write_todos` / `todos`; yeni alanlar ekleme). Onayla,
   reddet, düzenle, yanıtla. Düzenlenen plan sunucu doğrulayıcısından geçer (zorunlu adım düşürülemez, metni

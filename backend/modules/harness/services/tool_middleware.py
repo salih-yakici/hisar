@@ -49,6 +49,7 @@ from modules.harness.domain.wait import wait_kind
 from modules.harness.domain.web_search import WEB_SEARCH
 from modules.harness.domain.web_search import step_message as web_step_message
 from modules.harness.ports import PendingActions, TaskAutonomy, ToolCatalog
+from modules.harness.services.code_queue import QueueNotice
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
 from modules.platform.contract import TenantLimits
 from modules.studio.contract import WaitPhrase
@@ -90,6 +91,7 @@ class SubRun:
     shared: SharedSessions | None = None
     response_format: Any = None
     files: FileQuota | None = None              # koşunun dosya sayacı (SM): kökünkü; alt koşu aynısını kullanır
+    queue: QueueNotice | None = None            # koşunun kod sırası olayı (CAK): kökünkü, zincirde tek
 
 
 ROOT = SubRun()
@@ -114,6 +116,7 @@ class ToolRun:
     autonomy: TaskAutonomy | None = None             # görevin onaysız yazmaları (OT O3)
     auto_calls: set[str] = field(default_factory=set[str])   # bu koşuda onaysız çalışan çağrılar ("kendisi yaptı")
     wait: Mapping[str, WaitPhrase] = field(default_factory=dict[str, WaitPhrase])   # kurumun bekleme ifadeleri (akış)
+    queue: QueueNotice = field(default_factory=QueueNotice)     # koşunun kod sırası olayı (CAK), zincirde tek
     _rules: list[Any] = field(default_factory=list[Any])
     _said: list[int] = field(default_factory=lambda: [0])
 
@@ -313,6 +316,7 @@ class ToolSteps(AgentMiddleware):
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
         run, name = self._run, request.tool_call["name"]
+        run.queue.bind()
         await run.started(name if name in run.harness_tools else run.toolbox.step_name(name, call_args(request)))
         if name in run.harness_tools:
             return await handler(request)

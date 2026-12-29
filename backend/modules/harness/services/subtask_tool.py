@@ -141,7 +141,8 @@ class SubTaskRunner:
                     depth=1, chain=(*self.chain, self.run.assistant.slug), deadline=time.monotonic() + limit,
                     scope=scope, result=child, resuming=self.resuming,
                     shared=replace(self.shared, browser_write=allow_write, calls_left=calls_left),
-                    response_format=ToolStrategy(SubTaskResult), files=self.files)), timeout=limit)
+                    response_format=ToolStrategy(SubTaskResult), files=self.files,
+                    queue=self.run.queue)), timeout=limit)
 
     async def output(self, sub: AgentResult) -> str:
         """Biten alt görevin köke dönen sonucu (kurumun karakter sınırıyla); alt koşunun kararı köke taşınır."""
