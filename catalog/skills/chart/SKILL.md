@@ -1,19 +1,18 @@
 ---
 name: chart
 description: >-
-  Sayısal karşılaştırmayı, dağılımı ya da zaman içindeki değişimi sohbette grafik olarak gösterir: cevaba `hisar-chart`
-  bloğu ekler, portal bloğu grafik olarak çizer. Cevapta kaynaktan gelen ya da hesaplanmış, grafiğe uygun sayılar
-  varsa yükle.
+  Sayısal karşılaştırmayı, dağılımı ya da zaman içindeki değişimi sohbette grafik olarak gösterir. Kullanıcı grafik
+  istediğinde ya da cevaptaki sayılar grafikle daha kolay okunacaksa yükle.
 metadata:
   title: Grafik
-  kind: format
-  category: Biçim
-  version: '1'
+  kind: task
+  category: Veri
+  version: '2'
 ---
 
 # Grafik
 
-Portal bu bloğu grafik olarak çizer, kullanıcı JSON'u görmez. Sayılar tabloyla zor okunuyorsa cevaba ekle:
+Cevaba bu bloğu ekle; grafik olarak çizilir, kullanıcı JSON'u görmez:
 
 ```hisar-chart
 {"schema_version": 1, "type": "column", "title": "Çeyreklik gelir",

@@ -1860,6 +1860,10 @@ bellek açıksa notların kurum bilgisi kaynağı olmadığı. Madde 2'deki "kur
 ekindeki "talimat kuruma özgü soruda önce aramayı ister" geçersizdir; ne zaman aranacağı aracın tarifindedir.
 "Uydurma" kuralı kurumun talimat alanındaki varsayılan metindedir; kurum değiştirebilir ya da silebilir.
 
+**Ek düzeltmesi (GRF, 2026-12-28, ADR-111).** GY adım 9 ekindeki "grafik, `chart` biçim skill'idir" geçersizdir: `chart`
+görev skill'idir, yönergesi talimata girmez, `read_skill` ile gerektiğinde yüklenir. Tarifinde ürün ve blok adı
+geçmez. `hisar-chart` blok adı değişmez.
+
 ## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
 
 > **Değişti → ADR-042** (ham ek kod çalıştırma için 24 saat saklanır).

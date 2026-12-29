@@ -12,6 +12,7 @@ from langgraph.store.memory import InMemoryStore
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.harness.adapters.catalog_files import load_harness
 from modules.harness.contract import Channel
 from modules.harness.domain.assistant import (
     DOCUMENT_ASSISTANT,
@@ -61,6 +62,7 @@ GENERAL = "assistant:general-assistant"
 FRAMEWORK = {"read_tool_result", "current_time"}       # her koşunun çerçeve araçları
 CODE = {"run_code", "write_file", "read_file", "list_files"}
 CATALOG = load_skills(Path(__file__).resolve().parents[4] / "catalog" / "skills")     # platform skill'leri (ürünün)
+HARNESS = load_harness(Path(__file__).resolve().parents[4] / "catalog" / "harness" / "system.md")
 CHART_BODY = CATALOG[GENERAL_CHART_SKILL].instruction.strip()
 TENANT_NOTE = "Kurumun talimatı (yukarıdaki kurallarla çelişirse yukarıdakiler geçerli):\n"
 
@@ -109,7 +111,8 @@ def test_every_switch_combination_sets_tools_and_instruction_sections(flags):
     decks = settings.presentations
     assert a.tools == ("calculate", *(GENERAL_DOCUMENT_TOOLS if documents else ()), *((WEB_SEARCH,) if web else ()),
                        *((CREATE_PRESENTATION,) if decks else ()))
-    assert [k.slug for k in a.skills] == ([GENERAL_PRESENTATION_SKILL] if decks else [])            # görev skill'i
+    assert [k.slug for k in a.skills] == [*([GENERAL_CHART_SKILL] if settings.charts else []),       # görev skill'leri
+                                          *([GENERAL_PRESENTATION_SKILL] if decks else [])]
     assert (a.code_exec, a.user_memory, a.memory_opt_in) == (settings.code_exec, settings.user_memory, True)
     assert (a.code_network, a.browser, a.mcp, a.delegates, a.subtasks) == (False, False, (), (), False)   # koşul 3
     assert (a.retrieval, a.tracks_sources, a.temperature) == (RetrievalMode.AUTO, False, 0.5)       # kural 6
@@ -118,12 +121,7 @@ def test_every_switch_combination_sets_tools_and_instruction_sections(flags):
     prompt = a.system_prompt
     lines = "\n".join([CITE if documents else MAIN_GENERAL_PROMPT, *([MEMORY] if settings.user_memory else [])])
     tenant = TENANT_NOTE + "Resmi yaz."
-    assert prompt.startswith(f"{lines}\n\n") if settings.charts else prompt == f"{lines}\n\n{tenant}"  # kural 1, 2, 5
-    assert (CHART_BODY in prompt) is settings.charts                                                  # TN17
-    assert CATALOG[GENERAL_PRESENTATION_SKILL].instruction.strip() not in prompt      # görev skill'i talimata girmez
-    assert prompt.endswith(tenant)                                                # kural 6
-    if settings.charts:                                     # ai-quality §24 ORTA (b): grafik kurum talimatından önce
-        assert prompt.index(CHART_BODY) < prompt.index(TENANT_NOTE)
+    assert prompt == f"{lines}\n\n{tenant}"          # kural 1, 2, 5, 6; grafik ve sunum yönergesi talimata girmez (GRF)
 
 
 def test_no_switch_combination_leaves_the_instruction_empty():
@@ -211,7 +209,7 @@ async def test_presentation_needs_both_the_general_switch_and_the_tenants_presen
                                                                            Channel.PORTAL)
     on = switch and bool(allowed)
     assert (CREATE_PRESENTATION in assistant.tools) is on
-    assert [k.slug for k in assistant.skills] == ([GENERAL_PRESENTATION_SKILL] if on else [])
+    assert [k.slug for k in assistant.skills] == [GENERAL_CHART_SKILL, *([GENERAL_PRESENTATION_SKILL] if on else [])]
     closed, _, _ = await resolver(Store(setup=setup(replace(ALL_ON, presentations=False, instructions="Resmi yaz."))),
                                   decks_allowed=1).resolve(PORTAL, "general-assistant", {}, Channel.PORTAL)
     if not on:
@@ -223,19 +221,35 @@ async def test_presentation_needs_both_the_general_switch_and_the_tenants_presen
 
 
 @pytest.mark.parametrize("charts", [False, True])
-async def test_chart_format_follows_the_switch_and_sits_before_the_tenants_instruction(charts):
-    """`charts`: `chart` biçim yönergesi talimata (platform skill'lerinden, çözücünün kümesi); kurum talimatı en sonda.
-    Kapalıyken (sunum da kapalı, kurum kapalı) talimat genel asistanın metni + kurum talimatı, bayt bayt."""
+async def test_chart_skill_follows_the_switch_and_leaves_the_instruction_unchanged(charts):
+    """`charts`: `chart` görev skill'i (platform skill'lerinden, çözücünün kümesi). Talimat iki durumda da genel asistanın
+    metni + kurum talimatı, bayt bayt (GRF)."""
     off = replace(ALL_OFF, charts=charts, instructions="Resmi yaz.")
     assistant, _, _ = await resolver(Store(setup=setup(off)), decks_allowed=0).resolve(
         PORTAL, "general-assistant", {}, Channel.PORTAL)
-    prompt = assistant.system_prompt
-    assert (CHART_BODY in prompt) is charts and prompt.endswith(TENANT_NOTE + "Resmi yaz.")
-    if charts:
-        assert prompt.index(CHART_BODY) < prompt.index(TENANT_NOTE)
-    else:
-        assert prompt == MAIN_GENERAL_PROMPT + "\n\n" + TENANT_NOTE + "Resmi yaz."
-    assert assistant.skills == () and CREATE_PRESENTATION not in assistant.tools
+    assert assistant.system_prompt == MAIN_GENERAL_PROMPT + "\n\n" + TENANT_NOTE + "Resmi yaz."
+    assert [k.slug for k in assistant.skills] == ([GENERAL_CHART_SKILL] if charts else [])
+    assert CREATE_PRESENTATION not in assistant.tools
+
+
+@pytest.mark.parametrize("settings", [replace(ALL_OFF, charts=True), GeneralAssistantSettings(instructions="")])
+async def test_chart_guidance_reaches_the_model_only_through_read_skill(settings):
+    """GRF: derlenen talimatın tamamında (platform kuralları, dizin, ortam) grafik yönergesi ve "hisar" yok, `chart` dizinde;
+    model `read_skill` ile yönergenin tamamını alır. Sunum kapalıyken de, varsayılan ayarda da."""
+    limits = code_limits()
+    limits.values[Limit.PRESENTATIONS_ALLOWED] = 0
+    limits.values[Limit.WEB_SEARCH_ALLOWED] = 0
+    model = ScriptedModel(tool_call("read_skill", {"name": GENERAL_CHART_SKILL}), answer("Grafik hazır."))
+    out = await AgentRunner(model, limits, Search(), Library(), ConcurrencyGate(), Store(setup=setup(settings, ())),
+                            dict(CATALOG), sandbox=code_sandbox(), files=FakeFiles(), harness=HARNESS,
+                            model_context=lambda role: 32768).handle(PORTAL, body(model=GENERAL))
+    system = model.calls[0][1]["messages"][0]["content"]
+    assert HARNESS.text in system and MAIN_GENERAL_PROMPT in system
+    assert "hisar" not in system.casefold() and CHART_BODY not in system
+    assert f"- chart (Grafik): {CATALOG[GENERAL_CHART_SKILL].description}" in system
+    assert "read_skill" in tools_of(model.calls[0])
+    assert model.calls[1][1]["messages"][-1]["content"] == f"[sonuç]\n# Grafik\n\n{CHART_BODY}"
+    assert _steps(out) == ["skill:Grafik"]
 
 
 @pytest.mark.parametrize(("switch", "allowed", "installed"), list(itertools.product((False, True), (0, 1),

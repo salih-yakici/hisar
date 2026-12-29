@@ -180,8 +180,8 @@ GENERAL_DOCUMENTS = ("- Belgeye dayanan her cümlenin sonuna kaynağın numaras�
                      "veya [2][3].")
 GENERAL_DOCUMENT_TOOLS = ("search_documents", "list_documents", "get_document")
 GENERAL_MEMORY = "- Bellekteki notlar kullanıcının tercihleridir, kurum bilgisinin kaynağı değildir."
-# Grafik ve sunum (GY adım 9, TN17): platform skill'leri — grafik biçim skill'i (yönergesi talimata), sunum görev
-# skill'i (dizinde, `read_skill`) ve aracı
+# Grafik ve sunum (GY adım 9, TN17; GRF): platformun görev skill'leri (dizinde, yönerge `read_skill` ile),
+# sunumda ayrıca aracı
 GENERAL_CHART_SKILL = "chart"
 GENERAL_PRESENTATION_SKILL = "presentation"
 
@@ -243,7 +243,7 @@ def portal_general_assistant(settings: GeneralAssistantSettings, collections: tu
     Web anahtarı kurumun web araması izniyle birlikte gelir (çağıran birleştirir); talimat bölümleri yeteneğe göre.
     Plan modu kurumun izniyle (`plan_mode_allowed`): açık → bugünkü "Gerektiğinde", kapalı → plan aracı yok; talimatta
     plan bölümü yok, metin anahtardan bağımsız.
-    Grafik (`charts`): `chart` biçim skill'inin yönergesi talimata (kurum talimatından önce). Sunum (`presentations`;
+    Grafik (`charts`): `chart` görev skill'i, yönergesi talimata girmez (`read_skill`, GRF). Sunum (`presentations`;
     kurumun sunum izniyle birlikte, çağıran birleştirir): `create_presentation` ve `presentation` görev skill'i; aracı
     modele verme kararı yine `ToolSetup.presentation`'da (kurulum, kanal, kurum). `skills`: platform skill'leri
     (bulunamayan seçilmez); ikisi kapalıyken talimat ve araçlar bugünküyle aynı. Düşünme seviyesi `settings`'ten
@@ -265,7 +265,7 @@ def portal_general_assistant(settings: GeneralAssistantSettings, collections: tu
              *((CREATE_PRESENTATION,) if settings.presentations else ()))
     chosen = (*((GENERAL_CHART_SKILL,) if settings.charts else ()),
               *((GENERAL_PRESENTATION_SKILL,) if settings.presentations else ()))
-    # Biçim skill'inin yönergesi asistanlardaki kuralla (`compose_system_prompt`); seçim yoksa metin aynen
+    # Bileşim asistanlardaki kuralla (`compose_system_prompt`): görev skill'leri talimata girmez, metin aynen
     prompt = compose_system_prompt(Definition(GENERAL_ASSISTANT.model, "\n".join(lines), tools, skills=chosen),
                                    skills or {})
     portal = replace(GENERAL_ASSISTANT, system_prompt=prompt, tools=tools, skills=select(chosen, skills or {}).tasks,
