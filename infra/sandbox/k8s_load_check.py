@@ -263,7 +263,7 @@ async def load(env: Lab, events: Events) -> None:
         expect(f"{turn + 1}. koşu: kopan bağlantı yok (ReadError)", ok=not env.sandbox.broken,
                detail=dict(env.sandbox.broken))
         env.sandbox.broken.clear()
-        # Not 6: silinen claim sayılmaz ama pod'u gidene kadar kotayı doldurur; sağlam açılış düşerse kotaya pay gerekir
+        # Not 6: silinen claim sayılmaz ama pod'u gidene kadar kotada yer tutar; kotanın geçiş payı (+8) bunun için
         expect(f"{turn + 1}. koşu: sağlam açılış düşmedi", ok=failed == 0, detail=f"{failed} başarısız açılış")
 
 
