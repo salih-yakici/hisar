@@ -55,7 +55,7 @@ type PermissionCatalog = readonly [
   "analytics.view",
   "analytics.value.manage",
   "analytics.run_detail.view",
-  "analytics.run_detail.manage",
+  "analytics.run_detail.settings",
   "voice.use",
   "voice.calls.view",
   "voice.lexicon.manage",

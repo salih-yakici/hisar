@@ -29,7 +29,7 @@ describe("izin etiketi", () => {
     expect(permissionLabel("analytics.run_detail.view")).toBe(
       "Koşu ayrıntısını görür (erişemediği bağlantı ve koleksiyonların içeriği dahil)"
     )
-    expect(permissionLabel("analytics.run_detail.manage")).toBe(
+    expect(permissionLabel("analytics.run_detail.settings")).toBe(
       "Koşu ayrıntısı kaydını açar, saklama süresini değiştirir"
     )
     expect(moduleOf("analytics.run_detail.view")).toBe("analytics")
