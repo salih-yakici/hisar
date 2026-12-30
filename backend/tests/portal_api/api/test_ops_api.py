@@ -645,6 +645,11 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     r = await client.post("/ops/tenants/acme/limits/presentations_allowed/reset", json={"reason": "deneme"},
                           headers=CSRF)
     assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
+    # KAY (ADR-112): koşu ayrıntısının anahtarı ve süresi de kurumun kararı; uzunluk sınırları operatörün
+    for key in ("run_detail_allowed", "run_detail_retention_days"):
+        assert key not in rows
+        assert (await put(key, 1)).json()["error"]["code"] == "limit_not_tenant_scoped"
+    assert (rows["run_detail_text_chars"]["default"], rows["run_detail_run_chars"]["default"]) == (2000, 60000)
     # GR (K4, security koşul 13): sohbette resim anahtarı da kurumun kararı — konsolda yok, değiştirilemez
     assert "image_input_allowed" not in rows
     for value in (0, 1):

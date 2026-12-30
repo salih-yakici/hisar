@@ -73,8 +73,10 @@ def test_context_summary_keep_pct_default_and_bounds(tmp_path):
 @pytest.mark.parametrize(("limit", "default", "bounds"), [
     (Limit.CONNECTION_HEALTH_INTERVAL_MIN, 10, (0, 1440)), (Limit.CONNECTION_SLOW_MS, 3000, (100, 60_000)),
     (Limit.CONNECTION_CHECK_TIMEOUT_S, 10, (1, 30)), (Limit.CONNECTION_CHECKS_PER_HOUR, 60, (1, 1000)),
+    (Limit.RUN_DETAIL_RETENTION_DAYS, 30, (7, 90)),
+    (Limit.RUN_DETAIL_TEXT_CHARS, 2000, (200, 2000)), (Limit.RUN_DETAIL_RUN_CHARS, 60_000, (2000, 200_000)),
 ])
-def test_connection_health_defaults_and_bounds(tmp_path, limit, default, bounds):
+def test_connection_health_and_run_detail_defaults_and_bounds(tmp_path, limit, default, bounds):
     """ARC: bağlantı sağlığı kısıtları kurum kapsamında; yalnız yoklama aralığı 0 (kapalı) olabilir."""
     low, high = bounds
     assert load_defaults(get_settings().limits_file)[limit] == default and scope_of(limit) == Scope.TENANT
@@ -83,6 +85,12 @@ def test_connection_health_defaults_and_bounds(tmp_path, limit, default, bounds)
     for value in (*((low - 1,) if low else ()), high + 1):
         with pytest.raises(LimitsConfigError, match=f"{limit.value} {low}–{high}"):
             load_defaults(_write(tmp_path, {limit.value: str(value)}))
+
+
+def test_run_detail_is_off_by_default():
+    """KAY (ADR-112): kayıt kurum açana kadar kapalı."""
+    assert load_defaults(get_settings().limits_file)[Limit.RUN_DETAIL_ALLOWED] == 0
+    assert scope_of(Limit.RUN_DETAIL_ALLOWED) is Scope.TENANT
 
 
 def test_sandbox_capacity_defaults_and_scopes():

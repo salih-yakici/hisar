@@ -29,6 +29,7 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
              Limit.MEMORY_MIN_SCORE_PCT,
              Limit.MEMORY_RETENTION_DAYS,
              Limit.CONVERSATION_MESSAGES_MAX, Limit.CONVERSATION_RETENTION_DAYS, Limit.CONVERSATION_STEPS_CHARS,
+             Limit.RUN_DETAIL_TEXT_CHARS, Limit.RUN_DETAIL_RUN_CHARS,
              Limit.CHAT_ATTACHMENT_MAX_BYTES, Limit.CHAT_ATTACHMENTS_PER_MESSAGE, Limit.CHAT_ATTACHMENT_CHARS,
              Limit.CHAT_ATTACHMENTS_PER_HOUR, Limit.CHAT_MESSAGE_MAX_CHARS, Limit.PROJECTS_PER_USER,
              Limit.PROJECT_INSTRUCTIONS_CHARS, Limit.PROJECT_PROMPTS_MAX, Limit.PROJECT_SHARES_MAX),
@@ -58,8 +59,8 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
               Limit.VOICE_SPEAKER_THRESHOLD_PCT, Limit.VOICE_SPEAKER_ENROLL_MS, Limit.VOICE_SPEAKER_WINDOW_MS,
               Limit.VOICE_SPEAKER_MIN_MS, Limit.VOICE_SPEAKER_REJECT_STREAK, Limit.VOICE_PREVIEWS_PER_HOUR),
 }
-# `web_search_allowed` (WA), `presentations_allowed` (GY) ve `image_input_allowed` (GR) hiçbir grupta değil: kurumun
-# kararı (`TENANT_DECIDED`), konsolda değiştirilemez
+# `web_search_allowed` (WA), `presentations_allowed` (GY), `image_input_allowed` (GR), `run_detail_allowed` ve
+# `run_detail_retention_days` (KAY) hiçbir grupta değil: kurumun kararı (`TENANT_DECIDED`), konsolda değiştirilemez
 HISTORY = 20
 
 

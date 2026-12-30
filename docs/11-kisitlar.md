@@ -46,6 +46,10 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `conversation_retention_days` | tenant | 90 | ingest-worker süpürücüsü: son iletisi bundan eski portal konuşmaları silinir | **ADR-032 — uygulanıyor** |
 | `conversation_messages_max` | tenant | 100 | portal-api: konuşma başına ileti (`conversation_full`, yeni sohbet başlatılır) | **ADR-032 — uygulanıyor** |
 | `conversation_steps_chars` | tenant | 60 000 | portal-api: bir cevabın sohbette saklanan araç adımlarının toplam boyutu (karakter); aşarsa önce sonuçlar (en uzundan), sonra girdiler düşer, adlar kalır. Platform aralığı 0–200 000 (0 = yeni cevapta adım saklanmaz, eskiler kalır) | **KAY — uygulanıyor** |
+| `run_detail_allowed` | tenant | 0 | koşu ayrıntısı (KAY, ADR-112): 1 → portal sohbeti ve görev koşularının aranan metni, komutu, bağlı sisteme giden alanları ve sonuçları maskelenip saklanır. **Kurumun kararı** (`analytics.run_detail.settings`); operatör açamaz. Kurulum anahtarı `RUN_DETAIL_ENABLED` ayrıca açık olmalı | **KAY — uygulanıyor** |
+| `run_detail_retention_days` | tenant | 30 | koşu ayrıntısının saklama süresi (gün, 7–90). **Kurumun kararı**; operatör uzatamaz. Görev koşusunun kendisi `api_run_retention_days` ile silinir ve ayrıntısı onunla gider: daha uzun değer görevlerde etkisizdir | **KAY — uygulanıyor** |
+| `run_detail_text_chars` | tenant | 2 000 | koşu ayrıntısında bir metnin saklanan ham uzunluğu (karakter, 200–2 000); kesim ham metinde, hiçbir değer yarım kalmaz. Üst sınır toplu maskenin yükünden (docs/03 `/internal/mask-batch`) | **KAY — uygulanıyor** |
+| `run_detail_run_chars` | tenant | 60 000 | bir koşunun saklanan ayrıntısının toplamı (karakter, 2 000–200 000): en az bir tam metin, en çok 100 tam metin (beş dolu maske isteği) | **KAY — uygulanıyor** |
 | `threads_per_key` | tenant | 1000 | API anahtarı başına Agent Protocol thread'i (`thread_limit_reached`, 429); saklama `conversation_retention_days` | **AP — uygulanıyor** |
 | `marketplace_enabled` | tenant | 0 | 1: kurum ajan pazaryerinin kataloğunu ve kurulum uçlarını görür; kapalıyken katalog boş, uçlar 404. Bu aşamada hiçbir kurumda açık değil (MP) | **MP — altyapı** |
 | `installations_per_tenant` | tenant | 20 | Kurumun kurulu ajan paketi; üstü `installation_limit_reached` (429) | **MP — altyapı** |
@@ -362,7 +366,8 @@ Kısıt değiştirmek yapılandırma işidir ama keyfi değil:
    uygular (`limit_increase_too_large`); varsayılanda PR incelemesi. Açma / kapama
    bayrakları (`marketplace_enabled`, `agent_fallback_enabled`; `catalog.FLAGS`) bu kuralın dışındadır: yalnızca
    0 ya da 1 alır (`limit_invalid_value`), 0 → 1 doğrudan açılır. Kurumun kararı olan anahtarı
-   (`catalog.TENANT_DECIDED`: `web_search_allowed`, `presentations_allowed`, `image_input_allowed`) operatör değiştiremez ve varsayılana döndüremez (`forbidden`)
+   (`catalog.TENANT_DECIDED`: `web_search_allowed`, `presentations_allowed`, `image_input_allowed`, `run_detail_allowed`,
+   `run_detail_retention_days`) operatör değiştiremez ve varsayılana döndüremez (`forbidden`)
 3. Değişiklik `audit_log`'a düşer (`limit.changed`: anahtar, eski, yeni, gerekçe);
    varsayılan değişikliği git geçmişinde
 4. Bir hafta izlenir, geri alınabilir olsun

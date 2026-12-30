@@ -185,6 +185,10 @@ task_runs_per_day = 200              # OT O1: kurumun günlük görev koşusu (E
 conversation_retention_days = 90     # ADR-032: portal konuşma geçmişi; son ileti bundan eskiyse silinir
 conversation_messages_max = 100      # ADR-032: bir konuşmada en çok ileti (soru + cevap); dolunca yeni sohbet
 conversation_steps_chars = 60000     # KAY: bir cevabın saklanan araç adımları (karakter); aşarsa sonuçlar düşer, 0 = saklanmaz
+run_detail_allowed = 0               # KAY (ADR-112): 1 → koşuların ayrıntısı (aranan metin, komut, sonuç; maskeli) saklanır; kurum açar, operatör değiştiremez
+run_detail_retention_days = 30       # KAY: koşu ayrıntısının saklama süresi (gün, 7–90); kurum seçer, operatör değiştiremez; görev koşusunun kendisi daha önce silinirse ayrıntısı da silinir
+run_detail_text_chars = 2000         # KAY: koşu ayrıntısında bir metnin saklanan uzunluğu (karakter, 200–2000); önerilen varsayılan
+run_detail_run_chars = 60000         # KAY: bir koşunun saklanan ayrıntısının toplamı (karakter, 2000–200000); önerilen varsayılan
 threads_per_key = 1000              # API anahtarı başına açık thread (Agent Protocol; saklama conversation_retention_days)
 user_monthly_tokens = 0              # KK: kişi başına aylık token (portal sohbeti, önizleme, görev); 0 = sınırsız, kurum sahibi Analitik'ten
 value_minutes_per_run = 10           # KK-C: değer raporunda bir işin önerilen tahmini kazancı (dk); asistan başına Analitik'ten

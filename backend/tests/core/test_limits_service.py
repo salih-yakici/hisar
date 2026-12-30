@@ -10,6 +10,7 @@ DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AG
             Limit.MARKETPLACE_ENABLED: 0, Limit.TASK_FAILURES_TO_PAUSE: 3,
             Limit.TASK_FULL_MIN_DAYS: 30, Limit.TASK_TPM: 20000, Limit.WEB_SEARCH_ALLOWED: 0,
             Limit.PRESENTATIONS_ALLOWED: 1, Limit.IMAGE_INPUT_ALLOWED: 1,
+            Limit.RUN_DETAIL_ALLOWED: 0, Limit.RUN_DETAIL_RETENTION_DAYS: 30,
             Limit.AGENT_TOOL_CALLS_PER_RUN: 30, Limit.AGENT_CALLS_PER_TOOL: 6,
             Limit.SANDBOX_WORKSPACE_MB: 25, Limit.SANDBOX_WORKSPACE_TTL_MIN: 1440}
 T = uuid.uuid4()
@@ -269,6 +270,25 @@ async def test_image_input_flag_is_the_tenants_decision():
     assert (exc.value.code, exc.value.status) == ("forbidden", 403)
     assert await svc.get(T, Limit.IMAGE_INPUT_ALLOWED) == 0
     assert await svc.reset(T, Limit.IMAGE_INPUT_ALLOWED, "kurum:u", "kurum ayarı", by_tenant=True) == (0, 1)
+
+
+async def test_run_detail_switch_and_retention_are_the_tenants_decision():
+    """KAY (ADR-112): operatör koşu ayrıntısını açamaz, süresini uzatamaz ya da kısaltamaz; kurum 7–90 gün seçer."""
+    svc, store = _svc()
+    for limit, value in ((Limit.RUN_DETAIL_ALLOWED, 1), (Limit.RUN_DETAIL_RETENTION_DAYS, 60),
+                         (Limit.RUN_DETAIL_RETENTION_DAYS, 7)):
+        with pytest.raises(AppError) as exc:
+            await svc.change(T, limit, value, "ops:nobetci", "müşteri istedi")
+        assert (exc.value.code, exc.value.status) == ("forbidden", 403)
+    assert store.saved == []
+    for value in (6, 91):
+        with pytest.raises(AppError) as exc:
+            await svc.change(T, Limit.RUN_DETAIL_RETENTION_DAYS, value, "kurum:u", "kurum ayarı", within_bounds=True)
+        assert exc.value.code == "limit_invalid_value"
+    assert await svc.change(T, Limit.RUN_DETAIL_RETENTION_DAYS, 90, "kurum:u", "kurum ayarı", within_bounds=True) == 30
+    with pytest.raises(AppError) as exc:
+        await svc.reset(T, Limit.RUN_DETAIL_RETENTION_DAYS, "ops:nobetci", "varsayılan")
+    assert exc.value.status == 403
 
 
 def test_tenant_trace_is_the_single_definition_of_the_tenants_mark():

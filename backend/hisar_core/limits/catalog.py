@@ -197,6 +197,11 @@ class Limit(StrEnum):
     CONVERSATION_RETENTION_DAYS = "conversation_retention_days"   # ADR-032: portal konuşma geçmişi saklama
     CONVERSATION_MESSAGES_MAX = "conversation_messages_max"       # bir konuşmada en çok ileti (soru + cevap)
     CONVERSATION_STEPS_CHARS = "conversation_steps_chars"         # KAY: cevabın saklanan araç adımları (0 = saklama)
+    # KAY (ADR-112): koşu ayrıntısı; ilk ikisi kurumun kararı, kurulum anahtarı ayrı (RUN_DETAIL_ENABLED)
+    RUN_DETAIL_ALLOWED = "run_detail_allowed"             # 1 → portal ve görev koşularının ayrıntısı saklanır
+    RUN_DETAIL_RETENTION_DAYS = "run_detail_retention_days"
+    RUN_DETAIL_TEXT_CHARS = "run_detail_text_chars"       # bir metnin saklanan ham uzunluğu
+    RUN_DETAIL_RUN_CHARS = "run_detail_run_chars"         # koşu toplamı
     THREADS_PER_KEY = "threads_per_key"                           # AP: API anahtarı başına thread (Agent Protocol)
     BACKGROUND_RUNS_PER_TENANT = "background_runs_per_tenant"     # H20: kuyrukta + süren arka plan koşusu
     MARKETPLACE_ENABLED = "marketplace_enabled"                   # MP: 1 → kurum pazaryerini görür (varsayılan kapalı)
@@ -275,12 +280,15 @@ _GLOBAL = {
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
 FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED,
                    Limit.TASK_RESULT_EMAIL, Limit.VOICE_CALL_ANALYSIS, Limit.VOICE_SPEAKER_CHECK,
-                   Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED, Limit.IMAGE_INPUT_ALLOWED})
+                   Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED, Limit.IMAGE_INPUT_ALLOWED,
+                   Limit.RUN_DETAIL_ALLOWED})
 # Kurumun kararı: yalnızca kurum kendi ayarından değiştirir (`within_bounds` / `by_tenant`); operatör değiştiremez
 # (konsolda yok, `make limit-set` / `limit-reset` 403). WA, ADR-107 Karar 1: sorgunun yurt dışına gitmesi kurumun
 # kararı; GY (ADR-108 GY eki): sunum hazırlamak kurumun kararı, operatörün kapısı kurulum bayrağı
-# (`PRESENTATIONS_ENABLED`); GR (K4): sohbette resim kurumun kararı
-TENANT_DECIDED = frozenset({Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED, Limit.IMAGE_INPUT_ALLOWED})
+# (`PRESENTATIONS_ENABLED`); GR (K4): sohbette resim kurumun kararı; KAY (ADR-112): koşu ayrıntısını kurum
+# açar ve süresini kurum seçer, operatör açamaz ve uzatamaz
+TENANT_DECIDED = frozenset({Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED, Limit.IMAGE_INPUT_ALLOWED,
+                            Limit.RUN_DETAIL_ALLOWED, Limit.RUN_DETAIL_RETENTION_DAYS})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
 # Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
@@ -335,6 +343,10 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.CHAT_MESSAGE_MAX_CHARS: (1000, 100_000),
     # KAY: bir cevabın saklanan araç adımları; 0 = saklanmaz, üst sınır satırı şişirmesin
     Limit.CONVERSATION_STEPS_CHARS: (0, 200_000),
+    # KAY (ADR-112): metin üst sınırı toplu maskenin yükünden (`/internal/mask-batch` `limit`, K5); koşu toplamı en az
+    # bir tam metin, en çok 100 tam metin = 5 dolu maske isteği (istek 5 sn, koşu 30 sn)
+    Limit.RUN_DETAIL_ALLOWED: (0, 1), Limit.RUN_DETAIL_RETENTION_DAYS: (7, 90),
+    Limit.RUN_DETAIL_TEXT_CHARS: (200, 2_000), Limit.RUN_DETAIL_RUN_CHARS: (2_000, 200_000),
     # KPA (ADR-110): talimat tavanı saklama CHECK'i (göç 0130, PPY) ve `guard_check_max_chars` varsayılanı; 0 = yalnızca
     # adlı proje (talimat yazılamaz)
     Limit.PROJECT_INSTRUCTIONS_CHARS: (0, 20_000),
