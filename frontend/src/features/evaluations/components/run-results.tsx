@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
-import { StepItems } from "@/components/shared/chat/steps"
+import { StepItems } from "@/components/shared/chat/step-parts"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Switch } from "@/components/ui/switch"
 import { k } from "@/lib/i18n"

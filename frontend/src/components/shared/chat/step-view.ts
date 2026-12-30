@@ -1,0 +1,163 @@
+/** Araç adımı → ortak adım satırı (KAY, `StepRows`): başlık ve sonuç koşu ekranıyla ortak, girdi ve sonuç yalnız sohbette. */
+import type { StepView } from "@/components/shared/step-rows"
+import { withoutSummary } from "@/lib/answer-format"
+import type { ChatStepRef } from "@/lib/chat/types"
+import { k, translate } from "@/lib/i18n"
+import { isRecord, lookup } from "@/lib/lookup"
+import { splitTool } from "@/lib/tool-labels"
+import { CLARIFY_TOOL, PLAN_TOOL, clarifyQuestions } from "./plan-card"
+import { currentStep, failureLabel, stepLabel } from "./step-labels"
+import type { DocumentNames } from "./step-labels"
+
+const TITLES: Record<string, string> = {
+  run_code: k("Kod çalıştırdı"),
+  web_search: k("Web'de aradı"),
+  search_documents: k("Doküman aradı"),
+  get_document: k("Doküman okudu"),
+  list_documents: k("Doküman listesine baktı"),
+  calculate: k("Hesap yaptı"),
+  create_presentation: k("Sunum hazırladı"),
+  write_file: k("Dosya yazdı"),
+  read_file: k("Dosya okudu"),
+  list_files: k("Çalışma alanındaki dosyalara baktı"),
+  search_tools: k("Araç aradı"),
+  read_tool_result: k("Önceki araç sonuçlarına yeniden baktı"),
+  current_time: k("Saate baktı"),
+  remember_user: k("Belleğine not aldı"),
+  propose_memory: k("Asistan belleğine not aldı"),
+  memory: k("Belleğe not için onay istedi"),
+  skill: k("Skill yükledi"), // mühürlü ajan: skill ve bağlı sistem adı gelmez
+  mcp: k("Bağlı sistemde işlem yaptı"),
+  [PLAN_TOOL]: k("Planı güncelledi"),
+  [CLARIFY_TOOL]: k("Netleştirme sorusu sordu"),
+}
+const LANGUAGES: Record<string, string> = { python: "Python", javascript: "JavaScript", bash: "Bash" }
+const GENERAL_TASK = "general"
+
+export const connectedTool = (tool: string) => {
+  const { system, tool: name } = splitTool(tool)
+  return system ? `${system} › ${name}` : name
+}
+
+/** Aracın yaptığı işin adı ve öznesi (skill, asistan, bağlı sistem); içerik yok. */
+function toolTitle(tool: string): [title: string, subject?: string] {
+  if (tool.startsWith("skill:")) return [translate("Skill yükledi"), tool.slice(6)]
+  if (tool.startsWith("sub_task:")) {
+    const skill = tool.slice(9)
+    return [translate("Alt görev açtı"), skill === GENERAL_TASK ? undefined : skill]
+  }
+  if (tool.startsWith("assistant:")) return [translate("Asistana sordu"), tool.slice(10)]
+  if (tool.startsWith("mcp:")) return [translate("Bağlı sistemde işlem yaptı"), connectedTool(tool)]
+  const title = lookup(TITLES, tool)
+  return [title ? translate(title) : tool]
+}
+
+export const joined = (parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(" · ")
+
+interface ToolOutcome {
+  tool: string
+  ok: boolean
+  pending?: boolean | null
+  empty?: boolean
+  error?: string | null
+  count?: number | null
+  language?: string | null
+  ms?: number | null
+}
+
+/** Satırın içeriksiz kısmı: ne yaptı, nasıl bitti, süresi. `reason`: hata nedeninin yazılışı ekrandan. */
+export function toolView(s: ToolOutcome, steps: StepView[], reason: (error?: string | null) => string): StepView {
+  const [title, subject] = toolTitle(s.tool)
+  const code = s.tool === "run_code"
+  const failed = !s.ok && !s.pending
+  const about = [
+    code && s.language ? (lookup(LANGUAGES, s.language) ?? s.language) : subject,
+    steps.length > 0 && translate("{{count}} adım", { count: steps.length }),
+    s.ok && !s.empty && s.count != null && translate("{{count}} kayıt", { count: s.count }),
+  ].filter(Boolean)
+  return {
+    title,
+    detail: joined([
+      ...about,
+      s.pending
+        ? translate("onay bekliyor")
+        : failed
+          ? code && (s.error ?? "failed") === "failed"
+            ? translate("hata döndü")
+            : reason(s.error)
+          : s.empty
+            ? translate("sonuç boş")
+            : (code || about.length === 0) && translate("başarılı"),
+    ]),
+    ms: s.ms,
+    ...(failed && s.error !== "rejected" && { tone: "danger" as const }),
+    ...(steps.length > 0 && { steps }),
+  }
+}
+
+/** Girdiden satırda görünen alan; öteki araçlarda girdi satıra yazılmaz. */
+const INPUTS: Record<string, string> = {
+  run_code: "code",
+  web_search: "query",
+  search_documents: "query",
+  search_tools: "query",
+  calculate: "expression",
+  write_file: "path",
+  read_file: "path",
+  remember_user: "note",
+  propose_memory: "note",
+}
+
+const textOf = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value))
+
+function whatOf({ tool, arguments: a }: ChatStepRef, documents?: DocumentNames): string | undefined {
+  if (tool.startsWith("mcp:"))
+    return Object.entries(a)
+      .map(([name, value]) => `${name}: ${textOf(value)}`)
+      .join("\n")
+  if (tool === CLARIFY_TOOL)
+    return clarifyQuestions(a.questions)
+      .map((q) => q.question)
+      .join("\n")
+  if (tool === "get_document") return documents?.get(String(a.document_id ?? ""))
+  const value = tool.startsWith("sub_task:")
+    ? a.task
+    : tool.startsWith("assistant:")
+      ? a.question
+      : tool.startsWith("skill:")
+        ? a.file
+        : tool === "create_presentation"
+          ? (a.title ?? (isRecord(a.deck) ? a.deck.title : undefined))
+          : a[lookup(INPUTS, tool) ?? ""]
+  return value == null ? undefined : textOf(value)
+}
+
+/** Sonucu gösterilen araçlar, saklananla aynı (docs/03): arama, alt koşu ve tarayıcı sayfasının metni canlıda da yok. */
+const showsOutput = (tool: string) =>
+  tool === "run_code" || tool === "calculate" || (tool.startsWith("mcp:") && !tool.includes("/browser_"))
+
+export function chatStepView(step: ChatStepRef, documents?: DocumentNames): StepView {
+  const s = currentStep(step)
+  const { language } = s.arguments
+  const steps = (s.steps ?? []).map((c) => chatStepView(c, documents))
+  const view = toolView(
+    { ...s, language: typeof language === "string" ? language : null, ms: s.duration_ms },
+    steps,
+    failureLabel
+  )
+  const what = whatOf(s, documents)?.trim()
+  const output = s.output && showsOutput(s.tool) ? withoutSummary(s.output).trim() : ""
+  const result = s.found_titles?.length
+    ? { label: translate("Bulunanlar"), text: s.found_titles.join("\n") }
+    : output
+      ? { label: translate("Sonuç"), text: output }
+      : undefined
+  return {
+    ...view,
+    // Katalogdaki okunur ad, onay ve kuru çalıştırma cümlesiyle
+    ...(s.tool.startsWith("mcp:") && { title: stepLabel(s) }),
+    detail: joined([s.dry_run && translate("KURU"), view.detail, !s.ok && s.message && `“${s.message}”`]),
+    ...(what && { what: { text: what, code: s.tool === "run_code" || s.tool.startsWith("mcp:") } }),
+    ...(result && { result }),
+  }
+}

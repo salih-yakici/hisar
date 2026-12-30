@@ -5,6 +5,7 @@ import { DownloadIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { citedNumbers, parseAnswer, withoutSummary } from "@/lib/answer-format"
 import type { Block, Inline, SummaryCard } from "@/lib/answer-format"
+import type { StoredStepsRef } from "@/lib/chat/api"
 import type { ChatFileRef, ChatReply, ChatSourceRef } from "@/lib/chat/types"
 import { replyMeta } from "@/lib/chat/types"
 import { API_BASE } from "@/lib/auth-urls"
@@ -14,7 +15,8 @@ import type { ChatSpeaker } from "@/components/shared/chat/chat-conversation"
 import { AnswerChart } from "@/components/shared/chat/answer-chart"
 import { CellBadge, SummaryCards, replySummary } from "@/components/shared/chat/answer-summary-parts"
 import { PlanCard, latestPlan } from "@/components/shared/chat/plan-card"
-import { Steps, FailedSystems, EmptySystems } from "@/components/shared/chat/steps"
+import { AnswerSteps, StoredAnswerSteps } from "@/components/shared/chat/answer-steps"
+import { FailedSystems, EmptySystems } from "@/components/shared/chat/step-parts"
 
 /** Yazılmakta olan cevap: atıflar bitince bağlanır (kaynak listesi `done` ile gelir). */
 function SpeakerLabel({ speaker, fallback }: { speaker?: ChatSpeaker; fallback: string }) {
@@ -44,11 +46,14 @@ export function StreamingAnswer({ text, speaker }: { text: string; speaker?: Cha
 }
 export function AssistantAnswer({
   result,
+  stored,
   showMeta,
   speaker,
   detailsElsewhere = false,
 }: {
   result: ChatReply
+  /** Kayıtlı cevabın saklanan adımları: tıklanınca istenir (KAY) */
+  stored?: StoredStepsRef
   showMeta: boolean
   speaker?: ChatSpeaker
   /** Plan ve adımlar çalışma panelinde (Playground); cevapta tekrarlanmaz */
@@ -68,9 +73,14 @@ export function AssistantAnswer({
   const { t } = useTranslation()
   const plan = latestPlan(result.steps)
   const summary = replySummary(result)
+  const documents = new Map(result.sources.map((s) => [s.document_id, s.filename]))
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
       <SpeakerLabel speaker={speaker} fallback={speaker ? speaker.name : t("Asistan")} />
+      {stored && <StoredAnswerSteps stored={stored} documents={documents} />}
+      {!detailsElsewhere && result.steps.length > 0 && (
+        <AnswerSteps steps={result.steps} ms={result.duration_ms} documents={documents} />
+      )}
       {!detailsElsewhere && plan && plan.items.length > 0 && <PlanCard plan={plan} />}
       {summary && <SummaryCards cards={summary.cards} counted={summary.counted} />}
       <div className="flex flex-col gap-2 text-sm leading-relaxed break-words">
@@ -101,9 +111,6 @@ export function AssistantAnswer({
       <FailedSystems steps={result.steps} />
       <EmptySystems steps={result.steps} />
       {result.files && result.files.length > 0 && <GeneratedFiles files={result.files} />}
-      {!detailsElsewhere && result.steps.length > 0 && (
-        <Steps steps={result.steps} documents={new Map(result.sources.map((s) => [s.document_id, s.filename]))} />
-      )}
       {meta && <p className="text-xs text-muted-foreground tabular-nums">{meta}</p>}
     </div>
   )

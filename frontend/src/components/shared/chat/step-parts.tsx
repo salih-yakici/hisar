@@ -12,18 +12,8 @@ import { CLARIFY_TOOL, ClarifyList, clarifyQuestions } from "./plan-card"
 import { currentStep, failureLabel, stepLabel } from "./step-labels"
 import type { DocumentNames } from "./step-labels"
 
-export function Steps({ steps, documents }: { steps: ChatStepRef[]; documents?: DocumentNames }) {
-  const { t } = useTranslation()
-  return (
-    <details className="text-label text-muted-foreground">
-      <summary className="w-fit cursor-pointer select-none hover:text-foreground">
-        {t("{{count}} adım attı", { count: steps.length })}
-      </summary>
-      <StepItems steps={steps} documents={documents} />
-    </details>
-  )
-}
-/** Adım listesi (sohbet ve değerlendirme sonucu): araç, girdi, sonuç; alt asistanın adımları iç içe (ADR-047). */
+/** Adım listesi (çalışma paneli ve değerlendirme sonucu; sohbette `answer-steps`): araç, girdi, sonuç; alt
+ * asistanın adımları iç içe (ADR-047). */
 export function StepItems({ steps, documents }: { steps: ChatStepRef[]; documents?: DocumentNames }) {
   const { t } = useTranslation()
   return (

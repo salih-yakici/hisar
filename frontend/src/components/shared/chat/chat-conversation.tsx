@@ -135,7 +135,6 @@ export function ChatConversation({
   const { turns, pending, live, error, stopped, deciding } = chat
   const endRef = useRef<HTMLDivElement>(null)
   const voiceMode = useChatVoice(voice, pending, onActivity) // sesli koşu da çalışma panelini doldurur
-
   const { atBottom, latest: atBottomNow } = useAtBottom(endRef)
   const toEnd = () => endRef.current?.scrollIntoView?.({ block: "nearest" })
   // Gönderince sona inilir; kullanıcı yukarıda okuyorsa yeri korunur. İleti yokken (karşılama, proje sayfası) kaymaz
@@ -280,6 +279,7 @@ export function ChatConversation({
               <li key={i} className="flex flex-col gap-1.5">
                 <AssistantAnswer
                   result={turn.result}
+                  stored={turn.stored}
                   showMeta={showMeta}
                   speaker={speaker}
                   detailsElsewhere={!!onActivity}

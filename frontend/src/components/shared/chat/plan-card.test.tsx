@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { ChatStepRef } from "@/lib/chat/types"
 import { PlanCard, latestPlan, planOf } from "./plan-card"
 import { stepLabel } from "./step-labels"
-import { StepItems } from "./steps"
+import { StepItems } from "./step-parts"
 import { chatStep } from "@/test/fixtures/chat"
 
 const plan = (todos: unknown): ChatStepRef => chatStep({ tool: "write_todos", arguments: { todos } })

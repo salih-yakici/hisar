@@ -61,7 +61,7 @@ const PERMISSION_LABELS: Record<Perm, string> = {
   "harness.memory.personal": k("Kendi belleğini gör ve düzenle"),
   "harness.memory.shared": k("Asistanın paylaşılan belleğini gör ve düzenle"),
   "harness.files.view_all": k("Başkasının ürettiği dosyaları gör"),
-  "analytics.view": k("Analitik, kullanım, sağlık ve koşu izini gör"),
+  "analytics.view": k("Analitik, kullanım, sağlık ve koşu izini kişi adlarıyla gör"),
   "analytics.value.manage": k("Değer raporunun dakika değerlerini düzenle"),
   "voice.use": k("Ses özelliklerini kullan: konuşma, deşifre, toplu iş, sesli ajan"),
   "voice.calls.view": k("Sesli görüşmeleri ve analizlerini gör"),

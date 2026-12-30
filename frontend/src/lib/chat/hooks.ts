@@ -12,11 +12,12 @@ import {
   secondApprovalQueryOptions,
   conversationsQueryOptions,
   conversationQueryOptions,
+  messageStepsQueryOptions,
   sendConversationMessage,
   toolLabelsQueryOptions,
   turnsOf,
 } from "@/lib/chat/api"
-import type { MessageFeedback, FeedbackInput, ConversationTarget } from "@/lib/chat/api"
+import type { MessageFeedback, FeedbackInput, ConversationTarget, StoredStepsRef } from "@/lib/chat/api"
 import { POLL } from "@/lib/query-timing"
 import type { components } from "@/lib/api-types.gen"
 
@@ -166,6 +167,9 @@ export function useDeleteAllConversations() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: conversationKeys.root }),
   })
 }
+
+/** Kayıtlı cevabın adımları; bileşen satır açılınca kurulur. */
+export const useMessageSteps = (stored: StoredStepsRef) => useQuery(messageStepsQueryOptions(stored))
 
 /** Araçların okunur adları (kabukta bir kez): adım ve onay kartı katalogdaki adla görünür. */
 export const useToolLabels = () => useQuery(toolLabelsQueryOptions)

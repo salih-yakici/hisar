@@ -7,7 +7,7 @@ import { queryOptions } from "@tanstack/react-query"
 import { api, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 import { apiStream, type StreamEvent } from "@/lib/api-client"
-import type { ChatDecision, ChatProgress, ChatReply, ChatSourceRef } from "@/lib/chat/types"
+import type { ChatDecision, ChatProgress, ChatReply, ChatSourceRef, ChatStepRef } from "@/lib/chat/types"
 import { setToolLabels, type ToolLabels } from "@/lib/tool-labels"
 import { STALE } from "@/lib/query-timing"
 
@@ -26,11 +26,25 @@ export type AttachmentRef = components["schemas"]["AttachmentOut"]
 export type ConversationTarget =
   { kind: "assistant" | "collection"; id: string } | { kind: "general"; projectId?: string }
 
+/** Kayıtlı cevabın adımlarına başvuru: sayı ve süre konuşmayla, adımlar tıklanınca gelir. */
+export interface StoredStepsRef {
+  conversationId: string
+  seq: number
+  count: number
+  ms?: number | null
+}
+
 /** Sohbet ekranındaki bir tur (ChatConversation ile aynı biçim). Kayıtlı cevapta sıra ve kullanıcının kendi
- * geri bildirimi de gelir (ADR-036). */
+ * geri bildirimi de gelir (ADR-036); `stored`: saklanan adımları (yoksa satır çıkmaz, KAY). */
 export type ChatTurn =
   | { role: "user"; content: string; attachments?: AttachmentRef[] }
-  | { role: "assistant"; content: string; result: ChatReply; feedback?: MessageFeedback | null }
+  | {
+      role: "assistant"
+      content: string
+      result: ChatReply
+      feedback?: MessageFeedback | null
+      stored?: StoredStepsRef
+    }
 
 const targetQuery = (t: ConversationTarget) =>
   t.kind === "general"
@@ -53,6 +67,7 @@ export const conversationKeys = {
   all: ["conversations", "all"] as const,
   detail: (id: string) => ["conversation", id] as const,
   root: ["conversations"] as const,
+  steps: (id: string, seq: number) => ["conversation", id, "steps", seq] as const,
 }
 
 /** Sohbet ekranının geçmişi (ADR-037): bütün hedeflerdeki kendi konuşmaların, hedef adıyla. */
@@ -80,6 +95,15 @@ export const conversationQueryOptions = (id: string) =>
   queryOptions({
     queryKey: conversationKeys.detail(id),
     queryFn: ({ signal }) => api.get<ConversationDetail>(`/conversations/${encodeURIComponent(id)}`, { signal }),
+  })
+
+/** Kendi cevabının araç adımları (KAY); kayıt değişmez, bir kez istenir. */
+export const messageStepsQueryOptions = ({ conversationId, seq }: StoredStepsRef) =>
+  queryOptions({
+    queryKey: conversationKeys.steps(conversationId, seq),
+    queryFn: ({ signal }) =>
+      api.get<ChatStepRef[]>(`/conversations/${encodeURIComponent(conversationId)}/messages/${seq}/steps`, { signal }),
+    staleTime: STALE.immutable,
   })
 
 /** Sohbete dosya ekle (ADR-038): metni çıkarılır; iletiyle gönderilince konuşmaya bağlanır. `raw`: hedef asistanda
@@ -120,7 +144,7 @@ export function sendConversationMessage({
   return onProgress ? streamChat(`${path}/stream`, body, onProgress, signal) : api.post<ChatReply>(path, body)
 }
 
-/** Saklanan iletiler → sohbet turları (kaynaklar atıflarla yeniden bağlanır; adımlar saklanmaz). */
+/** Saklanan iletiler → sohbet turları (kaynaklar atıflarla yeniden bağlanır; adımlar ayrı gelir, `stored`). */
 export function turnsOf(detail: ConversationDetail): ChatTurn[] {
   return detail.messages.map((m) =>
     m.role === "user"
@@ -139,6 +163,9 @@ export function turnsOf(detail: ConversationDetail): ChatTurn[] {
             files: m.files ?? [],
           },
           feedback: m.feedback ?? null,
+          ...(m.step_count && {
+            stored: { conversationId: detail.conversation.id, seq: m.seq, count: m.step_count, ms: m.steps_ms },
+          }),
         }
   )
 }

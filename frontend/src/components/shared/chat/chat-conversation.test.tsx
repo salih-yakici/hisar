@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
@@ -190,8 +190,8 @@ describe("ChatConversation (adım şeffaflığı, H1)", () => {
     ]
     render(<ChatConversation send={vi.fn()} intro="giriş" initialTurns={turns} />)
     expect(screen.getByText(/Bağlı sistem boş sonuç döndü: Atlassian Cloud/)).toBeInTheDocument()
-    await userEvent.click(screen.getByText("1 adım attı"))
-    expect(screen.getByText("project = SCRUM AND status = Open")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "1 adım" }))
+    expect(screen.getByText("jql: project = SCRUM AND status = Open")).toBeInTheDocument()
     expect(screen.getByText(/sonuç boş/)).toBeInTheDocument()
   })
 })
@@ -215,10 +215,12 @@ describe("ChatConversation (ADR-042 kod çalıştırma)", () => {
     const link = screen.getByRole("link", { name: /Bölge raporu\.xlsx/ })
     expect(link).toHaveAttribute("href", expect.stringContaining("/files/f1"))
     expect(link).toHaveAttribute("download", "Bölge raporu.xlsx")
-    await userEvent.click(screen.getByText("1 adım attı"))
-    expect(screen.getByText("Kod çalıştırdı (python)")).toBeInTheDocument()
-    expect(screen.getByText("print(42)")).toBeInTheDocument()
-    expect(screen.getByLabelText("Çıktı")).toHaveTextContent("42")
+    await userEvent.click(screen.getByRole("button", { name: "1 adım" }))
+    const step = within(screen.getByRole("list", { name: "Adımlar" }))
+    expect(step.getByText("Kod çalıştırdı")).toBeInTheDocument()
+    expect(step.getByText("Python · başarılı")).toBeInTheDocument()
+    expect(step.getByText("print(42)")).toBeInTheDocument()
+    expect(step.getByText("Sonuç").closest("details")).toHaveTextContent("42")
   })
 })
 

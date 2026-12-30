@@ -1,4 +1,6 @@
-import { k } from "@/lib/i18n"
+import { formatDateTime } from "@/lib/format"
+import { k, translate } from "@/lib/i18n"
+import type { RunDetail } from "./types"
 
 /** Koşunun nasıl bittiği (ADR-050). */
 export const FINISHES = {
@@ -19,6 +21,21 @@ export const CHANNELS: Record<string, string> = {
   preview: k("Önizleme"),
   voice: k("Sesli görüşme"),
   task: k("Görev"),
+}
+
+/** Başlatanın dış kişi olduğu kanallar: kimliği gösterilmez, satır hiç çıkmaz (KAY K3). */
+const OUTSIDE = new Set<string>(["api", "embed", "voice"])
+
+/** Koşu ekranının başlık altı: ne zaman, nereden, kim başlattı. */
+export function runIntro(run: RunDetail): string {
+  const name = run.started_by?.email ?? translate("Kişi bilgisi yok")
+  return [
+    formatDateTime(run.started_at),
+    translate(CHANNELS[run.channel] ?? run.channel),
+    !OUTSIDE.has(run.channel) && translate("Koşuyu başlatan: {{name}}", { name }),
+  ]
+    .filter(Boolean)
+    .join(" · ")
 }
 
 /** Model cevabının sorunu ve yeniden deneme / yedek nedeni. */

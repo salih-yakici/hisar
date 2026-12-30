@@ -6,12 +6,15 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageHeader } from "@/components/shared/page-header"
+import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { RunTimeline } from "@/features/analytics/components/run-timeline"
 import { useRun } from "@/features/analytics/hooks/use-runs"
+import { FINISHES, finishOf, runIntro } from "@/features/analytics/runs"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
+import { lookup } from "@/lib/lookup"
 import { can } from "@/lib/permissions"
 
 export const Route = createFileRoute("/_app/analytics_/runs/$runId")({ component: RunPage })
@@ -38,9 +41,19 @@ function RunPage() {
       </>
     )
   }
+  const finish = run.data && (lookup(FINISHES, finishOf(run.data)) ?? FINISHES.error)
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t("Koşu")} actions={back} />
+      <PageHeader
+        title={run.data?.assistant_name ?? t("Koşu")}
+        description={run.data && runIntro(run.data)}
+        actions={
+          <>
+            {finish && <StatusBadge tone={finish.tone}>{t(finish.label)}</StatusBadge>}
+            {back}
+          </>
+        }
+      />
       {run.isPending ? (
         <LoadingSkeleton rows={6} />
       ) : run.isError ? (

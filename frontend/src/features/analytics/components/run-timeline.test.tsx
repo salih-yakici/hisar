@@ -1,15 +1,10 @@
-/** Koşu zaman çizelgesi: her olay türü kendi etiketiyle; arama ön kontrolü (`route`) yedek model satırına düşmez (AKK). */
+/** Koşu ekranı: her olay türü kendi satırıyla (AKK); içeriksiz adımlar, kişiler ve süzgeç (KAY). */
 import { render, screen, within } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import userEvent from "@testing-library/user-event"
+import { describe, expect, it } from "vitest"
 
 import type { RunDetail, RunEvent } from "../types"
 import { RunTimeline } from "./run-timeline"
-
-// `approval` ve `limit` henüz üretilen kümede yok (KAY): ön yüz kaynaktan önce tanır (ADR-098 ek 3)
-vi.mock("@/lib/api-types.gen", async (original) => {
-  const gen = await original<typeof import("@/lib/api-types.gen")>()
-  return { ...gen, runEventOutKValues: [...new Set<string>([...gen.runEventOutKValues, "approval", "limit"])] }
-})
 
 const run = (timeline: RunEvent[]): RunDetail => ({
   id: "r1",
@@ -37,65 +32,187 @@ const run = (timeline: RunEvent[]): RunDetail => ({
   turns: 1,
 })
 
-/** Zaman çizelgesi satırları sırayla: her satırın görünen metni. */
+const card = () => within(screen.getByRole("region", { name: "Ne yaptı" }))
+/** Üst düzey satırların görünen metni, sırayla */
+const shown = () => [...card().getByRole("list", { name: "Adımlar" }).children].map((li) => li.textContent)
 function rows(timeline: RunEvent[]) {
   render(<RunTimeline run={run(timeline)} />)
-  const list = within(screen.getByRole("region", { name: "Zaman çizelgesi" })).getByRole("list")
-  return within(list)
-    .getAllByRole("listitem")
-    .map((li) => li.textContent)
+  return shown()
 }
+const fact = (name: string) => screen.getByText(name, { selector: "dt" }).nextSibling?.textContent
+const person = { id: "u1", email: "deniz@kurgu.test" }
 
-describe("koşu zaman çizelgesi", () => {
-  it("koruma ön kontrolü: etiket ve kararın ayrıntısı; yedek model etiketi yok", () => {
-    const [needs, skip] = rows([
-      { k: "route", search: true, reason: "model", phase: "guard", ms: 300 },
-      { k: "route", search: false, reason: "model", phase: "guard", ms: 250 },
+describe("koşu ekranı: satırlar", () => {
+  it("ön kontrol: etiket ve kararın ayrıntısı; yedek model etiketi yok", () => {
+    expect(
+      rows([
+        { k: "route", search: true, reason: "model", phase: "guard", ms: 300 },
+        { k: "route", search: false, reason: "model" },
+        { k: "route", search: true, reason: "timeout" },
+      ])
+    ).toEqual([
+      "Kaynak koruması ön kontrolüdoküman gerekli0,3 sn",
+      "Arama ön kontrolüdoküman gerekmez",
+      "Arama ön kontrolükarar verilemedi, arandı",
     ])
-    expect(needs).toContain("Kaynak koruması ön kontrolü")
-    expect(needs).toContain("doküman gerekli")
-    expect(skip).toContain("Kaynak koruması ön kontrolü")
-    expect(skip).toContain("doküman gerekmez")
-    expect(screen.queryByText("Yedek modele geçildi")).not.toBeInTheDocument()
   })
 
-  it("routed kipinin ön kontrolü (phase yok) ve karar verilemeyen ön kontrol", () => {
-    const [routed, undecided] = rows([
-      { k: "route", search: false, reason: "model" },
-      { k: "route", search: true, reason: "timeout" },
+  it("model turu, yeniden deneme ve yedek model", () => {
+    expect(
+      rows([
+        { k: "model", tools: 1, ms: 900, tokens: 120 },
+        { k: "model", problem: "empty", fallback: true },
+        { k: "retry", reason: "empty" },
+        { k: "fallback", reason: "gateway_unavailable" },
+        { k: "model", ms: 5600, tokens: 1240 },
+      ])
+    ).toEqual([
+      "Düşündü1 araç istedi · 120 token0,9 sn",
+      "Düşündüboş cevap · yedek model",
+      "Yeniden istendiboş cevap",
+      "Yedek modele geçildimodel servisine ulaşılamadı",
+      "Cevabı yazdı1.240 token5,6 sn",
     ])
-    expect(routed).toContain("Arama ön kontrolü")
-    expect(routed).toContain("doküman gerekmez")
-    expect(undecided).toContain("Arama ön kontrolü")
-    expect(undecided).toContain("karar verilemedi, arandı")
   })
 
-  it("mevcut dört tür kendi etiketiyle (yedek model açık dalında)", () => {
-    const [model, tool, retry, fallback] = rows([
-      { k: "model", tools: 1, ms: 900, tokens: 120 },
-      { k: "tool", tool: "search_documents", ok: true, count: 3, ms: 200 },
-      { k: "retry", reason: "empty" },
-      { k: "fallback", reason: "gateway_unavailable" },
+  it("araçlar: skill, kodun dili, bağlı sistem, bilinmeyen araç ve hata nedeni", () => {
+    expect(
+      rows([
+        { k: "tool", tool: "skill:teklif-hazirlama", ok: true, ms: 100 },
+        { k: "tool", tool: "run_code", ok: true, language: "python" },
+        { k: "tool", tool: "run_code", ok: false, language: "python", error: "failed" },
+        { k: "tool", tool: "run_code", ok: false, error: "timeout" },
+        { k: "tool", tool: "mcp:Jira/create_issue", ok: true },
+        { k: "tool", tool: "mcp:Jira/create_issue", ok: true, pending: true },
+        { k: "tool", tool: "mcp:Jira/search", ok: false, error: "unreachable" },
+        { k: "tool", tool: "yeni_arac", ok: true, count: 2 },
+        { k: "tool", tool: "calculate", ok: false, error: "yeni_hata" },
+      ])
+    ).toEqual([
+      "Skill yüklediteklif-hazirlama0,1 sn",
+      "Kod çalıştırdıPython · başarılı",
+      "Kod çalıştırdıPython · hata döndü",
+      "Kod çalıştırdızaman aşımı",
+      "Bağlı sistemde işlem yaptıJira › create_issue",
+      "Bağlı sistemde işlem yaptıJira › create_issue · onay bekliyor",
+      "Bağlı sistemde işlem yaptıJira › search · ulaşılamadı",
+      "yeni_arac2 kayıt",
+      "Hesap yaptıyeni_hata",
     ])
-    expect(model).toContain("Model turu")
-    expect(model).toContain("1 araç istedi")
-    expect(tool).toContain("search_documents")
-    expect(tool).toContain("3 kayıt")
-    expect(retry).toContain("Yeniden istendi")
-    expect(retry).toContain("boş cevap")
-    expect(fallback).toContain("Yedek modele geçildi")
-    expect(fallback).toContain("model servisine ulaşılamadı")
   })
 
-  it("onay ve sınıra takılan çağrı kendi etiketiyle (KAY)", () => {
-    const upcoming = [
-      { k: "approval", tool: "jira_create" },
-      { k: "limit", tool: "run_code", count: 2 },
-      { k: "limit", tool: "run_code" },
-    ] as unknown as RunEvent[]
-    const [approval, limit, uncounted] = rows(upcoming)
-    expect(approval).toBe("Yazma onayıjira_create")
-    expect(limit).toBe("Araç sınırına takıldırun_code · 2 çağrı yapılmadı")
-    expect(uncounted).toBe("Araç sınırına takıldırun_code")
+  it("alt görevin iç adımları iç içe", () => {
+    render(
+      <RunTimeline
+        run={run([
+          {
+            k: "tool",
+            tool: "sub_task:general",
+            ok: true,
+            ms: 9800,
+            steps: [
+              { tool: "web_search", ok: true, count: 8, ms: 1900 },
+              { tool: "search_documents", ok: true, count: 4 },
+            ],
+          },
+        ])}
+      />
+    )
+    expect(card().getByText("2 adım")).toBeInTheDocument()
+    const [, inner] = card().getAllByRole("list")
+    expect([...inner.children].map((li) => li.textContent)).toEqual([
+      "Web'de aradı8 kayıt1,9 sn",
+      "Doküman aradı4 kayıt",
+    ])
+  })
+
+  it("üretilen dosya: sayı, tür ve boyut ayrı satırda ve özette", () => {
+    const [, one, many, plain] = rows([
+      { k: "tool", tool: "run_code", ok: true, file_count: 1, file_types: ["pdf"], file_bytes: 86016 },
+      { k: "tool", tool: "create_presentation", ok: true, file_count: 3 },
+    ])
+    expect(one).toBe("Dosya üretti1 PDF · 84\u00a0KB")
+    expect(many).toBe("Sunum hazırladıbaşarılı")
+    expect(plain).toBe("Dosya üretti3 dosya")
+    expect(fact("Üretilen dosya")).toBe("4")
+  })
+
+  it("onay kararı ve veren kişi; kişi çıkarılmışsa bilgi yok", () => {
+    expect(
+      rows([
+        { k: "approval", tool: "mcp:Jira/create_issue", decision: "approve", approver: person, ms: 1200 },
+        { k: "approval", tool: "mcp:Jira/create_issue", decision: "edit", approver: null },
+        { k: "approval", tool: "mcp:Jira/create_issue", decision: "reject", approver: person },
+        { k: "approval", tool: "mcp:Jira/create_issue", decision: "respond", approver: person },
+      ])
+    ).toEqual([
+      "Yazma işlemi onaylandıJira › create_issue · onaylayan: deniz@kurgu.test1,2 sn",
+      "Yazma işlemi düzenlenip onaylandıJira › create_issue · onaylayan: Kişi bilgisi yok",
+      "Yazma işleminden vazgeçildiJira › create_issue · kararı veren: deniz@kurgu.test",
+      "Yazma işlemi yapılmadı, not iletildiJira › create_issue · kararı veren: deniz@kurgu.test",
+    ])
+  })
+
+  it("araç sınırı: kaç kez kullanıldı, kaç çağrı yapılmadı; sayılamıyorsa yalnız yapılmayan", () => {
+    const calls: RunEvent[] = [
+      { k: "tool", tool: "run_code", ok: true },
+      { k: "tool", tool: "run_code", ok: true },
+    ]
+    const { unmount } = render(<RunTimeline run={run([...calls, { k: "limit", tool: "run_code", count: 1 }])} />)
+    expect(shown()[2]).toBe("Araç sınırına takıldıKod çalıştırma bu cevapta 2 kez kullanıldı, 1 çağrı yapılmadı")
+    unmount()
+    const cut = rows([
+      ...calls,
+      { k: "limit", tool: "run_code", count: 1, dropped: 12 },
+      { k: "limit", count: 3 },
+      { k: "limit", tool: "mcp:Jira/search" },
+    ])
+    expect(cut.slice(2)).toEqual([
+      "Araç sınırına takıldıKod çalıştırma · 1 çağrı yapılmadı",
+      "Araç sınırına takıldı3 çağrı yapılmadı",
+      "Araç sınırına takıldıJira › search",
+    ])
+    expect(card().getByText(/bazı adımlar gösterilmedi \(12\)/)).toBeInTheDocument()
+  })
+
+  it("adı yanıltan görünmez karakter işaretle görünür (K12)", () => {
+    expect(rows([{ k: "tool", tool: "mcp:Jira/oku\u202Esil", ok: true }])[0]).toContain("Jira › oku[U+202E]sil")
+  })
+})
+
+describe("koşu ekranı: süzgeç", () => {
+  const timeline: RunEvent[] = [
+    { k: "model", tools: 2 },
+    { k: "tool", tool: "calculate", ok: true },
+    { k: "tool", tool: "sub_task:arastir", ok: true, steps: [{ tool: "web_search", ok: false, error: "timeout" }] },
+    { k: "tool", tool: "mcp:Jira/create_issue", ok: false, error: "rejected" },
+    { k: "retry", reason: "empty" },
+    { k: "limit", tool: "calculate", count: 1 },
+  ]
+  const filter = (name: string) =>
+    within(screen.getByRole("group", { name: "Adım süzgeci" })).getByRole("button", { name })
+  const titles = () =>
+    shown().map((x) => /^(Düşündü|Hesap yaptı|Alt görev|Bağlı|Yeniden|Araç sınırı)/.exec(x ?? "")?.[1])
+
+  it("Araçlar model turunu, Sorunlar sorunsuz satırı gizler; iç adımdaki sorun üst adımı gösterir", async () => {
+    render(<RunTimeline run={run(timeline)} />)
+    expect(filter("Hepsi")).toHaveAttribute("aria-pressed", "true")
+    expect(titles()).toHaveLength(6)
+    await userEvent.click(filter("Araçlar"))
+    expect(titles()).toEqual(["Hesap yaptı", "Alt görev", "Bağlı", "Araç sınırı"])
+    await userEvent.click(filter("Sorunlar"))
+    expect(filter("Sorunlar")).toHaveAttribute("aria-pressed", "true")
+    expect(filter("Hepsi")).toHaveAttribute("aria-pressed", "false")
+    expect(titles()).toEqual(["Alt görev", "Yeniden", "Araç sınırı"]) // kullanıcının vazgeçmesi sorun değil
+    expect(fact("Sorun")).toBe("3")
+  })
+
+  it("süzgece uyan adım yoksa söyler; çizelgesi olmayan eski koşuda süzgeç yok", async () => {
+    const { rerender } = render(<RunTimeline run={run([{ k: "model" }])} />)
+    await userEvent.click(filter("Sorunlar"))
+    expect(card().getByText("Gösterilecek adım yok.")).toBeInTheDocument()
+    rerender(<RunTimeline run={run([])} />)
+    expect(card().getByText(/Bu koşu için ayrıntı yok/)).toBeInTheDocument()
+    expect(screen.queryByRole("group")).not.toBeInTheDocument()
   })
 })

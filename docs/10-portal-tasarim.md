@@ -106,10 +106,17 @@ dahil). Eski `/assistants/$id/stats` buraya yönlenir.
 Cevaplandı / Bulunamadı / Onay bekliyor / Tur sınırı / Boş cevap / Hata) adreste; satır: zaman, asistan, sonuç
 rozeti, yeniden deneme ve yedek model işareti, kanal · tur · araç adımı, süre; 50'lik sayfa, "Daha eski koşular".
 "Bulunamadı": belge araması kaynak bulamadı; cevap modelindir, içeriği hakkında bir şey söylemez (AHD).
-`/analytics/runs/$runId`: özet ve **zaman çizelgesi** (model turu, araç adımı, yeniden istendi, yedek modele geçildi,
-arama ön kontrolü (`route`: "Kaynak koruması ön kontrolü" ya da "Arama ön kontrolü"; ayrıntı "doküman gerekli" /
-"doküman gerekmez" / "karar verilemedi, arandı"; ilki yalnız AHD öncesi koşularda) — süresi olan satırda süre çubuğu). Olay türü listesi
-kesin karşılıklı: yeni tür derleme hatası verir, başka türün etiketine düşmez. Soru / cevap / araç girdisi yok.
+`/analytics/runs/$runId` (KAY): başlıkta asistan, zaman, kanal, **koşuyu başlatan** (e-posta; portal, önizleme, değerlendirme
+ve görevde, üye çıkarıldıysa "Kişi bilgisi yok"; API, gömülü pencere ve sesli görüşmede satır yok) ve sonuç; özet sayılar
+(sorun, üretilen dosya dahil); **Ne yaptı** adım satırları ve "Hepsi / Araçlar / Sorunlar" süzgeci: model turu, araç adımı
+(skill, kodun dili, alt görevin iç adımları), üretilen dosyanın sayısı, türü ve boyutu, yazma onayının kararı ve onaylayan, araç
+sınırına takılan çağrı, yeniden istendi, yedek modele geçildi, arama ön kontrolü (`route`: "Kaynak koruması ön kontrolü" ya da
+"Arama ön kontrolü"; "doküman gerekli" / "doküman gerekmez" / "karar verilemedi, arandı"; ilki yalnız AHD öncesi koşularda).
+İç adımı sorunlu satır da "Sorunlar"da görünür; kullanıcının vazgeçtiği işlem sorun sayılmaz. Çok uzun koşuda düşen adım sayısı
+altta yazar. Kişi adları `analytics.view` izniyle görünür (izin adı bunu söyler). Olay türü listesi kesin karşılıklı: yeni tür
+derleme hatası verir, başka türün etiketine düşmez. Soru, cevap, komut, arama ifadesi, sonuç ve dosya adı yok.
+**Adım satırı ortaktır** (`components/shared/step-rows`; sohbet de kullanır): bütün metin düz metin, görünmeyen ve yazı yönünü
+değiştiren karakter `[U+202E]` gibi işaretle görünür (`lib/visible-text`).
 
 ### Landing (1.10.9; iş planıyla yenilendi 2026-10-20; yeni tasarım 2026-11-10, ADR-090)
 `/welcome` (oturumsuz; oturumu olan panele yönlenir). İçerik "Hisar – Ürün Manifestosu ve İş Planı"
@@ -565,6 +572,12 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 (Panel ve Playground yalnızca yönetici). Kişisel projeler kendi adresinde (PJY): `/projects` (Tüm projeler),
 `/projects/<projeId>` (proje sayfası), `/projects/<projeId>?conversation=<konuşmaId>` (proje sohbeti). Eski adresler
 (`/chat?view=projects`, `/chat?project=<projeId>` ve sohbetli hâli) yönlenir; geri tuşu eski adrese dönmez.
+- **Cevabın adımları (KAY):** cevap kartının başında "5 adım · 41 sn" düğmesi; açılınca her adım bir satır: ne yaptı, sonucu,
+  süresi, girdisi (arama ifadesi, komut, bağlı sisteme giden bilgi, alt görevin işi) ve tıklayınca **Sonuç** ya da doküman
+  aramasında **Bulunanlar** (yalnız ad ve başlık). Web aramasında yalnız kayıt sayısı; alt görevin toplu cevabı ve tarayıcı
+  sayfasının metni yok. Eski sohbette aynı satırlar tıklanınca gelir (yükleniyor, hata, dolu) ve altında "Yalnız sen
+  görürsün. Konuşmayı silince adımlar da silinir." yazar; adımı saklanmamış cevapta düğme yok. Bağlı sistem uyarı şeridi ve
+  "hesabını bağla" yalnız canlı cevapta. Playground'un çalışma paneli ve değerlendirme sonucu eski adım listesini kullanır.
 - **Kaldığı yer (SSD):** parametresiz `/chat` (menü, Panel, girişteki yönlendirme) sekmede en son ekranda olanı açar:
   konuşma ya da "Yeni sohbet" / asistan seçimiyle kalan boş sohbet. Adreste asistan ya da konuşma varsa adres geçerlidir.
   Sohbet açıkken menüde Sohbet'e basmak açık olanda kalır, geri tuşuna kayıt eklemez. Hatırlanan konuşma silinmişse
