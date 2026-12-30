@@ -29,6 +29,7 @@ from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import VOICE_HINT
 from modules.harness.domain.run_context import RunContext
+from modules.harness.services.call_trail import RunTrail
 from modules.harness.services.code_queue import QueueNotice
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.harness import Layer
@@ -159,6 +160,7 @@ class RunState:
     # Koşunun teslim edilen dosya sayacı (SM): kökte yeni, alt koşuda kökünkü (`SubRun.files`; `RunGraph` verir)
     files: FileQuota = field(default_factory=FileQuota)
     queue: QueueNotice = field(default_factory=QueueNotice)     # kod sırası olayı (CAK): kökte yeni, alt koşuda kökünkü
+    trail: RunTrail = field(default_factory=RunTrail)           # koşu izi (KAY): kökte yeni, alt koşuda zincirin
 
     def measured(self, used: int) -> None:
         """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""

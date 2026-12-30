@@ -26,7 +26,7 @@ from modules.harness.domain.agent import ActionDecision, Step
 from modules.harness.domain.attachments import HEADER as ATTACHMENT_HEADER
 from modules.harness.domain.browser import CONNECTION_SLUG as BROWSER_SLUG
 from modules.harness.domain.browser import WRITE as BROWSER_WRITE
-from modules.harness.domain.decision import DecisionKind, kind_of
+from modules.harness.domain.decision import DECISIONS, DecisionKind, kind_of
 from modules.harness.domain.four_eyes import ActionStatus, UnansweredWriteError, WriteOutcome
 from modules.harness.domain.image_input import PLACEHOLDER as IMAGE_PLACEHOLDER
 from modules.harness.domain.plan import PLAN_TOOL
@@ -38,6 +38,7 @@ from modules.harness.ports import CallStart, PendingAction
 from modules.harness.services.answer_checks import EXECUTED_WRITE
 from modules.harness.services.approval_card import show_again, show_card, task_unknown
 from modules.harness.services.approval_check import APPROVAL_STALE, OUTCOME_UNKNOWN, still_open
+from modules.harness.services.call_trail import note_event
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY, REMEMBER_USER
 from modules.harness.services.tool_middleware import (
@@ -349,6 +350,8 @@ async def await_card(run: ToolRun, binding: McpBinding, args: dict[str, Any], ca
         if existing is not None:         # karar bu karta değil: aynı kart yeniden gösterilir (CY)
             await show_again(run, binding, saved, call_id, ctx)
         raise
+    note_event(run.result, {"k": "approval", "action_id": str(action_id), "tool": run.sealed(
+        Step(binding.step, {}, True)).tool[:120], "decision": kind if kind in DECISIONS else str(DecisionKind.REJECT)})
     approved = kind == DecisionKind.APPROVE or (kind == DecisionKind.EDIT and is_object(edited))
     # Bağlı sistem aracında onay, yürütmeden hemen önce kayıttaki bağlantı ve araçla sınanır (ARC G-E1)
     if approved and binding.litellm_name and not (

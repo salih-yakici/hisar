@@ -40,6 +40,7 @@ from modules.harness.ports import (
     ToolCatalog,
 )
 from modules.harness.services.assistant_resolver import AssistantResolver
+from modules.harness.services.call_trail import RunTrail
 from modules.harness.services.code_queue import QueueNotice
 from modules.harness.services.long_memory import open_memory
 from modules.harness.services.run_graph import RunGraph
@@ -134,4 +135,5 @@ class AgentEngine:
         return RunState(ctx, assistant, collections, max_tokens, write, sub, timezone, now, max_turns, timeout_s,
                         budget, sub.result if sub.result is not None else AgentResult(answer=""),
                         files=sub.files if sub.files is not None else FileQuota(),
-                        queue=sub.queue if sub.queue is not None else QueueNotice())
+                        queue=sub.queue if sub.queue is not None else QueueNotice(),
+                        trail=sub.trail if sub.trail is not None else RunTrail())

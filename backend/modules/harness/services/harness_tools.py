@@ -28,6 +28,7 @@ from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import TenantLimits
 from modules.harness.services.answer_checks import marked_message
 from modules.harness.services.assistant_resolver import AssistantResolver
+from modules.harness.services.call_trail import note_running
 from modules.harness.services.harness import hisar_tool, search_tool
 from modules.harness.services.run_result import delegate_output
 from modules.harness.services.sub_run import absorb, failure_text
@@ -185,6 +186,7 @@ class DelegateTool:
             # LangGraph ad alanıyla yazılır ve buradan yukarı taşınır; kökün kararıyla (Command(resume)) kaldığı yerden
             # sürer. Kayıt anahtarı: kökün thread'i + çağrı yolu öneki + kökün asistanı. Biriken sonuç (`child`;
             # başarıda dönen sonucun kendisi) her çıkışta köke aktarılır (`absorb`).
+            note_running(step_name)
             try:
                 sub_assistant, sub_caller, sub_collections = await self.resolver.resolve(
                     caller, slug, {"metadata": {}}, ctx.channel, delegate=True, environment=ctx.environment)
@@ -199,7 +201,8 @@ class DelegateTool:
                         write=self.resolver.sub_write(ctx, sub_assistant, approvals=sub_scope is not None),
                         sub=SubRun(depth=self.depth + 1, chain=(*self.chain, assistant.slug),
                                    deadline=time.monotonic() + limit, scope=sub_scope, result=child,
-                                   resuming=self.resuming, files=self.files, queue=run.queue)), timeout=limit)
+                                   resuming=self.resuming, files=self.files, queue=run.queue,
+                                   trail=run.trail.child(call_id))), timeout=limit)
             except GraphInterrupt:
                 # Alt asistan onay bekliyor: kart bu (kök) çalıştırmanın; zincir karta yazılır, durma yukarı taşınır
                 proposed = child.pending_action

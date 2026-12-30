@@ -54,7 +54,8 @@ def seal_step(step: Step, *, sealed: bool, hide_tools: bool = False) -> Step:
     tool = "skill" if step.tool.startswith("skill:") else "mcp" if hide_tools and step.tool.startswith("mcp:") \
         else step.tool
     shown = {"language": step.arguments["language"]} if step.tool == "run_code" and "language" in step.arguments else {}
-    return replace(step, tool=tool, arguments=shown, message=None, output=None, catalog=None, title=None)
+    return replace(step, tool=tool, arguments=shown, message=None, output=None, catalog=None, title=None,
+                   found_titles=None)
 
 
 def step_event(step: Step) -> dict[str, Any]:
@@ -63,6 +64,8 @@ def step_event(step: Step) -> dict[str, Any]:
     for name in ("error", "message", "count", "output", "link", "duration_ms", "catalog", "title"):
         if getattr(step, name) is not None:
             out[name] = getattr(step, name)
+    if step.found_titles:
+        out["found_titles"] = list(step.found_titles)
     for name in ("pending", "dry_run", "empty", "auto"):
         if getattr(step, name):
             out[name] = True
@@ -71,9 +74,11 @@ def step_event(step: Step) -> dict[str, Any]:
 
 def _step_out(step: Step) -> dict[str, Any]:
     return {**{f: getattr(step, f) for f in _STEP_FIELDS if f != "children"},
+            "found_titles": list(step.found_titles) if step.found_titles else None,
             "children": [_step_out(c) for c in step.children]}
 
 
 def _step_in(data: dict[str, Any]) -> Step:
-    known = {k: v for k, v in data.items() if k in _STEP_FIELDS and k != "children"}
-    return Step(**known, children=tuple(_step_in(c) for c in data.get("children") or ()))
+    known = {k: v for k, v in data.items() if k in _STEP_FIELDS and k not in ("children", "found_titles")}
+    return Step(**known, found_titles=tuple(data.get("found_titles") or ()) or None,
+                children=tuple(_step_in(c) for c in data.get("children") or ()))

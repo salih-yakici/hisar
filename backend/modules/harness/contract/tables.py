@@ -107,7 +107,9 @@ class RunStats(Protocol):
                         limit: int, before: datetime | None = None, *,
                         timezone: str) -> list[dict[str, Any]]: ...
 
-    async def get_run(self, run_id: UUID) -> dict[str, Any] | None: ...
+    async def get_run(self, run_id: UUID) -> dict[str, Any] | None:
+        """Koşunun satırı ve zaman çizelgesi; `user_subject` başlatan, `approvers` işlem kimliği → karar veren."""
+        ...
 
     async def end_users(self, start: date, end: date, limit: int, *,
                         timezone: str) -> list[dict[str, Any]]:

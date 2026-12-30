@@ -980,6 +980,26 @@ Geçersiz argümanlı çağrı yürütülmez. Olaylar (`on_event`: model turu, y
 süresi `AgentResult.trace`'e, oradan koşu özetinin `timeline` sütununa gider (içeriksiz). Model çağrısı
 `metadata.session_id` = koşu kimliği taşır (Langfuse gruplaması).
 
+**Koşu izinde ne var (KAY).** Girdi, çıktı, dosya adı ve kişi yazılmaz; `timeline`'ı salt okunur rol de okur.
+- **Araç olayı** (`tool`, `services/tool_trace.py`): çağrı kimliği, ad, sonuç, süre, sayı; alt görevin ve alt asistanın
+  adımları iç içe `steps`'te, kimlikleri zincir önekli (`c1/w1`). Plan adımının kimliği `<plan çağrısı>/<adım>`. Kodda dil
+  (`python` | `bash`); üretilen dosyaların sayısı, türü ve toplam boyutu onları üreten çağrıda. Sandbox dosyaları koşu
+  kapanırken teslim edildiğinden kod çalıştıran son olaya yazılır.
+- **Karar** (`approval`): işlem kimliği, araç, karar (`approve` | `reject` | `edit` | `respond`). Karar veren yazılmaz;
+  ekran okurken işlem kaydından bulur (`RunStats.get_run` › `approvers`; dört gözde ikinci kişi, rette isteyen).
+- **Sınıra takılan çağrı** (`limit`): araç ve sayı. `RefusedCalls` listede sınır katmanlarından önce durur
+  (`after_model` sondan başa çalışır): araçlar koşmadan hata iletisi yazılmış çağrı reddedilmiştir. İleti metni okunmaz,
+  çağrı kimliğiyle bir kez sayılır. Alt koşunun karar ve sınır olayları köke taşınır (`absorb`).
+- **Tavan** 200 olay, iç adımlar dahil (`domain/run_timeline.py`): aşılınca karar, sınır ve son olay kalır, aradakiler
+  düşer; düşenlerin sayısı son olayda (`dropped`).
+- **Yarıda kalan koşu:** durdurulan ya da hata veren koşunun o ana kadarki adımları, turları ve kullanımı da kayda
+  geçer. Kesildiği anda süren araç ve alt koşu yalnız izde, başarısız olarak görünür.
+
+**Adımda, yalnız portal sohbetinde.** Doküman araması ve okuması bulunan dosya adı ve başlıkları `found_titles` ile verir
+(en çok 8; aracın yapılandırılmış sonucundan, `services/call_trail.py`). Tarayıcının açtığı adres bu koşunun web
+aramasından birebir geldiyse yerine "aramadan gelen sayfa" yazılır (ADR-107). API ve gömme yanıtı değişmez, modele giden
+metin aynıdır. Hangi adımın sonucunun saklandığı tek listede: `conversations.contract` › `retained`.
+
 ## Araç kataloğu ve anlamsal seçim (H8, ADR-048)
 
 agent-service bağlı sistem araçlarını **canlı listelemez**: portal-api'nin yazdığı katalogdan okur (`McpDirectory.tools`,

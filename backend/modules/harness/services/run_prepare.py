@@ -156,7 +156,7 @@ class RunPreparation:
                              harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, PLAN_TOOL, SEARCH_TOOLS, REMEMBER,
                                                       RECALL, REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT,
                                                       CURRENT_TIME}),
-                             autonomy=self._autonomy, queue=r.queue,
+                             autonomy=self._autonomy, queue=r.queue, trail=r.trail,
                              wait=await self._wait_phrases.effective(tenant)
                              if sink is not None and self._wait_phrases is not None else {})
         if action is not None or "search_documents" not in assistant.tools or r.sub.resuming or r.recovered \
@@ -165,10 +165,11 @@ class RunPreparation:
         if sink is not None and (event := r.tool_run.started_event("search_documents")):   # ön arama da duyurulur
             await sink(event)
         messages = await self._setup.prefetch(r.toolbox, r.result, messages, r.timeout_s,
-                                              str(r.ctx.run_id) if r.ctx.run_id else None)
+                                              str(r.ctx.run_id) if r.ctx.run_id else None, r.trail)
         r.result.steps[-1] = seal_step(r.result.steps[-1], sealed=assistant.sealed, hide_tools=assistant.hide_tools)
         r.turn_tokens = TOKEN_COUNTER(messages[-3:])     # soru + çağrı + sonuç özetten korunur (KSD2 K1)
         if sink is not None:
             last = r.result.steps[-1]
-            await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
+            await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments,
+                        **({"found_titles": list(last.found_titles)} if last.found_titles else {})})
         return messages

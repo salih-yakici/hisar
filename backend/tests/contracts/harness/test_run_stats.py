@@ -66,7 +66,8 @@ def _row(r: RunRecord, run_id) -> dict:
 
 def _detail(r: RunRecord, run_id) -> dict:
     return _row(r, run_id) | {"timeline": list(r.timeline), "context_tokens": r.context_tokens,
-                              "history_dropped": r.history_dropped, "api_run_id": None}
+                              "history_dropped": r.history_dropped, "api_run_id": None,
+                              "user_subject": r.user_subject, "approvers": {}}
 
 
 def _expected(s, s2, user, end_user, recs, ids) -> dict:

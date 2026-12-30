@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import affected, tenant_session
 from modules.harness.domain.run_record import RunRecord
+from modules.harness.domain.run_timeline import fit_timeline
 
 _SUMMARY = ("started_at = :started, duration_ms = :ms, outcome = :outcome, error_code = coalesce(:code, error_code), "
             "error_category = :category, guard_rule = :rule, tool_calls = CAST(:tools AS jsonb), request_id = :rid, "
@@ -48,7 +49,7 @@ class PgRunLog:
             "tools": json.dumps(tools, ensure_ascii=False), "rid": run.request_id, "pt": run.prompt_tokens,
             "ct": run.completion_tokens, "ctx": run.context_tokens, "hd": run.history_dropped, "role": run.model_role,
             "turns": run.turns, "retries": run.retries, "fb": run.fallback_used, "finish": run.finish,
-            "timeline": json.dumps(list(run.timeline[:200]), ensure_ascii=False),
+            "timeline": json.dumps(fit_timeline(run.timeline), ensure_ascii=False),
             "parent": UUID(run.api_run_id) if run.api_run_id else None, "eu": run.end_user,
             "us": run.user_subject}
         async with tenant_session(self._sessions, tenant_id) as s:

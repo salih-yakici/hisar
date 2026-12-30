@@ -1,0 +1,115 @@
+"""Süren araç çağrısının izi (KAY): adımın çağrı kimliği ve aracın yapılandırılmış sonucundan gelenler (bulunan
+dosyaların adı, teslim edilen dosya, alt koşudan taşınan olaylar). Aracın metin sonucu okunmaz.
+
+Aynı turdaki çağrılar paralel koşar; her biri kendi bağlamında (`ContextVar`) kendi kaydına yazar."""
+from __future__ import annotations
+
+from collections.abc import Generator, Iterable, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from modules.harness.domain.agent import AgentResult, Step
+from modules.harness.domain.run_timeline import KEPT
+
+ARGUMENT_CHARS = 200                 # adımda gösterilen girdinin alan başına uzunluğu
+FOUND_TITLES = 8                     # adımda gösterilen dosya adı ve başlık sayısı
+FROM_SEARCH = "aramadan gelen sayfa"
+
+
+@dataclass(frozen=True)
+class RunTrail:
+    """Koşunun izi: `prefix` çağrı kimliklerinin zincir öneki (alt koşuda `c1/`), `pages` web aramasının verdiği
+    adresler (kök ve alt koşular ortak)."""
+    prefix: str = ""
+    pages: set[str] = field(default_factory=set[str])
+
+    def child(self, call_id: str) -> RunTrail:
+        return RunTrail(f"{self.prefix}{call_id}/", self.pages)
+
+
+@dataclass
+class CallTrail:
+    id: str
+    run: RunTrail
+    running: tuple[str, str] | None = None       # süren alt koşunun adım adı ve kimliği
+    titles: list[str] = field(default_factory=list[str])
+    files: list[Any] = field(default_factory=list[Any])
+    events: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+    inner: list[Step] = field(default_factory=list[Step])        # alt koşuların adımları, kesilenlerle
+
+    def owns(self, step: Step) -> bool:
+        """Bu çağrının adımı mı; planın adımları kendi kimliğini taşır (`<çağrı>/<adım>`)."""
+        return step.call_id == self.id or (step.call_id or "").startswith(f"{self.id}/")
+
+
+_current: ContextVar[CallTrail | None] = ContextVar("hisar_tool_call", default=None)
+
+
+@contextmanager
+def open_call(run: RunTrail, call_id: str) -> Generator[CallTrail]:
+    call = CallTrail(f"{run.prefix}{call_id}", run)
+    token = _current.set(call)
+    try:
+        yield call
+    finally:
+        _current.reset(token)
+
+
+def tagged(step: Step) -> Step:
+    """Adım, süren çağrının kimliğiyle (kendi kimliği varsa o)."""
+    call = _current.get()
+    return step if call is None or step.call_id is not None else replace(step, call_id=call.id)
+
+
+def note_running(step_name: str, step_id: str | None = None) -> None:
+    """Alt koşu başlıyor: kesilirse izde bu adla ve kimlikle kalır."""
+    if (call := _current.get()) is not None:
+        call.running = step_name, step_id or call.id
+
+
+def note_titles(places: Iterable[tuple[str, Sequence[str]]]) -> None:
+    """Doküman aramasının / okumasının bulduğu yerler: dosya adı ve başlık yolu."""
+    if (call := _current.get()) is not None:
+        names = (" › ".join((filename, *headings))[:ARGUMENT_CHARS] for filename, headings in places)
+        call.titles = list(dict.fromkeys((*call.titles, *names)))[:FOUND_TITLES]
+
+
+def found_titles() -> tuple[str, ...] | None:
+    call = _current.get()
+    return tuple(call.titles) or None if call is not None else None
+
+
+def note_pages(urls: Iterable[str]) -> None:
+    if (call := _current.get()) is not None:
+        call.run.pages.update(u[:ARGUMENT_CHARS] for u in urls)
+
+
+def note_files(files: Iterable[Any]) -> None:
+    if (call := _current.get()) is not None:
+        call.files.extend(files)
+
+
+def note_event(result: AgentResult, event: dict[str, Any]) -> None:
+    """Çağrının içinde doğan olay: ize ve çağrının checkpoint'e giden payına (kurtarılan koşu)."""
+    result.trace.append(event)
+    if (call := _current.get()) is not None:
+        call.events.append(event)
+
+
+def carry(result: AgentResult, child: AgentResult) -> None:
+    """Alt koşunun kararları, sınıra takılan çağrıları ve dosyaları üst koşunun izine. Biten alt koşunun adımları
+    `Step.children`'da gelir; kesilenin adımları çağrının izine. Model turları taşınmaz."""
+    for event in child.trace:
+        if event["k"] in KEPT:
+            note_event(result, event)
+    note_files(child.files)
+    if (call := _current.get()) is not None:
+        call.inner += [*child.steps, *child.unfinished]
+
+
+def without_found_page(step: Step, run: RunTrail) -> Step:
+    """Tarayıcı adımı: açılan adres bu koşunun web aramasından birebir geldiyse yazılmaz (sağlayıcı koşulu, ADR-107)."""
+    return replace(step, arguments={k: FROM_SEARCH if isinstance(v, str) and v in run.pages else v
+                                    for k, v in step.arguments.items()})

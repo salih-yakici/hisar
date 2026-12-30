@@ -38,6 +38,7 @@ from modules.harness.domain.subtask import (
 from modules.harness.ports import TenantLimits
 from modules.harness.services.answer_checks import marked_message
 from modules.harness.services.assistant_resolver import AssistantResolver
+from modules.harness.services.call_trail import note_running
 from modules.harness.services.sub_run import absorb, failure_text
 from modules.harness.services.tool_middleware import SubRun, ToolRun, step_detail
 from modules.studio.contract import Skill
@@ -142,7 +143,7 @@ class SubTaskRunner:
                     scope=scope, result=child, resuming=self.resuming,
                     shared=replace(self.shared, browser_write=allow_write, calls_left=calls_left),
                     response_format=ToolStrategy(SubTaskResult), files=self.files,
-                    queue=self.run.queue)), timeout=limit)
+                    queue=self.run.queue, trail=self.run.trail.child(call_id))), timeout=limit)
 
     async def output(self, sub: AgentResult) -> str:
         """Biten alt görevin köke dönen sonucu (kurumun karakter sınırıyla); alt koşunun kararı köke taşınır."""
@@ -157,7 +158,8 @@ class SubTaskRunner:
         """Alt görevin tek denemesi, sırası `sub_task` aracı ve plan adımı için aynı: alt koşu; onay beklerse adım
         (bekliyor, alt adımlarıyla) `add_step` ile yazılır, öneri köke taşınır, durma yukarı çıkar; süre ve hata metne
         döner; her çıkışta biriken sonuç köke aktarılır (`absorb`)."""
-        result = self.run.result
+        result, own_id = self.run.result, f"{self.run.trail.prefix}{call_id}"
+        note_running(step_name, own_id)
         child = AgentResult(answer="")       # biriken sonuç; her çıkışta köke aktarılır (`absorb`)
         status: str | None = None
         try:
@@ -165,7 +167,7 @@ class SubTaskRunner:
         except GraphInterrupt:
             # Alt görev onay bekliyor: kart kökün; durma yukarı taşınır
             await add_step(Step(step_name, shown, True, None, pending=child.pending_action is not None,
-                                children=tuple(child.steps)))
+                                children=tuple(child.steps), call_id=own_id))
             log.info("agent.tool", extra={"tool": "sub_task", "ok": True,
                                           "pending": child.pending_action is not None})
             if child.pending_action is not None:

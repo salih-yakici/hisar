@@ -17,6 +17,7 @@ from modules.harness.domain.context import READ_TOOL_RESULT
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.plan import PLAN_TOOL, required_rows
 from modules.harness.domain.run_context import RunContext
+from modules.harness.domain.run_timeline import add_code_files
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY
 from modules.harness.domain.subtask import SUB_TASK_TOOL, SharedSessions
 from modules.harness.ports import ModelGateway, TenantLimits
@@ -62,7 +63,7 @@ from modules.harness.services.token_budget import ResultClearing
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
-from modules.harness.services.tool_trace import restore_trail
+from modules.harness.services.tool_trace import RefusedCalls, restore_trail
 from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingParam, VisionSpec, clean_sampling
 from modules.studio.contract import PlanMode
 
@@ -136,7 +137,7 @@ class RunGraph:
             *turn, *store, *clearing, *([summary] if summary else []),
             context_budget(r.room, r.measured, pages, step),
             *await self.plan_gate(r),
-            *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser),
+            RefusedCalls(r.tool_run), *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser),
             # Resim (GR): yalnızca kök koşunun ana model çağrısında, model çağıran katmanların en içinde
             *([ImageLayer()] if r.sub.depth == 0 and ctx.images is not None else []), *layers],
             checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)
@@ -243,6 +244,7 @@ class RunGraph:
                                                await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
                 r.files.add(len(delivered))
                 r.result.files.extend(delivered)
+                add_code_files(r.result.trace, delivered)
                 r.result.sandbox = code.isolation
         finally:
             if code is not None:              # teslim kesilse de (istemci koptu) alan kaydedilir ve kapanır (CAK)

@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -47,6 +48,7 @@ from modules.harness.ports import (
     ToolCatalog,
 )
 from modules.harness.services.browser_tools import BrowserTools
+from modules.harness.services.call_trail import RunTrail, open_call
 from modules.harness.services.code_queue import CodeGates, CodeQueue, QueueNotice, shares
 from modules.harness.services.code_tools import CodeTools
 from modules.harness.services.presentation_tool import PresentationPorts, PresentationTool
@@ -296,21 +298,24 @@ class ToolSetup:
 
     @staticmethod
     async def prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict[str, Any]], timeout_s: int,
-                       run: str | None = None) -> list[dict[str, Any]]:
+                       run: str | None = None, trail: RunTrail | None = None) -> list[dict[str, Any]]:
         """İlk aramayı ajan yapar; model sonucu bir araç çağrısı gibi görür (yeniden arama yapabilir)."""
         args = {"query": current_question(messages)[-500:]}   # en yeni söz korunur
         cited, error = len(toolbox.sources), None
-        try:
-            output, ok = await asyncio.wait_for(toolbox.run("search_documents", args), timeout=timeout_s), True
-        except (ToolError, AppError, TimeoutError) as exc:
-            output, ok = f"Araç başarısız: {getattr(exc, 'message', None) or exc or 'zaman aşımı'}", False
-            error = "timeout" if isinstance(exc, TimeoutError) else "failed"
+        call_id, started = f"prefetch-{uuid.uuid4().hex[:12]}", time.monotonic()     # her koşunun kendi çağrısı
+        with open_call(trail or RunTrail(), call_id) as call:
+            try:
+                output, ok = await asyncio.wait_for(toolbox.run("search_documents", args), timeout=timeout_s), True
+            except (ToolError, AppError, TimeoutError) as exc:
+                output, ok = f"Araç başarısız: {getattr(exc, 'message', None) or exc or 'zaman aşımı'}", False
+                error = "timeout" if isinstance(exc, TimeoutError) else "failed"
         outcome = tool_result.classify(output, failed=not ok)
         output = tool_result.render(outcome, output)
-        step = Step("search_documents", public_args(args), ok, error, empty=outcome.status == ToolStatus.EMPTY)
+        step = Step("search_documents", public_args(args), ok, error, empty=outcome.status == ToolStatus.EMPTY,
+                    found_titles=tuple(call.titles) or None if toolbox.portal else None, call_id=call.id,
+                    ms=int((time.monotonic() - started) * 1000))
         result.steps.append(step)
         log.info("agent.tool", extra={"tool": "search_documents", "ok": ok, "prefetch": True})
-        call_id = f"prefetch-{uuid.uuid4().hex[:12]}"           # thread'de her koşunun kendi çağrısı
         return [*messages,
                 {"role": "assistant", "content": "", "hisar_injected": True,
                  "tool_calls": [{"id": call_id, "type": "function", "function": {

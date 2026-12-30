@@ -52,6 +52,7 @@ from modules.harness.domain.plan import (
     with_pending,
 )
 from modules.harness.domain.subtask import SUB_TASK_STEP
+from modules.harness.services.call_trail import tagged
 from modules.harness.services.plan_view import PlannerView
 from modules.harness.services.planner import Planner
 from modules.harness.services.subtask_tool import TASK_MAX, SubTaskRunner
@@ -98,7 +99,7 @@ class PlanBoard:
     index: int | None = None
 
     def _sealed(self, step: Step) -> Step:
-        return run_trail.seal_step(step, sealed=self.run.assistant.sealed, hide_tools=self.run.assistant.hide_tools)
+        return self.run.sealed(tagged(step))
 
     async def add(self, step: Step) -> None:
         shown = self._sealed(step)
@@ -241,6 +242,8 @@ class PlanExecution:
         done = await replace(runner, deadline=min(deadline, runner.deadline or deadline)).attempt(
             skill, name, shown, self._task(plan, current), f"{self.call_id}/{current.id}", self.board.add)
         await self.board.add(Step(name, shown, done.ok, done.error, children=done.children,
+                                  call_id=f"{self.run.trail.prefix}{self.call_id}/{current.id}",
+                                  ms=round((time.monotonic() - started) * 1000),
                                   **step_detail(runner.ctx.caller, done.output, started)))
         outcome = StepOutcome(done.status or StepOutcome.DONE) if done.ok else StepOutcome.FAILED
         plan = _with_step(plan, replace(current, status=StepStatus.COMPLETED, outcome=outcome,

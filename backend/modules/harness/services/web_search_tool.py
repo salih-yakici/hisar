@@ -30,6 +30,7 @@ from modules.harness.domain.web_search import (
     search_args,
 )
 from modules.harness.ports import QueryMasker, TenantLimits, WebSearch, WebSearchUsage
+from modules.harness.services.call_trail import note_pages
 
 log = logging.getLogger("hisar.agent")
 PROVIDER_MARGIN_S = 2           # maskeleme + sağlayıcı bütçesi aracın süre sınırından önce biter (Türkçe dönüş)
@@ -87,4 +88,5 @@ class WebSearchTool:
             log.warning("agent.web_search_failed", extra={"stage": "search", "reason": exc.reason,
                                                           "status": exc.status})
             raise WebSearchFailedError(UNAVAILABLE) from None
+        note_pages(r.url for r in results)
         return render(results) if results else NO_RESULTS

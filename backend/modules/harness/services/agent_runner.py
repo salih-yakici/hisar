@@ -64,6 +64,7 @@ from modules.harness.services.local_gate import ConcurrencyGate
 from modules.harness.services.presentation_tool import PresentationPorts
 from modules.harness.services.run_result import as_sse, completion, error_body, final_events, finish
 from modules.harness.services.tenant_clock import TenantClockSource
+from modules.harness.services.tool_middleware import SubRun
 from modules.harness.services.tool_setup import ToolSetup
 from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.inference.contract import ReasoningSpec, SamplingParam, VisionSpec
@@ -201,11 +202,13 @@ class AgentRunner:
             await self._record(ctx, assistant, started, None, exc)
             raise
         lease.start()
+        so_far = AgentResult(answer="")          # motorun biriktirdiği sonuç: koşu yarıda kalırsa da kayda geçer (KAY)
         try:
             result = await self._engine.run(ctx, assistant, messages, collections, body.get("max_tokens"),
-                                            attachments=attachments, write=write, action=decision)
+                                            attachments=attachments, write=write, action=decision,
+                                            sub=SubRun(result=so_far))
         except Exception as exc:
-            await self._record(ctx, assistant, started, None, exc)
+            await self._record(ctx, assistant, started, so_far, exc)
             raise
         finally:
             await lease.release()                       # istek iptal edilse de bırakılır (ADR-050)
@@ -323,15 +326,17 @@ class AgentRunner:
     async def _stream_work(self, queue: asyncio.Queue[_Item], begun: float, ctx: RunContext,
                            assistant: AssistantDefinition, messages: list[dict[str, Any]],
                            collections: tuple[uuid.UUID, ...], max_tokens: int | None, **run: Any) -> None:
+        so_far = AgentResult(answer="")
         try:
-            result = await self._engine.run(ctx, assistant, messages, collections, max_tokens, sink=queue.put, **run)
+            result = await self._engine.run(ctx, assistant, messages, collections, max_tokens, sink=queue.put,
+                                            sub=SubRun(result=so_far), **run)
         except asyncio.CancelledError:
             # İstemci durdurdu ya da koptu: koşu özeti `cancelled` (hata sayılmaz), iptal sürer
-            await self._record(ctx, assistant, begun, None, None, cancelled=True)
+            await self._record(ctx, assistant, begun, so_far, None, cancelled=True)
             raise
         except Exception as exc:
             log.warning("agent.stream_failed", exc_info=True)
-            await self._record(ctx, assistant, begun, None, exc)
+            await self._record(ctx, assistant, begun, so_far, exc)
             await queue.put(("error", exc))
             return
         await self._record(ctx, assistant, begun, result, None)

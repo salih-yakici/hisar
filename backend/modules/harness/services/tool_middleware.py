@@ -1,7 +1,7 @@
 """Araç çağrısının kesişen kaygıları (H20 adım 2, ANAYASA §6.1 Ç1–Ç2): her biri `wrap_tool_call` ara katmanı ve
 yürütmeyi ToolNode'a (`handler`) bırakır. Sıra (dıştan içe): iz → kurum kuralı → yazma kipi → adım → kayıtlı yanıt.
 
-- **iz** (ADR-050; `tool_trace.py`): adımın adı, süresi, sonucu, kayıt sayısı; girdi / çıktı yok (§7.7). Adımın birikimleri
+- **iz** (ADR-050; `tool_trace.py`): adımın adı, süresi, sonucu, kayıt sayısı; girdi / çıktı yok (§7.7). Birikimleri
   (adım, kaynak, iz) araç iletisinin `artifact`'ında checkpoint'e girer: kurtarılan koşu onlardan sürer (7b).
 - **kurum kuralı** (ADR-049): bağlı sistem çağrısından önce, yalnızca daraltır; `deny` → araç çalışmaz.
 - **yazma kipi** (ADR-040, ADR-044, ADR-046, ADR-075): kuru çalıştırma, API'de otomatik onay, görevde kurala uyan
@@ -36,6 +36,7 @@ from modules.harness.domain import recorded as recorded_mod
 from modules.harness.domain import run_trail, tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
+from modules.harness.domain.browser import CONNECTION as BROWSER
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.four_eyes import NoReplyError, UnansweredWriteError
@@ -47,6 +48,7 @@ from modules.harness.domain.wait import wait_kind
 from modules.harness.domain.web_search import WEB_SEARCH
 from modules.harness.domain.web_search import step_message as web_step_message
 from modules.harness.ports import PendingActions, TaskAutonomy, ToolCatalog
+from modules.harness.services.call_trail import ARGUMENT_CHARS, RunTrail, found_titles, tagged, without_found_page
 from modules.harness.services.code_queue import QueueNotice
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
 from modules.platform.contract import TenantLimits
@@ -90,6 +92,7 @@ class SubRun:
     response_format: Any = None
     files: FileQuota | None = None              # koşunun dosya sayacı (SM): kökünkü; alt koşu aynısını kullanır
     queue: QueueNotice | None = None            # koşunun kod sırası olayı (CAK): kökünkü, zincirde tek
+    trail: RunTrail | None = None               # koşu izi (KAY): zincir öneki, web aramasının adresleri
 
 
 ROOT = SubRun()
@@ -115,6 +118,7 @@ class ToolRun:
     auto_calls: set[str] = field(default_factory=set[str])   # bu koşuda onaysız çalışan çağrılar ("kendisi yaptı")
     wait: Mapping[str, WaitPhrase] = field(default_factory=dict[str, WaitPhrase])   # kurumun bekleme ifadeleri (akış)
     queue: QueueNotice = field(default_factory=QueueNotice)     # koşunun kod sırası olayı (CAK), zincirde tek
+    trail: RunTrail = field(default_factory=RunTrail)       # koşu izi (KAY)
     _rules: list[Any] = field(default_factory=list[Any])
     _said: list[int] = field(default_factory=lambda: [0])
 
@@ -148,9 +152,18 @@ class ToolRun:
         if step.tool.startswith("mcp:") and step.catalog is None:
             catalog, title = self.toolbox.label_of(step.tool)
             step = replace(step, catalog=catalog, title=title)
-        shown = run_trail.seal_step(step, sealed=self.assistant.sealed, hide_tools=self.assistant.hide_tools)
+        if self.toolbox.portal and step.tool.startswith(f"mcp:{BROWSER}/"):
+            step = without_found_page(step, self.trail)
+        shown = self.sealed(tagged(step))
         self.result.steps.append(shown)
         await self.emit(run_trail.step_event(shown))
+
+    def sealed(self, step: Step) -> Step:
+        return run_trail.seal_step(step, sealed=self.assistant.sealed, hide_tools=self.assistant.hide_tools)
+
+    def shown_name(self, name: str, args: dict[str, Any]) -> str:
+        """Çağrının izde görünen adı: adımın adı, mühürlü ajanda ayıklanmış."""
+        return self.sealed(Step(self.toolbox.step_name(name, args), {}, False)).tool
 
     def binding(self, request: ToolCallRequest) -> McpBinding | None:
         return self.toolbox.binding(request.tool_call["name"])
@@ -187,8 +200,8 @@ def step_args(step: str, args: dict[str, Any], caller: CallerKey) -> dict[str, A
         return {"language": str(args.get("language") or "python"),
                 "code": str(args.get("code") or "")[:CODE_STEP_OUTPUT]}
     if step.startswith("mcp:") and not caller.is_embed:
-        return {str(k)[:60]: (v[:200] if isinstance(v, str) else v if isinstance(v, int | float | bool) else
-                              json.dumps(v, ensure_ascii=False)[:200])
+        return {str(k)[:60]: (v[:ARGUMENT_CHARS] if isinstance(v, str) else v if isinstance(v, int | float | bool)
+                              else json.dumps(v, ensure_ascii=False)[:ARGUMENT_CHARS])
                 for k, v in list(args.items())[:MCP_ARGS_MAX]}
     return public_args(args)
 
@@ -317,6 +330,7 @@ class ToolSteps(AgentMiddleware):
         detail = step_detail(caller, output, started, CODE_STEP_OUTPUT if step == "run_code" else STEP_RESULT_PREVIEW)
         await run.add_step(Step(step, shown, ok, error, message=message, count=outcome.count,
                                 empty=outcome.status == ToolStatus.EMPTY, link=link,
+                                found_titles=found_titles() if caller.is_portal_chat else None,
                                 auto=str(request.tool_call.get("id") or "") in run.auto_calls, **detail))
         kind = "mcp" if step.startswith("mcp:") else "skill" if step.startswith("skill:") else step
         log.info("agent.tool", extra={"tool": kind, "ok": ok, "outcome": outcome.status,

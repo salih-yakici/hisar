@@ -35,6 +35,7 @@ from modules.harness.domain.presentation import (
     tool_schema,
 )
 from modules.harness.ports import GeneratedFile, TenantLimits
+from modules.harness.services.call_trail import note_files
 from modules.harness.services.code_tools import content_type
 
 log = logging.getLogger("hisar.agent")
@@ -102,6 +103,7 @@ class PresentationTool:
             self._quota.give_back()           # teslim olmadı: ayrılan yer koşuya geri
             raise
         self._result.files.append(saved.file)
+        note_files([saved.file])
         log.info("agent.presentation", extra={"ok": True, "slides": saved.slides, "size": saved.file.size})
         return ready_message(saved.file.name, saved.slides)
 

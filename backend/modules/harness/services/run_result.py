@@ -72,6 +72,7 @@ def step_out(s: Step) -> dict[str, Any]:
             **({"message": s.message} if s.message else {}), **({"link": s.link} if s.link else {}),
             **({"duration_ms": s.duration_ms} if s.duration_ms is not None else {}),
             **({"catalog": s.catalog} if s.catalog else {}), **({"title": s.title} if s.title else {}),
+            **({"found_titles": list(s.found_titles)} if s.found_titles else {}),
             **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
 
 
@@ -95,6 +96,7 @@ def completion(model: str, result: AgentResult) -> dict[str, Any]:
                        **({"link": s.link} if s.link else {}),
                        **({"duration_ms": s.duration_ms} if s.duration_ms is not None else {}),
                        **({"catalog": s.catalog} if s.catalog else {}), **({"title": s.title} if s.title else {}),
+                       **({"found_titles": list(s.found_titles)} if s.found_titles else {}),
                        **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
                       for s in result.steps],
             **({"recorded": result.recorded} if result.recorded else {}),
@@ -185,9 +187,6 @@ async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDe
     return result
 
 
-TRACE_MAX = 190
-
-
 def add_usage(result: AgentResult, message: Any) -> None:
     usage: dict[str, Any] = message.usage_metadata or {}
     for key, value in (("prompt_tokens", usage.get("input_tokens")), ("completion_tokens", usage.get("output_tokens")),
@@ -203,8 +202,7 @@ def trace_event(result: AgentResult, kind: str, data: dict[str, Any]) -> None:
         result.fallback_used = True
     elif kind == "model" and data.get("problem") == "empty_final":
         result.turn_limited = True
-    if len(result.trace) < TRACE_MAX:
-        result.trace.append({"k": kind, **data})
+    result.trace.append({"k": kind, **data})
 
 
 def error_output(exc: AppError, model: str) -> dict[str, Any] | None:

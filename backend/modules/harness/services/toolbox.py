@@ -21,6 +21,7 @@ from modules.harness.domain.web_search import SCHEMA as WEB_SEARCH_SCHEMA
 from modules.harness.domain.web_search import WEB_SEARCH
 from modules.harness.ports import Calculator, Library, McpTools, SearchGateway
 from modules.harness.services.browser_tools import BrowserToolError, BrowserTools
+from modules.harness.services.call_trail import note_titles
 from modules.harness.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
 from modules.harness.services.presentation_tool import PresentationFailedError, PresentationTool
 from modules.harness.services.web_search_tool import WebSearchFailedError, WebSearchTool
@@ -124,6 +125,10 @@ class Toolbox:
         self.sources: list[Source] = []
         self._source_index: dict[tuple[UUID, tuple[str, ...], int | None], int] = {}
 
+    @property
+    def portal(self) -> bool:
+        return self._caller.is_portal_chat
+
     def schemas(self) -> list[dict[str, Any]]:
         builtin = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in self._names if n in SCHEMAS]
         if self._skills:
@@ -167,7 +172,7 @@ class Toolbox:
 
     def label_of(self, step: str) -> tuple[str | None, str | None]:
         """Adımın katalog kartı ve sunucu başlığı (okunur ad ön yüzde katalog etiketinden); yalnızca portal."""
-        if not self._caller.is_portal_chat:
+        if not self.portal:
             return None, None
         binding = next((b for b in (*self._mcp.values(), *self._web.values()) if b.step == step), None)
         return (binding.catalog_slug, binding.title) if binding is not None else (None, None)
@@ -285,6 +290,7 @@ class Toolbox:
                                          org_token=self._caller.org_token)
         if not hits:
             return "Sonuç yok."
+        note_titles((h.filename, h.heading_path) for h in hits)
         blocks: list[str] = []
         for h in hits:
             n = self._cite(h.document_id, h.filename, h.heading_path, h.page_from)
@@ -321,6 +327,7 @@ class Toolbox:
                 parts.append("(kısaltıldı: sayfa aralığı vererek devamını iste)")
                 break
             parts.append(block)
+            note_titles([(doc.info.filename, heading_path)])
             used += len(block)
         return f"{doc.info.filename}\n\n" + "\n\n".join(parts) if parts else "Doküman boş."
 

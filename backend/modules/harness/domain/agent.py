@@ -34,6 +34,9 @@ class Step(ChatStep):
     children: tuple[Step, ...] = ()   # alanın yeri sohbet adımındaki gibi; tip harness adımı
     auto: bool = False            # görev kendisi yaptı: kurala uyan onaysız yazma (OT O3, kademe 3)
     not_found: bool = False       # alt asistan kaynak bulamadı: kökün olgusunda dayanak değil; dışarı yazılmaz
+    # Koşu izinin iç alanları (KAY), dışarı yazılmaz: çağrı kimliği (alt koşuda zincir önekli) ve çağrının süresi
+    call_id: str | None = field(default=None, compare=False)
+    ms: int | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,7 @@ class AgentResult:
     recorded: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     # Koşu izi (ADR-050): model turları, araç adımları, yeniden deneme / yedek olayları — içeriksiz
     trace: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+    unfinished: list[Step] = field(default_factory=list[Step])   # adımını yazamadan kesilen çağrılar; yalnız izde (KAY)
     retries: int = 0
     fallback_used: bool = False
     turn_limited: bool = False

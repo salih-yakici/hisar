@@ -322,3 +322,42 @@ async def test_activity_and_channels_are_grouped_per_tenant(app_engine, tenants)
     assert activity == [{"dow": at.isoweekday(), "hour": 10, "runs": 3}]
     assert in_utc == [{"dow": at.isoweekday(), "hour": 7, "runs": 3}]
     assert {(c["channel"], c["runs"]) for c in channels} == {("portal", 2), ("api", 1)}
+
+
+async def test_run_detail_finds_who_decided_and_keeps_the_timeline_limit(app_engine, tenants):
+    """KAY: karar veren çizelgeye yazılmaz, işlemden okunur (dört gözde ikinci kişi, rette isteyen); başka kurumun
+    işlemi görünmez; 200 tavanını aşan koşu yine yazılır."""
+    from dataclasses import replace
+
+    from modules.harness.adapters.pg_action_approvals import PgActionApprovals
+    from modules.harness.adapters.pg_pending_actions import PgPendingActions
+    from modules.platform.adapters.pg_audit import PgAuditLog
+
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    store = PgPendingActions(sessions, PgAuditLog)
+
+    async def decided(tenant, *, approve=True, second=None):
+        action = await store.propose(tenant, "u-ayse", "jira", "atlassian", "ac", {}, 900, four_eyes=second is not None)
+        if second:
+            async with tenant_session(sessions, tenant) as s:
+                await PgActionApprovals(s, tenant).approve_second(action.id, second)
+        await store.decide(tenant, action.id, "u-ayse", "jira", approve=approve)
+        return str(action.id)
+
+    own, four = await decided(acme), await decided(acme, second="u-mehmet")
+    refused, foreign = await decided(acme, approve=False, second="u-mehmet"), await decided(globex)
+    events = tuple({"k": "approval", "action_id": a, "tool": "mcp:Jira/ac", "decision": "approve"}
+                   for a in (own, four, refused, foreign))
+    many = tuple({"k": "tool", "tool": "calculate", "ok": True} for _ in range(250))
+    run = replace(_run(slug="onayli"), user_subject="u-ayse", timeline=(*many, *events, {"k": "model", "ms": 1}))
+    await PgRunLog(sessions).record(acme, run)
+    async with tenant_session(sessions, acme) as s:
+        repo = PgAssistantRunRepository(s, acme)
+        (row,) = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "onayli", None, None, 5, timezone=TZ)
+        detail = await repo.get_run(row["id"])
+    assert detail["user_subject"] == "u-ayse"
+    assert detail["approvers"] == {own: "u-ayse", four: "u-mehmet", refused: "u-ayse"}
+    assert len(detail["timeline"]) == 200 and detail["timeline"][-1] == {"k": "model", "ms": 1, "dropped": 55}
+    assert [e["action_id"] for e in detail["timeline"] if e["k"] == "approval"] == [own, four, refused, foreign]
+    assert "u-mehmet" not in str(detail["timeline"])

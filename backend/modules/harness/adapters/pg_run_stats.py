@@ -193,8 +193,16 @@ class PgAssistantRunRepository:
 
     async def get_run(self, run_id: UUID) -> dict[str, Any] | None:
         row = (await self._s.execute(text(f"""
-            SELECT {_RUN_COLS}, timeline, context_tokens, history_dropped,
+            SELECT {_RUN_COLS}, user_subject, timeline, context_tokens, history_dropped,
                    coalesce(parent_id, CASE WHEN key_ref IS NOT NULL THEN id END) AS api_run_id
               FROM runs WHERE tenant_id = :t AND id = :id AND outcome IS NOT NULL"""),
             {"t": self._t, "id": run_id})).mappings().first()
-        return dict(row) if row else None
+        if row is None:
+            return None
+        actions = [UUID(e["action_id"]) for e in row["timeline"] if e["k"] == "approval"]
+        # Dört gözde onaylayan ikinci kişidir; ret hep isteği açanındır
+        decided = (await self._s.execute(text("""
+            SELECT id, CASE WHEN status = 'rejected' THEN user_subject ELSE coalesce(second_by, user_subject) END AS by
+              FROM mcp_pending_actions WHERE tenant_id = :t AND id = ANY(:ids)"""),
+            {"t": self._t, "ids": actions})).mappings()
+        return {**row, "approvers": {str(d["id"]): d["by"] for d in decided}}
