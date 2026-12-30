@@ -32,6 +32,10 @@ IN_TEXT = {
     "kaçışlı": AS_JSON["name önce"].replace('"', '\\"'),
     "kaçışlı, arada nesne": json.dumps({"text": AS_JSON["arada nesne"]}, ensure_ascii=False),
     "kaçışlı, adda kaçış": json.dumps({"text": AS_JSON["adda kaçış"]}),
+    "kaçışlı, sonu ters bölü": json.dumps({"text": json.dumps({"path": "C:\\", **PAIR})}),
+    "kaçışlı, sonu ters bölü, value önce": json.dumps({"text": json.dumps(
+        {"value": VALUE + "\\", "path": "C:\\", "name": "password", "note": "komsu"})}),
+    "demet": str({"name": "password", "value": ("GIZLI1", "GIZLI2"), "note": "komsu"}),
     "metinde tek tırnak": str({"body": AS_JSON["value önce"]}),
     "çıkış kodu": "çıkış kodu: 0\nstdout:\n" + AS_JSON["name önce"],
     "HTTP": "HTTP 401 [api]: " + AS_JSON["arada nesne"],
@@ -53,4 +57,5 @@ NOT_PAIRS = (
     '{"name":["password"],"value":"açık"}', '{"value":"açık","child":{"name":"password"}}', 'name password value açık',
 )
 WORST = ('"name":"password",', '{"name":"password",', '{"value":"x",', "{", '{"name":"password","value":"', '"value":"',
-         '"name":"', '{"value":"{', "{]")
+         '"name":"', '{"value":"{', "{]",
+         "\\'", "'\\", '\\\\\\"', '\\"' + "\\" * 400 + "\n")

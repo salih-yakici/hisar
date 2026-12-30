@@ -64,9 +64,12 @@ _OTHER_NAME = re.compile(rf"(?i)(?<![\w-])(?:{_OTHER_NAMES})\s*\Z")
 # metin olan, tek ya da kaçışlı tırnaklı da okunur. Parantez dışındaki tırnak sayılmaz, satır sonunu aşan tırnak
 # kapanmamıştır: önceki metin sırayı bozmaz.
 _OPEN = re.compile(r"[\[{]")
-_TOKEN = re.compile(r"\\\"(?:\\\\\\\"|[^\"\\\n]|\\(?!\"))*(?:\\\"|\Z)|(?P<text>\"(?:[^\"\\\n]|\\.)*(?:\"|\\?\Z)"
-                    r"|(?<!\w)'(?:[^'\\\n]|\\.)*(?:'(?!\w)|\\?\Z))|[^\s\"'\\\[\]{},:]+|\S")
-_CLOSES = {"]": "[", "}": "{"}
+_TOKEN = re.compile(r"\\\"(?:\\\\\\\\|\\\\\\\"|[^\"\\\n]|\\(?!\"))*+(?:\\\"|\Z)"
+                    r"|(?P<text>\"(?:[^\"\\\n]|\\.)*(?:\"|\\?\Z)"
+                    r"|(?<!\w)'(?:[^'\\\n]|\\.)*(?:'(?!\w)|\\?\Z))|[^\s\"'\\\[\]{}(),:]+"
+                    # Kapanmamış tırnaktan sonraki kaçışlı parça bütün geçilir: her tırnakta satır yeniden taranmaz
+                    r"|\\\\\\\\|\\\\\\\"|\\[^\"\\]|\S")
+_CLOSES = {"]": "[", "}": "{", ")": "("}         # demet: Python çıktısı
 _NAMES, _VALUE = ("name", "key"), "value"
 _INNER = 2          # metin içinde metin JSON: iki kat açılır
 MASK = "***"
@@ -105,7 +108,7 @@ def _scan(text: str, at: int, end: int, inner: int) -> Iterator[tuple[int, int]]
     stack: list[_Open] = []
     while m := (_TOKEN if stack else _OPEN).search(text, at, end):
         token, at = m[0], m.end()
-        if token in ("[", "{"):
+        if token in _CLOSES.values():
             stack.append(_Open(m.start(), token))
             continue
         top = stack[-1]

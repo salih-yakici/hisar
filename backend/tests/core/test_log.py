@@ -254,7 +254,7 @@ def test_private_key_block_is_one_span(kind):
 def test_masking_time_is_linear(seed):
     """20.000 karakterlik en kötü metin: olay döngüsünde koşar (eskiden "a." 800 ms sürüyordu)."""
     started = time.perf_counter()
-    secret_spans(('{"value":1,' + seed * 20_000)[:20_000])
+    secret_spans(('{"value":1,' + seed * 20_000)[:20_000] + "\n")         # sonda kapanmamış tırnak
     assert time.perf_counter() - started < 0.2
 
 
@@ -310,6 +310,13 @@ def test_open_value_of_a_named_pair_is_hidden_to_the_end(text):
 @pytest.mark.parametrize("text", NOT_PAIRS)
 def test_pair_is_made_only_inside_one_object(text):
     assert redact(text) == text
+
+
+def test_known_limit_open_bracket_and_quote_before_the_pair_on_the_same_line():
+    """Bilinen sınır (KAY3): aynı satırda önce kapanmamış ayraç, sonra kapanmamış çift tırnak; tırnak sırası kayar."""
+    pair = '{"name":"password","value":"GIZLI"}'
+    assert "GIZLI" in redact('if x { echo "a ' + pair)
+    assert "GIZLI" not in redact('if x { echo "a\n' + pair) and "GIZLI" not in redact('echo "a ' + pair)
 
 
 def test_only_the_value_of_the_pair_is_hidden_and_alarm_fields_stay():
