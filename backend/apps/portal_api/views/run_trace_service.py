@@ -15,11 +15,11 @@ from apps.shared.views.ports import ViewScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
+from modules.harness.contract import Channel
 from modules.platform.contract import clean_range
 
 PAGE = 50
 END_USERS_MAX = 200                 # kırılımda en çok son kullanıcı (en çok kullananlar)
-CHANNELS = ("portal", "api", "embed", "eval", "preview")
 FINISHES = ("answered", "not_found", "empty", "turn_limit", "approval", "error", "cancelled")
 
 
@@ -31,7 +31,7 @@ class RunTraceService:
                    slug: str | None = None, channel: str | None = None, finish: str | None = None,
                    before: datetime | None = None) -> list[dict[str, Any]]:
         actor.require(Perm.ANALYTICS_VIEW)
-        if channel is not None and channel not in CHANNELS or finish is not None and finish not in FINISHES:
+        if channel is not None and channel not in tuple(Channel) or finish is not None and finish not in FINISHES:
             raise AppError("validation_error", 422, "Kanal ya da sonuç süzgeci geçersiz")
         async with self._scope(actor.tenant_id) as uow:
             tz = await uow.tenants.timezone()

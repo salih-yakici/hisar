@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime
 
 from hisar_core.identity import Role
+from modules.harness.contract import Channel
 from tests.contracts.platform.fakes import claims
 
 from .conftest import sign_in
@@ -41,6 +42,8 @@ async def test_runs_list_filters_and_detail_timeline(client, idp, world):
     assert [x["id"] for x in only] == [str(empty["id"])]
     assert len((await client.get("/usage/runs", params={"start": "2026-10-01", "end": "2026-10-11",
                                                         "channel": "api"})).json()) == 1
+    for channel in Channel:                                      # süzgeç kanalın tek tanımından (KAY): görev ve ses de
+        assert (await client.get("/usage/runs", params={"channel": channel})).status_code == 200, channel
     bad = await client.get("/usage/runs", params={"channel": "telefon"})
     assert bad.json()["error"]["code"] == "validation_error"
 
