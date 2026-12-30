@@ -26,6 +26,12 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("chat_message_max_chars", 60000)).toBe("60.000")
   })
 
+  it("saklanan adım sınırı: 0 sınırsız değil kapalı (KAY)", () => {
+    expect(limitLabel("conversation_steps_chars")).toBe("Cevabın saklanan araç adımları (karakter, 0 = saklanmaz)")
+    expect(formatLimit("conversation_steps_chars", 60000)).toBe("60.000")
+    expect(formatLimit("conversation_steps_chars", 0)).toBe("kapalı")
+  })
+
   it("arama sınırının etiketi kapsamını söyler (MH S5)", () => {
     expect(limitLabel("search_per_minute")).toBe("Dakikada arama (kurum geneli; portal ve API birlikte)")
   })

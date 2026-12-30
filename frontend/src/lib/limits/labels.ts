@@ -37,6 +37,7 @@ const LIMIT_LABELS = {
   tool_call_timeout_s: { label: k("Araç zaman aşımı"), unit: "seconds" },
   context_chunks: { label: k("Aramada en çok parça"), unit: "count" },
   conversation_messages_max: { label: k("Konuşma başına ileti"), unit: "count" },
+  conversation_steps_chars: { label: k("Cevabın saklanan araç adımları (karakter, 0 = saklanmaz)"), unit: "count_off" },
   conversation_retention_days: { label: k("Konuşma saklama"), unit: "days" },
   team_tpm: { label: k("Dakikada token (kurum)"), unit: "tokens" },
   team_rpm: { label: k("Dakikada istek (kurum)"), unit: "count" },

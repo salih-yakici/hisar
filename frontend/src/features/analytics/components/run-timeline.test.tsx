@@ -1,9 +1,15 @@
 /** Koşu zaman çizelgesi: her olay türü kendi etiketiyle; arama ön kontrolü (`route`) yedek model satırına düşmez (AKK). */
 import { render, screen, within } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { RunDetail, RunEvent } from "../types"
 import { RunTimeline } from "./run-timeline"
+
+// `approval` ve `limit` henüz üretilen kümede yok (KAY): ön yüz kaynaktan önce tanır (ADR-098 ek 3)
+vi.mock("@/lib/api-types.gen", async (original) => {
+  const gen = await original<typeof import("@/lib/api-types.gen")>()
+  return { ...gen, runEventOutKValues: [...new Set<string>([...gen.runEventOutKValues, "approval", "limit"])] }
+})
 
 const run = (timeline: RunEvent[]): RunDetail => ({
   id: "r1",
@@ -79,5 +85,17 @@ describe("koşu zaman çizelgesi", () => {
     expect(retry).toContain("boş cevap")
     expect(fallback).toContain("Yedek modele geçildi")
     expect(fallback).toContain("model servisine ulaşılamadı")
+  })
+
+  it("onay ve sınıra takılan çağrı kendi etiketiyle (KAY)", () => {
+    const upcoming = [
+      { k: "approval", tool: "jira_create" },
+      { k: "limit", tool: "run_code", count: 2 },
+      { k: "limit", tool: "run_code" },
+    ] as unknown as RunEvent[]
+    const [approval, limit, uncounted] = rows(upcoming)
+    expect(approval).toBe("Yazma onayıjira_create")
+    expect(limit).toBe("Araç sınırına takıldırun_code · 2 çağrı yapılmadı")
+    expect(uncounted).toBe("Araç sınırına takıldırun_code")
   })
 })

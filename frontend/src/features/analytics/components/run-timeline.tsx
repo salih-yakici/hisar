@@ -1,4 +1,13 @@
-import { BotIcon, RotateCcwIcon, SearchCheckIcon, ShuffleIcon, WrenchIcon, type LucideIcon } from "lucide-react"
+import {
+  BotIcon,
+  OctagonMinusIcon,
+  RotateCcwIcon,
+  SearchCheckIcon,
+  ShieldCheckIcon,
+  ShuffleIcon,
+  WrenchIcon,
+  type LucideIcon,
+} from "lucide-react"
 import { cn } from "cn"
 import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
@@ -24,6 +33,8 @@ const reasonOf = (e: RunEvent, t: TFunction) => t(PROBLEMS[e.reason ?? ""] ?? e.
 const EVENTS = enumMap(runEventOutKValues)<{
   Icon: LucideIcon
   describe: (e: RunEvent, t: TFunction) => [string, string]
+  /** Olayın kendisi uyarıdır */
+  warn?: true
 }>({
   model: {
     Icon: BotIcon,
@@ -56,6 +67,16 @@ const EVENTS = enumMap(runEventOutKValues)<{
     describe: (e, t) => [
       e.phase === "guard" ? t("Kaynak koruması ön kontrolü") : t("Arama ön kontrolü"),
       undecided(e) ? t("karar verilemedi, arandı") : e.search ? t("doküman gerekli") : t("doküman gerekmez"),
+    ],
+  },
+  // KAY: iki tür arka uçtan sonra gelir; o zamana kadar haritaya girmez (enumMap)
+  approval: { Icon: ShieldCheckIcon, describe: (e, t) => [t("Yazma onayı"), e.tool ?? ""] },
+  limit: {
+    Icon: OctagonMinusIcon,
+    warn: true,
+    describe: (e, t) => [
+      t("Araç sınırına takıldı"),
+      [e.tool, e.count != null && t("{{count}} çağrı yapılmadı", { count: e.count })].filter(Boolean).join(" · "),
     ],
   },
 })
@@ -141,8 +162,8 @@ export function RunTimeline({ run }: { run: RunDetail }) {
 function TimelineRow({ event: e, longest }: { event: RunEvent; longest: number }) {
   const { t } = useTranslation()
   const failed = e.k === "tool" && e.ok === false
-  const warn = e.k === "retry" || e.k === "fallback" || undecided(e) || !!e.problem
-  const { Icon, describe } = EVENTS[e.k]
+  const { Icon, describe, warn: warns } = EVENTS[e.k]
+  const warn = warns || e.k === "retry" || e.k === "fallback" || undecided(e) || !!e.problem
   const [label, detail] = describe(e, t)
   return (
     <li className="flex flex-col gap-1.5 rounded-lg border p-3 sm:flex-row sm:items-center sm:gap-4">

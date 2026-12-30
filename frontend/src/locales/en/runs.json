@@ -50,5 +50,9 @@
   "Koşu": "Run",
   "Koşu ayrıntısını kurum yöneticileri görür.": "Run details are visible to organization admins.",
   "Koşu bulunamadı; saklama süresi dolmuş olabilir.": "Run not found; its retention period may have ended.",
-  "Her asistan çalışmasının adımları, süreleri ve sonucu. Soru ve cevap içeriği burada yer almaz.": "Steps, durations and results of each assistant run. Question and answer content is not shown here."
+  "Her asistan çalışmasının adımları, süreleri ve sonucu. Soru ve cevap içeriği burada yer almaz.": "Steps, durations and results of each assistant run. Question and answer content is not shown here.",
+  "Yazma onayı": "Write approval",
+  "Araç sınırına takıldı": "Hit the tool limit",
+  "{{count}} çağrı yapılmadı_one": "{{count}} call not made",
+  "{{count}} çağrı yapılmadı_other": "{{count}} calls not made"
 }
