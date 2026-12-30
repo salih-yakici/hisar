@@ -1,7 +1,7 @@
 """`AudioGateway`'in LiteLLM uygulaması (ADR-088): `/v1/audio/transcriptions` (çok parçalı) ve `/v1/audio/speech`.
 voice-service kullanır; anahtar çağırandan (kurum anahtarı), model rol adıyla gelir; içerik loglanmaz.
 
-LiteLLM v1.103.4 TTS yanıtını tamamlanınca gönderir (`stream` iletilmez; ADR-088 bilinen sınır) — burada akış olarak
+LiteLLM v1.103.11 TTS yanıtını tamamlanınca gönderir (`stream` iletilmez; ADR-088 bilinen sınır) — burada akış olarak
 okunur, geçit ileride akıtırsa kod değişmez."""
 from __future__ import annotations
 

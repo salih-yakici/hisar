@@ -1,4 +1,4 @@
-"""Geçit koruma ucu (KS): LiteLLM 1.103.4 Generic Guardrail API'nin çağırdığı `POST /beta/litellm_basic_guardrail_api`
+"""Geçit koruma ucu (KS): LiteLLM 1.103.11 Generic Guardrail API'nin çağırdığı `POST /beta/litellm_basic_guardrail_api`
 (`hisar-koruma`, `hisar-koruma-anlam` ve `hisar-koruma-yonlendir`). Kimlik `x-api-key` (`GUARD_GATEWAY_SECRET`); ince
 router, karar `GatewayService`'te. İstek / yanıt biçimi LiteLLM kaynak tiplerinden (`GenericGuardrailAPIRequest`,
 `GenericGuardrailAPIResponse`); bilinmeyen alanlar yok sayılır, `images` resim kuralı için okunur (GR). Bilinmeyen

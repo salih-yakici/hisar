@@ -1,4 +1,4 @@
-"""LiteLLM Generic Guardrail API isteğindeki iletiler (KS › Geçit akışı; LiteLLM 1.103.4
+"""LiteLLM Generic Guardrail API isteğindeki iletiler (KS › Geçit akışı; LiteLLM 1.103.11
 `llms/openai/chat/guardrail_translation/handler.py`):
 
 - `texts` kapsamdaki iletilerin (sistem iletisi hariç, `skip_system_message_in_guardrail`) metinleri, ileti sırasıyla:

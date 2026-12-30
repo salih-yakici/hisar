@@ -1,6 +1,6 @@
 """Geçitte resim kuralı (GR, ek katman; asıl yaptırım agent-service `ChatService.run` ve harness'ta).
 
-LiteLLM 1.103.4 resmi iki yerde gönderir: `images` (liste içerikteki `image_url` adresleri) ve `structured_messages`
+LiteLLM 1.103.11 resmi iki yerde gönderir: `images` (liste içerikteki `image_url` adresleri) ve `structured_messages`
 satırlarının `image_url` parçaları. İkisi de okunur. Engel: adres `data:image/(png|jpeg|webp);base64,` ile başlamıyorsa;
 resim `user` dışı (ya da rolsüz) satırdaysa. Kurum anahtarı servis katmanında (`services/image_gate.py`). Her aşama
 yalnızca kendisine gelen satırları görür: `hisar-koruma` ve `hisar-koruma-anlam` sistem satırını görmez

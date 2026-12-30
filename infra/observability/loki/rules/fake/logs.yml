@@ -136,8 +136,9 @@ groups:
           description: "Bu kadar güncelleme beklenmez. Bir yönetici kimliği kötüye kullanılıyor olabilir; Keycloak yönetim olaylarına bak, gerekirse kimliğin sırrını döndür (kurum realm'inde: portal-client anahtarı)."
 
       # KS (K3, ADR-104): LiteLLM Koruma Servisi'ne ulaşamayınca isteği korumasız geçirir (Generic Guardrail API
-      # `unreachable_fallback: fail_open`; LiteLLM 1.103.4 her seferinde bu CRITICAL satırı yazar). Kural ve anlamsal
-      # denetim ikisi de devre dışıdır. Tek tük yeniden başlama normal; 10 dakikada 5'ten fazlası servisin düştüğünü gösterir.
+      # `unreachable_fallback: fail_open`; LiteLLM 1.103.11 her koruyucu çağrısında, akışta her cevap parçasında da bu
+      # CRITICAL satırı yazar). Kural ve anlamsal denetim ikisi de devre dışıdır. Tek tük yeniden başlama normal;
+      # 10 dakikada 5'ten fazlası servisin düştüğünü gösterir.
       - alert: GuardServiceUnreachable
         expr: 'sum(count_over_time({service="litellm"} |= `Generic Guardrail API error (fail-open)` [10m])) > 5'
         labels: {severity: warning, service: litellm}

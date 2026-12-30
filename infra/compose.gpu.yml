@@ -20,7 +20,7 @@ name: hisar-gpu
 
 services:
   node-exporter:
-    image: prom/node-exporter:v1.10.2@sha256:3ac34ce007accad95afed72149e0d2b927b7e42fd1c866149b945b84737c62c3
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     restart: unless-stopped
     ports: ["${HOST_IP}:9100:9100"]
     command: ["--path.rootfs=/host"]
@@ -47,7 +47,7 @@ services:
 
   # Docker API salt okuma vekili (3. tur Y5): Alloy soketi görmez (uygulama sunucusundakiyle aynı yapılandırma)
   docker-api:
-    image: nginxinc/nginx-unprivileged:1.31.6-alpine@sha256:b9241c6e7b8e9a862f129d8d4199ab64b10390949a78bdd5603379b32c844083
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
     restart: unless-stopped
     command: ["nginx", "-g", "daemon off;", "-c", "/etc/nginx/docker-api.conf"]
     group_add: ["${DOCKER_GID:?.env.gpu: DOCKER_GID (stat -c %g /var/run/docker.sock)}"]
@@ -69,7 +69,7 @@ services:
   # sunucusundaki Prometheus 12345'i kazır (gpu_targets.py; düşerse ServiceDown, log gönderimi sessizce durmasın).
   # 12345 Alloy'un hata ayıklama arayüzünü de sunar: yalnızca uygulama sunucusuna açık (host/docker-firewall.sh gpu).
   alloy:
-    image: grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
     restart: unless-stopped
     user: "473:473"
     cap_drop: [ALL]

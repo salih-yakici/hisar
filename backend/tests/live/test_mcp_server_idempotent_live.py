@@ -1,7 +1,8 @@
-"""Canlı: LiteLLM (sabitlenen v1.103.4) MCP sunucu kaydı çağıranın kimliğiyle ve tekrarı güvenli (DZ3 A3).
+"""Canlı: LiteLLM (sabitlenen v1.103.11) MCP sunucu kaydı çağıranın kimliğiyle ve tekrarı güvenli (DZ3 A3).
 
 Geçit adaptörü aynı kimliği ikinci kez yazınca LiteLLM'in 400'ünü varlık sorgusuyla başarıya çevirir; silme yoksa da
-başarı (404). Ölçüm 2026-11-23: ilk kayıt 201, tekrar 400, GET 200; silme 202, ikinci silme 404.
+başarı (404). Ölçüm 2026-11-23 (v1.103.4): ilk kayıt 201, tekrar 400, GET 200; silme 202, ikinci silme 404.
+v1.103.11'de aynı kimlikle tekrar kayıt bu canlı testte geçti (2026-12-18); durum kodları ayrıca ölçülmedi.
 """
 import uuid
 
