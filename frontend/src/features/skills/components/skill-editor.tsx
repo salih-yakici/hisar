@@ -15,12 +15,8 @@ import { useCreateSkill, useUpdateSkill } from "../hooks/use-skills"
 import { isToolScope, skillSchemaFor, slugify } from "@/features/skills/schemas"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import type { SkillValues } from "@/features/skills/schemas"
-import {
-  KindPicker,
-  BodyField,
-  FilesField,
-  ToolScopeField,
-} from "@/features/skills/components/skill-editor/fields-parts"
+import { KindPicker, BodyField, ToolScopeField } from "@/features/skills/components/skill-editor/fields-parts"
+import { FilesField } from "@/features/skills/components/skill-editor/files-field"
 import { SkillLifecycleStrip } from "@/features/skills/components/skill-editor/skill-lifecycle-strip"
 import { SkillUsageCard, DeleteSkillButton } from "@/features/skills/components/skill-editor/usage-parts"
 import { SkillVersions } from "@/features/skills/components/skill-editor/versions-parts"

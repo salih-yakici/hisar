@@ -1094,7 +1094,13 @@ dokunmaz). Düzenleyici (`/skills/new`, `/skills/$slug`): ad → kısa ad
 önerisi, tür seçimi (Görev / Biçim, açıklamalı), açıklama ("model bu metne bakıp ne zaman kullanacağına karar
 verir"), yönerge (karakter sayacı), ek dosyalar (görevde), yaşam döngüsü şeridi + Yayınla penceresi (istem
 enjeksiyonu uyarıları, yayındakine göre fark, sürüm notu), Sürümler (fark + "Bu sürüme dön"), Kullanan asistanlar,
-Sil. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında, tek satır; ad, açıklama ve kategoride
+Sil. **Ek dosyalar (DYS):** metin dosyaları sürüklenip bırakılır ya da "Dosya seç" ile çoklu seçilir; "Boş dosya yaz"
+elle yazılacak satır açar. Yol addan üretilir (betikler `scripts/`, ötekiler `references/`; Türkçe harf karşılığına,
+öteki karakter tireye döner) ve satırda değiştirilir. Satır: boyut, satır sayısı, İçerik, Değiştir (yol korunur), kaldır.
+Aynı yol var olan satırın yerine geçer ("Yeni içerikle değişti"). Metin olmayan, UTF-8 olmayan, sayıyı
+(`skill_files_max`) ya da toplam boyutu (`skill_total_max_bytes`, sunucuyla aynı sayım) aşan, `SKILL.md` adlı ya da aynı
+seçimde ikinci kez aynı yola düşen dosya adı ve nedeniyle reddedilir, ötekiler eklenir. Yönergede adı geçen
+`scripts/…` / `references/…` dosyası ekli değilse sarı uyarı çıkar; kaydı engellemez, modele gitmez. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında, tek satır; ad, açıklama ve kategoride
 arama ("N sonuç", eşleşme yoksa yönlendiren metin); açılıştaki seçili ve bağlantının önerdiği üstte, sonra ada göre
 (sıra tıklamayla kaymaz); kategori rozeti; kurum skill'inde "Kurum · vN",
 seçili bağlantının önerdiğinde "Önerilen" rozeti; silinmiş skill seçiliyse uyarı + "Seçimden çıkar". Yayın
