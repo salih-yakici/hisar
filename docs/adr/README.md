@@ -1576,6 +1576,10 @@ da uygulama kurum çalışanı değil); koruma kuralı etiketi hata gövdesinde 
 adı, süresi, sonucu ve kayıt sayısı; yeniden deneme / yedek model olayları; `finish`, `turns`, `retries`,
 `fallback_used`, `model_role`, `api_run_id`). İçerik yine yok; portalda Analitik › Koşular.
 
+**ADR-031 karar 2 → ADR-112.** Koşu özeti içeriksiz kalır. Araç girdisi ve sonucunun başı, kurum açarsa ayrı kayıtta
+ve ayrı izinle görülebilir. Koşuyu başlatan kişi ve onaylayan koşu ekranında görünür.
+
+
 ## ADR-032 — Konuşma geçmişi (portal), bağlam bütçesi, operatör asistan sağlığı ve konsoldan kurum kısıtları
 
 > **Değişti → ADR-082** (bağlam özeti geldi; bütçe ara katmanı son çare).
@@ -1614,6 +1618,11 @@ sağlığı görünümü ve alarmı yoktu. (4) Kurum kısıtları yalnızca CLI'
 
 **Sonuç ve sınırlar.** Token sayısı tahmin (~3 karakter/token); kesin bekçi vLLM. Konuşma geçmişi yalnızca asistan
 ve koleksiyon sohbetinde; taslak deneme (kaydedilmemiş ayar) ve playground düz modeli saklanmaz.
+
+**ADR-032 karar 1 eki.** Konuşma iletisi, cevabın araç adımlarını da taşır; görme, silme ve saklama kuralı
+konuşmanınkidir. Doküman adımında yalnız dosya adı ve başlık, web araması adımında yalnız sorgu ve sonuç sayısı
+saklanır.
+
 
 ## ADR-033 — Asistan istatistiği ve k-anonim soru konuları (kurum açar)
 
@@ -2511,6 +2520,9 @@ koymak (ANAYASA §7.7); harici izleme ürünü (ADR-016).
 `models.toml` `fallbacks`; yeni alarm; yeni ölçüm `make eval-harness`. İlk ölçüm (2026-10-12, yerel 14B, 40 × 3 × 2):
 boş cevap kontrollü koşuda tekrarlanmadı (iki kipte 0/120); koruma maliyetsiz (süre ve doğru araç oranı aynı).
 Koruma bir güvenlik ağıdır; davranışı birim testleri doğrular, saha sıklığını koşu izi ve alarm gösterir.
+
+**ADR-050 › Reddedilenler → ADR-112.** Koşu izine girdi ve çıktı yine konmaz; ayrı, maskeli kayıt açılabilir.
+
 
 ## ADR-051 — REST API bağlantısı: OpenAPI ya da elle uç, iç köprü (api-bridge) üzerinden MCP
 
@@ -6500,6 +6512,11 @@ kuralındaki varlıkları yakalar. İzin listesi kipindeki kurumda sonuç sitele
 **Geri dönüş koşulu.** `WEB_SEARCH_ENABLED=false` ya da kurum bayrağının 0 olması aracı hiçbir koşuya vermez.
 Tanımlardaki `web_search` saklanır. Sağlayıcı değişirse yalnızca adaptör ve vekil kuralı değişir.
 
+**ADR-107 karar 4 eki.** Web aramasının sonucu (başlık, adres, özet) konuşma adımlarına ve koşu ayrıntısı kaydına
+yazılmaz; yalnız sorgu ve sonuç sayısı yazılır, koşu ayrıntısında sorgu maskelidir. Bugünkü checkpoint kuralı
+değişmez. Brave'den yazılı saklama hakkı alınırsa bu ek yeniden değerlendirilir.
+
+
 ## ADR-108 — Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18)
 
 **Bağlam.** Kurum çalışanı sohbette yazarak sunum ister (ürün planı A2, TL onaylı 2026-12-18). Model kodla slayt
@@ -6806,3 +6823,29 @@ model kendini kendi adıyla tanıtabilir.
 asistanın talimatı, yazmayı onay kartı ve yetki kodu belirler.
 
 **Reddedilen.** Metinleri iki kollu ölçümle grup grup kaldırmak (AHD Aşama 4'ün ilk hâli).
+
+## ADR-112 — Koşu ayrıntısı kaydı (KAY, 2026-12-30)
+
+**Sorun.** Kurum, asistanın geçmişte ne yaptığını denetleyemiyordu: koşu izi yalnız araç adını ve sonucunu taşıyordu.
+
+**Karar.** (1) Koşu özeti içeriksiz kalır; iç adım, onay, dosya sayısı ve sınır olayı eklenir. (2) İçerik ayrı tabloda
+(`run_details`): kurum açarsa, maskelenmiş, kırpılmış, 7–90 gün (varsayılan 30), yalnız çalışanın portal sohbeti ve
+görevi için. (3) Soru ve cevap yazılmaz. (4) Okuma ayrı izinle, başta yalnız kurum sahibi; her açılış denetim
+kaydında. (5) Maskelenemeyen içerik yazılmaz; kayıt hatası koşuyu etkilemez. (6) Çalışan sohbetini silince kurum kaydı
+süresine kadar kalır; kişi kurumdan çıkınca silinir. (7) Kullanıcının kendi adımları konuşmasıyla saklanır ve onunla
+silinir; yöneticiye açılmaz. (8) İki kayıtta da web aramasının yalnız sorgusu ve sonuç sayısı, dokümanın yalnız dosya
+adı ve başlığı durur; alt görevin ve alt asistanın toplu cevabı yazılmaz. (9) Parola ve anahtarlar
+`hisar_core.log.redact` ile gizlenir. (10) Görev koşusunun ayrıntısı, koşunun kendisinden (`api_run_retention_days`,
+varsayılan 30 gün) uzun yaşamaz. (11) Kurulum anahtarı `RUN_DETAIL_ENABLED` varsayılan kapalıdır; çalışan
+bilgilendirme metni hazır olmadan açılmaz.
+
+**Sınır.** Maske desen tabanlıdır: serbest metindeki ad ve alışılmadık biçimde yazılmış parola kaçabilir. Model, web
+sonucundaki bir başlığı ya da adresi kendi yazdığı metne almışsa süzülmez. Komut ve arama, sorulanı dolaylı
+gösterebilir; kurum çalışanını bilgilendirir.
+
+**Reddedilen.** Checkpoint geçmişini saklamak (maskesiz, bütün konuşma); içeriği `runs.timeline`'a yazmak (okuyanı
+geniş); soru ve cevabı göstermek; web sonuçlarını saklamak (sağlayıcı koşulu).
+
+**Geri dönüş koşulu.** `RUN_DETAIL_ENABLED=false` yeni kaydı bütün kurumlarda durdurur; var olanlar süresinde silinir.
+Maskeden kaçan içerik görülürse, yazılamama oranı alarmı sürerse ya da toplu maske koruma denetimini yavaşlatırsa
+anahtar kapatılır. Tablo ancak ayrı göçle kaldırılır.
