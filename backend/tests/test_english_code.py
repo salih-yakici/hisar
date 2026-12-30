@@ -13,7 +13,7 @@ FORMER_NAMES = re.compile(r"(^|[/_.-])(analitik|sohbet|gorevler|yonetim|ayarlar|
                           r"|baslangic|guncelle|ortak|rapor|ozet)([/_.-]|$)")
 # Bilinçli istisnalar: eski kayıtları okuyan göçler ve onların testi, eski adımları etiketleyen portal tablosu
 ALLOWED = ("backend/migrations/", "backend/tests/db/test_english_tool_names.py", "backend/tests/test_english_code.py",
-           "frontend/src/components/shared/chat/steps.tsx")
+           "frontend/src/components/shared/chat/step-labels.ts")
 
 
 def _tracked(*patterns: str) -> list[str]:
