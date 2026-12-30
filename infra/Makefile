@@ -5,6 +5,10 @@ COMPOSE := docker compose --env-file .env -f compose.yml$(if $(filter gvisor,$(S
 # Telefon (TEL, ADR-106): .env'de TELEPHONY_ENABLED=true iken uygulama hedefleri telephony profilini de açar (Asterisk +
 # kasa okuyucusu); kapalıyken kurulum değişmez. İzin listesi boşsa check-env durdurur, güvenlik duvarı da (T2)
 TELEPHONY_ENABLED ?= $(shell sed -n 's/^TELEPHONY_ENABLED=\([^ \#]*\).*/\1/p' .env 2>/dev/null)
+# Koşu ayrıntısı (KAY, ADR-112): .env'de RUN_DETAIL_ENABLED=true iken uygulama hedefleri servisleri kurmadan önce
+# guard-service'in kasadaki belirteçlerini denetler (guard-check)
+RUN_DETAIL_ENABLED ?= $(shell sed -n 's/^RUN_DETAIL_ENABLED=\([^ \#]*\).*/\1/p' .env 2>/dev/null)
+RUN_DETAIL_ON := $(filter true True TRUE,$(RUN_DETAIL_ENABLED))
 APP_PROFILES := --profile app$(if $(filter true,$(TELEPHONY_ENABLED)), --profile telephony,)
 # Operatör komutları ops-api kapsayıcısında (SG F1, TL 2026-11-17): veritabanına kasanın geçici kullanıcısıyla, LiteLLM
 # ve Keycloak sırları kasadan; makinede uygulama sırrı yok. Denetim kaydına makinedeki kullanıcı yazılır.
@@ -25,7 +29,7 @@ EVAL_PY = PYTHONPATH=.:../evals uv run python
 # yok: yerelde yalnızca kubectl'in kendi süresi. Komut `</dev/null` ile: ayrı süreç grubu uçbirimden okursa durdurulur
 bounded = $(if $(shell command -v timeout),timeout -k 10 $(1) )
 
-.PHONY: help lint init check-env check-env-core bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-load-check sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-voice-outcome eval-guard eval-projects eval-tools eval-harness eval-patterns eval-retrieval eval-compaction eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync litellm-settings gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild telephony-tls jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env check-env-core bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-load-check sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-voice-outcome eval-guard eval-projects eval-tools eval-harness eval-patterns eval-retrieval eval-compaction eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync litellm-settings gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild guard-check telephony-tls jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -90,9 +94,15 @@ log-alarm-test: ## Loki (log) alarm kurallarının yerel denemesi: örnek satır
 	@python3 observability/loki/log_alarm_test.py
 
 up-app-nobuild: check-env ## Uygulama konteynerleri, imaj DERLEMEDEN (internet yokken: VPN; docs/15 › Adım 8)
+	$(if $(RUN_DETAIL_ON),@$(MAKE) --no-print-directory guard-check)
 	$(COMPOSE) $(APP_PROFILES) up -d
 
+guard-check: ## Koşu ayrıntısı açıkken: guard-service'in kasadaki belirteçleri tam mı, yeni imajdan tek seferlik konteynerde (kapalıyken bir şey yapmaz)
+	$(if $(RUN_DETAIL_ON),@$(COMPOSE) run --rm --no-deps -T guard-service python - < host/guard_check.py,@echo ">> guard-check: koşu ayrıntısı kapalı, denetim yok")
+
 up-app: check-env sandbox-image ## Uygulama konteynerleri + sandbox kümesi (k3s, sandbox-service, vekil) [+ telefon: TELEPHONY_ENABLED] → http://portal.localhost:8088
+	$(if $(RUN_DETAIL_ON),$(COMPOSE) build portal-api)
+	$(if $(RUN_DETAIL_ON),@$(MAKE) --no-print-directory guard-check)
 	$(COMPOSE) $(APP_PROFILES) up -d --build
 	$(MAKE) --no-print-directory sandbox-cluster-up sandbox-cluster-service
 

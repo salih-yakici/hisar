@@ -136,6 +136,11 @@ maintenance_window() {  # PLAN_MAINTENANCE=1: göçten önce bütün uygulama se
   fi
   dc --profile app build
   make sandbox-image
+  # KAY: eksik guard belirteci servisler durmadan yakalanır. Kasa değiştiyse belirteçleri pencere içindeki bao-import
+  # yazar; o zaman make up-app'in kendi denetimi yeter
+  if [[ $PLAN_VAULT != 1 ]]; then
+    make guard-check
+  fi
   if [[ ${PLAN_DRAIN:-0} == 1 ]]; then
     drain_queue
   fi

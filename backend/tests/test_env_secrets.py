@@ -314,13 +314,39 @@ def test_web_search_check_only_when_enabled():
     ({}, "BRAVE_API_KEY"),
     ({"BRAVE_API_KEY": ""}, "BRAVE_API_KEY"),
     ({"BRAVE_API_KEY": "degistir"}, "BRAVE_API_KEY"),
-    ({"BRAVE_API_KEY": "anahtar", "GUARD_TOKEN_AGENT": "ayni", "GUARD_TOKEN_RUNS": "ayni"}, "ayrı değer"),
 ])
-def test_web_search_on_requires_key_and_distinct_guard_tokens(extra, problem):
-    """Açıkken anahtarsız kurulum durur; guard belirteçleri `.env`'den kasaya ilk geçişte alınırsa ayrı olmalı (çift
-    başına, security teslim notu)."""
+def test_web_search_on_requires_key(extra, problem):
+    """Açıkken anahtarsız kurulum durur."""
     problems = env_secrets.web_search_problems({"WEB_SEARCH_ENABLED": "true", **extra})
     assert any(problem in p for p in problems), problems
+
+
+@pytest.mark.parametrize(("flags", "stops"), [
+    ({}, False), ({"WEB_SEARCH_ENABLED": "true"}, True), ({"RUN_DETAIL_ENABLED": "true"}, True),
+    ({"WEB_SEARCH_ENABLED": "true", "RUN_DETAIL_ENABLED": "true"}, True)])
+def test_guard_mask_tokens_from_env_must_differ(flags, stops):
+    """Web araması (WA) ya da koşu ayrıntısı (KAY) açıkken guard belirteçleri `.env`'den kasaya ilk geçişte alınırsa
+    ayrı olmalı (çift başına, security teslim notu); tek ileti, değersiz. `.env`'de olmamaları sorun değil: kasa
+    üretir."""
+    problems = env_secrets.guard_token_problems({**flags, "GUARD_TOKEN_AGENT": "ayni", "GUARD_TOKEN_RUNS": "ayni"})
+    assert (["ayrı değer" in p for p in problems] == [True]) is stops and not any("ayni" in p for p in problems)
+    assert env_secrets.guard_token_problems({**flags, "GUARD_TOKEN_AGENT": "a", "GUARD_TOKEN_RUNS": "b"}) == []
+    assert env_secrets.guard_token_problems(flags) == []
+
+
+def test_check_stops_when_run_detail_is_on_with_shared_guard_token(tmp_path, monkeypatch, capsys):
+    """KAY: web araması kapalıyken de; Brave anahtarı istenmez."""
+    example = (INFRA_DIR / ".env.example").read_text(encoding="utf-8")
+    env = env_secrets.fill(example).replace("RUN_DETAIL_ENABLED=false", "RUN_DETAIL_ENABLED=true")
+    (tmp_path / ".env.example").write_text(example)
+    (tmp_path / ".env").write_text(env)
+    (tmp_path / "compose.yml").write_text("services: {}\n")
+    monkeypatch.setattr(env_secrets, "HERE", tmp_path)
+    assert env_secrets.main(["env_secrets.py", "check-core"]) == 0, capsys.readouterr().err
+    (tmp_path / ".env").write_text(env + "GUARD_TOKEN_AGENT=ayni-deger\nGUARD_TOKEN_RUNS=ayni-deger\n")
+    assert env_secrets.main(["env_secrets.py", "check-core"]) == 1
+    err = capsys.readouterr().err
+    assert "GUARD_TOKEN_AGENT ile GUARD_TOKEN_RUNS" in err and "ayni-deger" not in err
 
 
 # ---------- SM (ADR-108): sunum motoru belirteçleri ----------

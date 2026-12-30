@@ -599,6 +599,7 @@ services:
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
       BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
       WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}   # web araması (WA, ADR-107): /auth/me features.web_search
+      RUN_DETAIL_ENABLED: ${RUN_DETAIL_ENABLED:-false}   # koşu ayrıntısı (KAY, ADR-112): /auth/me features.run_detail
       EVAL_WORKER_ENABLED: "true"                        # DBOS işçisi bu süreçte: değerlendirme, bildirim (H17)
       DBOS__VMID: portal-api-1                           # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
     # gpu-server: kurum sesinin örneği TTS modelinin kayıt defterine yüklenir (SES S4a, ADR-088 eki; models.toml portu)
@@ -702,6 +703,9 @@ services:
       WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}
       EGRESS_PROXY: http://mcp-egress:3128
       GUARD_SERVICE_URL: http://guard-service:8500
+      # Koşu ayrıntısı (KAY, ADR-112): metin guard-service'te maskelenmeden yazılmaz; web aramasından bağımsız, aynı
+      # adres ve belirteç (`app` ağı)
+      RUN_DETAIL_ENABLED: ${RUN_DETAIL_ENABLED:-false}
       # Sunum çizimi (SM, ADR-108; istemci ayarı adım 10): DOCGEN_SERVICE_TOKEN (DOCGEN_TOKEN_AGENT) kasadan, iş
       # belirteci kasada `docgen-agent` ile imzalı. Bayrak portal-api ile aynı değişkenden; kapalıysa araç verilmez
       DOCGEN_SERVICE_URL: http://docgen-service:8600
@@ -763,6 +767,9 @@ services:
       WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}
       EGRESS_PROXY: http://mcp-egress:3128
       GUARD_SERVICE_URL: http://guard-service:8500
+      # Koşu ayrıntısı (KAY, ADR-112): metin guard-service'te maskelenmeden yazılmaz; web aramasından bağımsız, aynı
+      # adres ve belirteç (`app` ağı)
+      RUN_DETAIL_ENABLED: ${RUN_DETAIL_ENABLED:-false}
       # Sunum çizimi (SM): agent-service ile aynı; DOCGEN_SERVICE_TOKEN kasada DOCGEN_TOKEN_RUNS, iş belirteci `docgen-runs`
       DOCGEN_SERVICE_URL: http://docgen-service:8600
       DOCGEN_TIMEOUT_S: ${DOCGEN_TIMEOUT_S:-150}
@@ -980,8 +987,10 @@ services:
       CATALOG_DIR: /etc/hisar/catalog                    # catalog/guardrails: KVKK paketi, yargıç istemi
       # Yargıç anahtarı (K1): kurumun takımında kısa ömürlü anahtar, yönetim geçidinden kendi belirteciyle (9a)
       LITELLM_ADMIN_URL: http://litellm-admin:8700
-      # WA (ADR-107): açıkken GUARD_TOKEN_AGENT / _RUNS (kasa) açılışta zorunlu ve ayrı (`/internal/mask`)
+      # WA (ADR-107) ya da KAY (ADR-112) açıkken GUARD_TOKEN_AGENT / _RUNS (kasa) açılışta zorunlu ve ayrı
+      # (`/internal/mask`, `/internal/mask-batch`); make up-app KAY açıkken önce `guard-check` koşar
       WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}
+      RUN_DETAIL_ENABLED: ${RUN_DETAIL_ENABLED:-false}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"

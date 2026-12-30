@@ -438,6 +438,32 @@ kurumundur (kurum ayarı `web_search_allowed`, varsayılan kapalı). Kurulumda a
   gelir. `make migrate` (ve `update.sh`) bunu kendisi koşar; göç elle (`alembic upgrade`) koşulduysa ardından
   `make db-module-roles` şarttır, yoksa agent-service ve runs-worker tabloya yazamaz (arama sayacı hatası).
 
+### Koşu ayrıntısı kaydı (KAY, ADR-112)
+
+Portal sohbeti ve görev koşularında aranan metin, komut, bağlı sisteme giden alanlar ve sonuçlar maskelenip kurumun
+kaydına yazılır (soru ve cevap yazılmaz). Çalışanın kişisel verisidir: iki ayrı anahtar vardır, ikisi de başta kapalı —
+kurulum (`RUN_DETAIL_ENABLED`) ve kurum (`run_detail_allowed`, docs/11; operatör açamaz).
+
+- **Bayrak:** `.env` `RUN_DETAIL_ENABLED` (varsayılan `false`); dört süreç okur: portal-api (`features.run_detail`; açma
+  isteğini reddeder), agent-service ve runs-worker (yazma), guard-service (açılış denetimi).
+- **Açma (sunucu):**
+  1. **Önce çalışan bilgilendirme metni:** hukuk görüşü alınmış ve TL'nin teyidi kayıtta olmalı. Metin hazır olmadan
+     anahtar açılmaz.
+  2. `.env`'de `RUN_DETAIL_ENABLED=true` → `make guard-check` (beklenen: `guard-service belirteçleri tam`).
+  3. `make up-app` (dört süreç yeni ayarla kurulur).
+  4. Kurum sahibi, kendi çalışanlarını bilgilendirdikten sonra portalda kaydı kendi kurumu için açar.
+- **Kapama:** bayrak `false` → `make up-app`. Bütün kurumlarda yeni kayıt durur; var olanlar silinmez, saklama süreleri
+  dolana kadar okunur. Kurumun kendi ayarı değişmez: bayrak yeniden açılırsa, daha önce açmış kurumda kayıt yeniden
+  başlar.
+- **Belirteçler:** maske `/internal/mask-batch`'ten geçer; `GUARD_TOKEN_AGENT` / `GUARD_TOKEN_RUNS` (kasa, docs/18)
+  yoksa ya da aynıysa guard-service açılmaz ve model çağrıları korumasız geçer. Bu yüzden bayrak açıkken `make up-app` ve
+  `up-app-nobuild` servisleri kurmadan önce `make guard-check` koşar: guard-service'in kendi açılış denetimi, kendi kasa
+  kimliğiyle, tek seferlik konteynerde. `update.sh` bakım penceresinde bunu servisleri durdurmadan önce yapar (kasa
+  değiştiyse belirteçleri pencere içindeki `bao-import` yazar, denetim `make up-app`'te kalır). Eksikse: `make
+  bao-import` üretir, sonra yeniden `make guard-check`.
+- **Ağ:** agent-service ve runs-worker guard-service'e iç `app` ağından gider (`GUARD_SERVICE_URL`, koşulsuz); web
+  araması kapalıyken de çalışır.
+
 ### Sunum motoru (SM, ADR-108)
 
 Kurum şablonu ve sunum çizimi ayrı süreçte (`docgen-service`, yukarıdaki tablo); güvenilmez `.pptx` / `.potx` yalnızca

@@ -227,6 +227,58 @@ def test_drain_failure_reopens_ingress_resumes_schedules_and_restores_the_tag(tm
         assert (tmp_path / "resumed").read_text().split() == ["knowledge.sweep_objects", "task-1"]
 
 
+@pytest.mark.parametrize("drain", [True, False])
+def test_missing_guard_tokens_stop_the_update_while_old_services_still_run(tmp_path, drain):
+    """KAY (ADR-112): guard-service belirteçsiz açılmaz ve model çağrıları korumasız geçer; denetim yeni imajla, hiçbir
+    servis durmadan koşar."""
+    rc, calls, out = _run(tmp_path, drain=drain)
+    assert rc == 0, out
+    assert calls.index("dc --profile app build") < calls.index("make guard-check") < calls.index("dc stop traefik")
+    failed = tmp_path / "failed"
+    failed.mkdir()
+    rc, calls, out = _run(failed, drain=drain, FAIL_ON="make guard-check")
+    assert rc != 0 and f"docker tag {OLD} hisar-backend:local" in calls, out
+    assert not {STOP_APP, "dc stop traefik", "make migrate"} & set(calls)
+
+
+def test_window_leaves_the_guard_check_to_up_app_when_the_vault_changed(tmp_path):
+    """Eksik belirteci pencere içindeki bao-import üretir: önceden denetim güncellemeyi boşuna durdururdu."""
+    rc, calls, out = _run(tmp_path, drain=False, vault=True)
+    assert rc == 0 and "make guard-check" not in calls, out
+    assert calls.index("make bao-import") < calls.index("make up-app")
+
+
+@pytest.mark.parametrize(("env", "problem"), [
+    ({}, None), ({"RUN_DETAIL_ENABLED": "true"}, "GUARD_TOKEN_AGENT tanımlı değil; GUARD_TOKEN_RUNS tanımlı değil"),
+    ({"RUN_DETAIL_ENABLED": "true", "GUARD_TOKEN_AGENT": "belirtec-a", "GUARD_TOKEN_RUNS": "belirtec-a"}, "aynı"),
+    ({"RUN_DETAIL_ENABLED": "true", "GUARD_TOKEN_AGENT": "belirtec-a", "GUARD_TOKEN_RUNS": "belirtec-b"}, None)])
+def test_guard_check_runs_the_services_own_start_up_check(env, problem):
+    """`make guard-check` betiği stdin'den, konteynerdeki gibi; değer basılmaz."""
+    base = {"PATH": os.environ["PATH"], "PYTHONPATH": str(REPO / "backend"), "GUARD_GATEWAY_SECRET": "belirtec-g",
+            "GUARD_TOKEN_PORTAL": "belirtec-p", "GUARD_TOKEN_OPS": "belirtec-o"}
+    done = subprocess.run([sys.executable, "-"], input=(HOST / "guard_check.py").read_text(encoding="utf-8"),
+                          capture_output=True, text=True, timeout=60, cwd=REPO / "backend", env={**base, **env})
+    out = done.stdout + done.stderr
+    assert done.returncode == (1 if problem else 0) and (problem or "belirteçleri tam") in out, out
+    assert "belirtec-" not in out
+
+
+@pytest.mark.parametrize("target", ["up-app", "up-app-nobuild"])
+def test_app_targets_check_guard_tokens_before_any_service_changes(target):
+    def plan_of(value: str) -> list[str]:
+        done = subprocess.run(["make", "-n", target, f"RUN_DETAIL_ENABLED={value}"], capture_output=True, text=True,
+                              timeout=60, cwd=INFRA_DIR)
+        assert done.returncode == 0, done.stderr
+        return done.stdout.splitlines()
+    lines = plan_of("true")
+    check = next(i for i, line in enumerate(lines) if "host/guard_check.py" in line)
+    up = next(i for i, line in enumerate(lines) if "--profile app" in line and " up -d" in line)
+    assert check < up
+    if target == "up-app":
+        assert next(i for i, line in enumerate(lines) if line.endswith("build portal-api")) < check   # yeni imaj
+    assert not any("guard_check" in line or line.endswith("build portal-api") for line in plan_of("false"))
+
+
 def _bare_stops(calls: list[str]) -> list[str]:
     """Adsız `dc stop` (etkin her servisi, çekirdek dahil, durdurur)."""
     return [c for c in calls if c.split()[:2] == ["dc", "stop"] and len(c.split()) == 2]

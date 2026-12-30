@@ -310,6 +310,20 @@ def test_web_search_leaves_only_through_its_own_egress_network():
         assert services[name]["environment"]["WEB_SEARCH_ENABLED"] == "${WEB_SEARCH_ENABLED:-false}", name
 
 
+def test_run_detail_reaches_the_masker_without_web_search():
+    """KAY (ADR-112): kurulum anahtarı dört süreçte aynı değişkenden, varsayılan kapalı. Maske yolu web aramasına bağlı
+    değil: adres koşulsuz yazılı, çağıranlar ve guard-service aynı iç `app` ağında."""
+    services, networks = COMPOSE["services"], COMPOSE["networks"]
+    holders = {k for k, s in services.items() if "RUN_DETAIL_ENABLED" in (s.get("environment") or {})}
+    assert holders == {"agent-service", "runs-worker", "portal-api", "guard-service"}
+    for name in holders:
+        assert services[name]["environment"]["RUN_DETAIL_ENABLED"] == "${RUN_DETAIL_ENABLED:-false}", name
+    assert networks["app"]["internal"] is True and "app" in services["guard-service"]["networks"]
+    for name in ("agent-service", "runs-worker"):
+        assert services[name]["environment"]["GUARD_SERVICE_URL"] == "http://guard-service:8500", name
+        assert "app" in services[name]["networks"], name
+
+
 def test_docgen_service_is_confined_to_internal_networks_and_bounded():
     """SM (ADR-108, security koşul 7): güvenilmez şablonu açan docgen-service yalnızca iç ağlarda (veritabanı, nesne
     deposu, kasa, kazıma ve yalnızca çağıranlarının bulunduğu `docgen` ağı; `app` ağında değil); yayınlanmış port, Traefik etiketi, çıkış vekili ve çıkış ağı yok;
