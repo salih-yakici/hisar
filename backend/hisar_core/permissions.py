@@ -156,7 +156,7 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.TASKS_MANAGE_ALL: PermInfo("Bütün görevleri gör, durdur; başkasının görevine tetik kur", _A),
     Perm.TASK_AUTONOMY: PermInfo("Görev kademesini değiştir", _A),
     Perm.TASK_FULL_AUTONOMY: PermInfo("Görevi tam özerk kademeye al", _O),
-    Perm.TASK_LIMITS: PermInfo("Görev ayarlarını (eşikler) değiştir", _O),
+    Perm.TASK_LIMITS: PermInfo("Görev, bütçe ve araç sınırlarını değiştir", _O),
     Perm.ACTION_RULES_MANAGE: PermInfo("İşlem onay kurallarını değiştir", _A),
     Perm.WEBHOOKS_VIEW: PermInfo("Çalıştırma bildirimi adreslerini gör", _A),
     Perm.WEBHOOKS_MANAGE: PermInfo("Çalıştırma bildirimi adreslerini yönet", _A),

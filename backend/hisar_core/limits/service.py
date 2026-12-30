@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.limits.catalog import BOUNDS, FLAGS, TENANT_DECIDED, Limit, Scope, applied, scope_of
+from hisar_core.limits.catalog import BOUNDS, FLAGS, TENANT_DECIDED, Limit, Scope, applied, scope_of, tenant_range
 from hisar_core.limits.ports import LimitStore
 
 MAX_INCREASE_FACTOR = 2  # docs/11: tek seferde iki katından fazla artırılmaz
@@ -56,7 +56,8 @@ class LimitsService:
     async def change(self, tenant_id: UUID, limit: Limit, value: int, actor: str, reason: str,
                      *, within_bounds: bool = False) -> int:
         """Kiracı değerini değiştirir; eski değeri döner. Gevşetme süreci kuralları burada. `within_bounds`: kurumun
-        kendi değişikliği (OT O4 §10) — yalnızca platform aralığı (`BOUNDS`) geçerli, iki kat kuralı yok."""
+        kendi değişikliği (OT O4 §10) — aralık `tenant_range` (`BOUNDS` ya da `TENANT_BOUNDS`),
+        iki kat kuralı yok. Operatörde yalnızca `BOUNDS`."""
         if scope_of(limit) is Scope.GLOBAL:
             raise AppError("limit_not_tenant_scoped", 400, f"{limit} yalnızca platform varsayılanıdır")
         _tenant_decides(limit, by_tenant=within_bounds)
@@ -64,14 +65,15 @@ class LimitsService:
             raise AppError("limit_invalid_value", 400, "Değer negatif olamaz")
         if limit in FLAGS and value not in (0, 1):
             raise AppError("limit_invalid_value", 400, f"{limit} bayraktır: 0 ya da 1")
-        if limit in BOUNDS and not BOUNDS[limit][0] <= value <= BOUNDS[limit][1]:
-            low, high = BOUNDS[limit]
-            raise AppError("limit_invalid_value", 400, f"{limit}: {low}–{high} arası olmalı (platform sınırı)")
+        allowed = tenant_range(limit) if within_bounds else BOUNDS.get(limit)
+        if allowed and not allowed[0] <= value <= allowed[1]:
+            raise AppError("limit_invalid_value", 400,
+                           f"{limit}: {allowed[0]}–{allowed[1]} arası olmalı (platform sınırı)")
         if not reason.strip():
             raise AppError("limit_reason_required", 400, "Gerekçe (metrik kanıtı) zorunlu")
 
         current = await self.get(tenant_id, limit)
-        if within_bounds and limit not in BOUNDS:
+        if within_bounds and allowed is None:
             raise AppError("limit_not_tenant_scoped", 400, f"{limit}: kurumca değiştirilemez (platform aralığı yok)")
         if not within_bounds and limit not in FLAGS and value > current * MAX_INCREASE_FACTOR:
             raise AppError(

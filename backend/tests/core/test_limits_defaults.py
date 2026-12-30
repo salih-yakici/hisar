@@ -3,7 +3,7 @@ import pytest
 
 from hisar_core.config import get_settings
 from hisar_core.limits import Limit, load_defaults
-from hisar_core.limits.catalog import Scope, scope_of
+from hisar_core.limits.catalog import BOUNDS, TENANT_BOUNDS, Scope, scope_of
 from hisar_core.limits.defaults import LimitsConfigError
 
 
@@ -11,6 +11,14 @@ def test_repo_defaults_cover_catalog():
     defaults = load_defaults(get_settings().limits_file)
     assert set(defaults) == set(Limit)
     assert defaults[Limit.REQUEST_OUTPUT_TOKENS] == 8000   # docs/11 başlangıç değeri
+
+
+def test_tenant_ranges_are_separate_and_hold_the_defaults():
+    """DYS: bir anahtar iki aralık listesinde birden bulunmaz; varsayılan kurumun aralığında, aynı araç ≤ toplam."""
+    defaults = load_defaults(get_settings().limits_file)
+    assert not BOUNDS.keys() & TENANT_BOUNDS.keys()
+    assert {k: defaults[k] for k, (low, high) in TENANT_BOUNDS.items() if not low <= defaults[k] <= high} == {}
+    assert defaults[Limit.AGENT_CALLS_PER_TOOL] <= defaults[Limit.AGENT_TOOL_CALLS_PER_RUN]
 
 
 def _write(tmp_path, overrides: dict[str, str] | None = None, drop: str | None = None):
