@@ -92,13 +92,13 @@ describe("chatStepView", () => {
     expect(view.result).toBeUndefined()
   })
 
-  it("boş sonuç, vazgeçme, saklanırken girdisi düşen ve eski adlı adım", () => {
+  it("boş sonuç, vazgeçme, saklanırken girdisi düşen ve eski argüman adlı adım", () => {
     expect(chatStepView(chatStep({ tool: "search_documents", empty: true, count: 0 })).detail).toBe("sonuç boş")
     const rejected = chatStepView(chatStep({ tool: "mcp:Jira/create", ok: false, error: "rejected" }))
     expect(rejected.detail).toContain("kullanıcı vazgeçti")
     expect(rejected.tone).toBeUndefined()
     expect(chatStepView(chatStep({ tool: "run_code" })).what).toBeUndefined()
-    expect(chatStepView(chatStep({ tool: "kod_calistir", arguments: { kod: "x=1" } }))).toMatchObject({
+    expect(chatStepView(chatStep({ tool: "run_code", arguments: { kod: "x=1" } }))).toMatchObject({
       title: "Kod çalıştırdı",
       what: { text: "x=1" },
     })
