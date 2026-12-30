@@ -157,6 +157,17 @@ groups:
         annotations:
           summary: "{{ $labels.service }}: 10 dakikada {{ $value }} kez {{ $labels.event }} (koruma eksik uygulanıyor)"
           description: 'Kasa (OpenBaoDown), transit guard-agent / guard-runs politikası (make bao-bootstrap). Loki: {service="agent-service"} |= "guard.token_unsigned"'
+      # KAY (ADR-112): kurulum anahtarı açık ama süreçte guard-service adresi ya da belirteci yok: hiçbir koşunun ayrıntısı
+      # yazılmaz ve sayaç artmaz (RunDetailWriteFailing görmez). Satır süreç açılışında bir kez yazılır; tek olay yeter.
+      - alert: RunDetailNotConfigured
+        expr: |
+          sum by (service) (count_over_time(
+            {service=~"agent-service|runs-worker"} |= `"event": "agent.run_detail_not_configured"`
+            [10m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }}: koşu ayrıntısı açık ama ayarı eksik, hiçbir ayrıntı yazılmıyor"
+          description: 'Satırdaki missing alanına bak: GUARD_SERVICE_TOKEN kasadan (make bao-import, sonra make up-app), GUARD_SERVICE_URL compose dosyasından gelir. Satır yalnızca süreç açılırken yazılır: alarm sönünce sorun bitmiş sayılmaz. Loki: {service="{{ $labels.service }}"} |= "agent.run_detail_not_configured"'
       # SM (ADR-108, security koşul 3): çizim yalnızca doğrulanmış saklanan nesneden yapılır. Satırdaki özetle nesne
       # uyuşmuyor ya da nesne yok: nesne deposunda değişiklik ya da yarım silme. Beklenen durum değil, tek olay yeter.
       - alert: DocgenTemplateIntegrity

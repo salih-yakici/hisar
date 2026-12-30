@@ -40,7 +40,7 @@ def postgres(i: int) -> str:
 
 
 def harness_guard(event: str, service: str, i: int) -> str:
-    """hisar_core.log JSON satırı (KS K3 uyarısı; metinsiz, kurum kimliği sentetik)."""
+    """hisar_core.log JSON satırı (harness uyarısı: KS K3, KAY; metinsiz, kurum kimliği sentetik)."""
     return json.dumps({"ts": "2026-12-09T00:00:00.000+00:00", "level": "warning", "service": service,
                        "logger": "hisar.agent", "event": event, "tenant_id": f"alarm-{RUN}-{i}"})
 
@@ -107,6 +107,10 @@ CASES: list[tuple[str, dict, list[str], list[dict], list[dict]]] = [
      {"service": "agent-service", "level": "warn"},
      [harness_guard("guard.token_unsigned", "agent-service", i) for i in range(3)],
      [], [{"alertname": "HarnessGuardDegraded", "service": "agent-service", "event": "guard.token_unsigned"}]),
+    ("RunDetailNotConfigured: runs-worker açılışında tek satır alarm üretir; öteki süreç etkilenmez",
+     {"service": "runs-worker", "level": "warn"}, [harness_guard("agent.run_detail_not_configured", "runs-worker", 0)],
+     [{"alertname": "RunDetailNotConfigured", "service": "runs-worker"}],
+     [{"alertname": "RunDetailNotConfigured", "service": "agent-service"}]),
     # SM: gruplanmayan (olay başına) kurallar; koşudan önce etkinse kanıt sayılmaz
     ("DocgenTemplateIntegrity: tek özet uyuşmazlığı alarm üretir",
      DOCGEN, [docgen("docgen.template_digest_mismatch", 0)],
