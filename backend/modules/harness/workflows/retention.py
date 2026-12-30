@@ -3,6 +3,7 @@
 Zamanlanmış iş (runs-worker), kiracı kiracı ve her biri kendi RLS bağlamında:
 - asistan koşu özetleri: ASSISTANT_RUN_RETENTION_DAYS;
 - çalıştırma API'si kayıtları: kurumun `api_run_retention_days` kısıtı;
+- koşu ayrıntısı: kurumun `run_detail_retention_days` kararı;
 - karar verilmemiş kesintili çalıştırmaların checkpoint'leri: 24 saat (onay süresi çoktan geçmiş olur); Agent
   Protocol thread'lerininki (`hisar_thread` işaretli) kalır, thread silinince olayla gider (H20 adım 8c);
 - süresi dolan üretilen dosya kayıtları (nesneyi ingest-worker'ın sandbox süpürmesi siler);
@@ -50,6 +51,12 @@ class PgHarnessRetention:
         return await self._delete(
             "DELETE FROM runs WHERE tenant_id = :t AND (key_ref IS NOT NULL OR parent_id IS NOT NULL) "
             "AND updated_at < now() - CAST(:ttl AS interval)", ttl=older_than)
+
+    async def purge_run_details(self, older_than: timedelta) -> int:
+        """Koşu ayrıntısı (KAY; kurumun `run_detail_retention_days` kararı); koşunun özeti kalır."""
+        return await self._delete(
+            "DELETE FROM run_details WHERE tenant_id = :t AND created_at < now() - CAST(:ttl AS interval)",
+            ttl=older_than)
 
     async def purge_expired_memory(self) -> int:
         """Saklama süresi dolan notlar (AM5; `memory_retention_days` yazılırken konur); görev belleğinde süre yok."""
@@ -111,9 +118,11 @@ class HarnessRetention:
             try:
                 api_runs = timedelta(days=await self._limits.get(tenant_id, Limit.API_RUN_RETENTION_DAYS))
                 webhooks = timedelta(days=await self._limits.get(tenant_id, Limit.WEBHOOK_RETENTION_DAYS))
+                details = timedelta(days=await self._limits.get(tenant_id, Limit.RUN_DETAIL_RETENTION_DAYS))
                 async with self._scope(tenant_id) as store:
                     purged += await store.purge_assistant_runs(self._runs)
                     purged += await store.purge_api_runs(api_runs)
+                    purged += await store.purge_run_details(details)
                     purged += await store.purge_generated_files()
                     purged += await store.purge_webhook_deliveries(webhooks)
                     purged += await store.purge_task_events()

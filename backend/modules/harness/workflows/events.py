@@ -65,8 +65,11 @@ async def _forget_user_memory(tenant_id: str, subject: str) -> int:
     await s.execute(text("DELETE FROM checkpoint_blobs WHERE tenant_id = :t AND thread_id = ANY(:th)"), params)
     await s.execute(text("DELETE FROM checkpoints WHERE tenant_id = :t AND thread_id = ANY(:th)"), params)
     # Kullanım raporu (KK): koşu satırları kalır (kurum toplamı bozulmaz), kişinin kimliği gider
-    await s.execute(text("UPDATE runs SET user_subject = NULL WHERE tenant_id = :t AND user_subject = :s"),
-                    {"t": t, "s": subject})
+    runs = list((await s.execute(text(
+        "UPDATE runs SET user_subject = NULL WHERE tenant_id = :t AND user_subject = :s RETURNING id"),
+        {"t": t, "s": subject})).scalars())
+    # Koşu ayrıntısı (KAY K9): ayrı deyim, satır kilidini beklerken yazılan ayrıntıyı da görür
+    await s.execute(text("DELETE FROM run_details WHERE tenant_id = :t AND run_id = ANY(:r)"), {"t": t, "r": runs})
     return removed
 
 
@@ -100,7 +103,8 @@ class HarnessEvents(DBOSConfiguredInstance):
 
     @DBOS.workflow(name=ON_USER_REMOVED)
     async def on_user_removed(self, tenant_id: str, subject: str) -> int:
-        """Üye silindi (AM5, KVKK): kişisel belleği ve ayarı gider, koşu kayıtlarından kimliği silinir (KK). Yalnızca
+        """Üye silindi (AM5, KVKK): kişisel belleği ve ayarı gider, koşu kayıtlarından kimliği (KK) ve koşularının
+        ayrıntısı (KAY) silinir. Yalnızca
         kimlik taşır."""
         return await _forget_user_memory(tenant_id, subject)
 
