@@ -2,6 +2,7 @@
 metinle dolu istek sürerken koruma denetimi en çok 200 ms gecikir; istemci vazgeçince sıradaki metne geçilmez."""
 import asyncio
 import dataclasses
+import gc
 import logging
 import socket
 import time
@@ -138,7 +139,8 @@ async def test_abandoned_client_stops_the_work():
 
 
 async def test_worst_batch_delays_a_check_at_most_200_ms():
-    """K5 eşiği: en çok sayıda özel kural, en kötü metin (bitişik rakam), yargıçsız denetim."""
+    """K5 eşiği: en çok sayıda özel kural, en kötü metin (bitişik rakam), yargıçsız denetim. Test sürecinin yığını
+    (kaynak ağaçları) ölçüm dışıdır: onun tam çöp toplaması tek başına 200 ms sürüyor, serviste yok."""
     most = DEFAULTS[Limit.GUARDRAIL_RULES_PER_TENANT]
     rules = Rules(entities={"tckn": EntityRule(True, "MASK")}, custom=tuple(
         CustomRule("keyword", f"K{i}", f"gizli proje {i}", "MASK") for i in range(most)))
@@ -151,6 +153,8 @@ async def test_worst_batch_delays_a_check_at_most_200_ms():
         started = time.perf_counter()
         assert (await c.post("/internal/check", json=check, headers=_svc("portal-api"))).status_code == 200
         return time.perf_counter() - started
+    gc.collect()
+    gc.freeze()
     try:
         async with httpx.AsyncClient(base_url=url, timeout=10) as c:
             idle = sorted([await one(c) for _ in range(20)])[10]
@@ -160,6 +164,7 @@ async def test_worst_batch_delays_a_check_at_most_200_ms():
                 busy.append(await one(c))
             assert batch.result().status_code == 200
     finally:
+        gc.unfreeze()
         server.should_exit = True
         await task
     assert w.judge.calls == [] and len(busy) > 5

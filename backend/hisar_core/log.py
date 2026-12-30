@@ -37,8 +37,9 @@ _FORMATS = [
     re.compile(r"(?i)\b(?:bearer|basic)\s+(?P<v>[A-Za-z0-9._~+/=\-]+)"),                    # Authorization şemaları
     re.compile(r"(?i)\bauthorization\\?[\"']?\s*[:=]\s*\\?[\"']?(?:token|api-?key)[ \t]+(?P<v>[^\s\"',;{}\\]+)"),
     re.compile(r"(?P<v>eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*)"),       # JWT
-    # DSN parolası; içinde @ geçebilir (adres, sonraki yol ve sorgudan önceki son @'ten başlar). Üst sınırlar süre için
-    re.compile(r"(?i)\b[a-z][a-z0-9+.\-]{0,30}://[^:/\s@]{1,200}:"
+    # DSN parolası; içinde @ geçebilir (adres, sonraki yol ve sorgudan önceki son @'ten başlar), kullanıcı adı boş
+    # olabilir. Süre için sınırlı: 200 karakterden uzun kullanıcı adı ya da 500'den uzun parola TANINMAZ, gizlenmez
+    re.compile(r"(?i)\b[a-z][a-z0-9+.\-]{0,30}://[^:/\s@]{0,200}:"
                r"(?P<v>[^@\s]{1,500}(?:@[^@\s/?&;,\"'\\]{1,200}){0,5})@"),
     re.compile(r"(?i)[?&;]sig=(?P<v>[^\s&;,{}\"'\\]+)"),                                    # imzalı adres (Azure SAS)
     # XML öğesi; kullanım metnindeki `<password> yazın` değer sayılmaz: boşluklu değerde kapanış aranır
@@ -55,14 +56,15 @@ _KEY_VALUE = re.compile(
 # Parantez dengesi için: tırnaklı parçalar (içlerindeki parantez sayılmaz), kapanmamış tırnak ve parantezler
 _NESTED = re.compile(r"(?s)\\\"(?:\\\\\\\"|[^\"\\]|\\(?!\"))*\\\"|\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'"
                      r"|(?P<open>[\[{])|(?P<close>[\]}])|(?P<broken>[\"'])")
-_SECRET_NAME = re.compile(r"(?i)[\w\s.-]*" + _SECRET_NAMES)
-_MASKED_FIELD = re.compile(rf"(?i)[\w-]*{_SECRET_NAMES}|{_OTHER_NAMES}")
+_SECRET_NAME = re.compile(rf"(?i){_SECRET_NAMES}\s*\Z")                 # adın sonu: db.password, /x/token, x:secret
+_OTHER_NAME = re.compile(rf"(?i)(?<![\w-])(?:{_OTHER_NAMES})\s*\Z")
 MASK = "***"
+DEPTH_MAX, TOO_DEEP = 20, "[çok derin]"
 
 
 def is_secret_name(name: str) -> bool:
     """Alan adı sır anlatıyor mu (`dbPassword`, `x-api-key`, `Şifre`): değeri hiçbir kayda yazılmaz."""
-    return _SECRET_NAME.fullmatch(name.strip()) is not None
+    return _SECRET_NAME.search(name) is not None
 
 
 def _closing(text: str, start: int) -> int:
@@ -142,16 +144,29 @@ def redact(text: str) -> str:
     return "".join((*parts, text[at:]))
 
 
-def _clean(value: object) -> object:
-    """Log alanı JSON'a çevrilmeden maskelenir: kaçış ve tırnak bozulmaz, satır hep geçerli JSON'dur."""
+def _clean(value: object, parents: tuple[int, ...] = ()) -> object:
+    """Log alanı JSON'a çevrilmeden maskelenir: kaçış ve tırnak bozulmaz, satır hep geçerli JSON'dur. Sır adlı alanın
+    değeri bütünüyle gizlenir; adın kendisi de maskeden geçer. `parents`: içinde bulunulan nesneler (kendine dönen ve
+    çok derin değer sabit metin olur; log çağrısı hata vermez)."""
     if value is None or isinstance(value, (bool, int, float)):
         return value
+    if not isinstance(value, (dict, list, tuple)):
+        return redact(value if isinstance(value, str) else str(value))
+    if len(parents) >= DEPTH_MAX or id(cast("object", value)) in parents:
+        return TOO_DEEP
+    parents = (*parents, id(cast("object", value)))
     if isinstance(value, dict):
         fields = cast("dict[object, object]", value)
-        return {k: MASK if _MASKED_FIELD.fullmatch(str(k)) else _clean(v) for k, v in fields.items()}
-    if isinstance(value, (list, tuple)):
-        return [_clean(v) for v in cast("Sequence[object]", value)]
-    return redact(value if isinstance(value, str) else str(value))
+        return {_clean_name(k): MASK if _masked_field(str(k)) else _clean(v, parents) for k, v in fields.items()}
+    return [_clean(v, parents) for v in cast("Sequence[object]", value)]
+
+
+def _clean_name(name: object) -> object:
+    return name if name is None or isinstance(name, (int, float)) else redact(str(name))
+
+
+def _masked_field(name: str) -> bool:
+    return is_secret_name(name) or _OTHER_NAME.search(name) is not None
 
 
 class JsonFormatter(logging.Formatter):

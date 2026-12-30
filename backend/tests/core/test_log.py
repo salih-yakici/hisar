@@ -6,6 +6,7 @@ import time
 import pytest
 
 from hisar_core.log import (
+    TOO_DEEP,
     JsonFormatter,
     is_secret_name,
     job_id_var,
@@ -202,6 +203,7 @@ NESTED = '{"password": {"a": {"b": "x}"}, "c": "gizli-c"}, "sonra": "açık"}'
         ("<token><![CDATA[a<b gizli]]></token>", "a<b gizli"),
         ("Authorization: Token gizli-8", "gizli-8"),
         ("postgres://u:p@rola@db:5432/x", "rola"),
+        ("redis://:gizli-10@redis:6379", "gizli-10"),
         (NESTED, "gizli-c"),
         (NESTED.replace('"', '\\"'), "gizli-c"),
         ('{"token": ["a]", "gizli-9"]}', "gizli-9"),
@@ -276,6 +278,43 @@ def test_secret_named_fields_are_hidden_whatever_their_type():
     line = _format("olay", password="", dbPassword=None, api_key={"a": ["gizli"]}, nested={"token": 5, "açık": (1, "b")})
     assert (line["password"], line["dbPassword"], line["api_key"]) == ("***", "***", "***")
     assert line["nested"] == {"token": "***", "açık": [1, "b"]}
+
+
+@pytest.mark.parametrize("name", ["db.password", "http.cookie", "user password", "/x/token", "x:secret", "token ",
+                                  "Kullanıcı parolası",
+                                  "http.code", "x.state"])
+def test_field_is_hidden_when_its_name_ends_with_a_secret_name(name):
+    line = _format("olay", detail={name: "gizli-1", "liste": [{name: ["gizli-2"]}]})
+    assert line["detail"] == {name: "***", "liste": [{name: "***"}]}
+
+
+@pytest.mark.parametrize(("name", "leak"), [
+    ("sk-AbCdEf123456789", "AbCdEf"), ("password=gizli-3", "gizli-3"), ("redis://u:gizli-4@h", "gizli-4"),
+    ("redis://:gizli-5@h", "gizli-5"), (_pem("PRIVATE KEY"), "MIIE")])
+def test_secret_inside_a_field_name_is_hidden(name, leak):
+    line = _format("olay", detail={name: 1, "x": {name: 2}})
+    assert leak not in json.dumps(line) and list(line["detail"].values()) == [1, {redact(name): 2}]
+
+
+def test_self_referencing_and_deep_values_do_not_break_the_line():
+    """StreamHandler `RecursionError`'ı yeniden yükseltir: log çağrısı isteği düşürmesin."""
+    loop: dict = {"a": 1}
+    loop |= {"kendisi": loop, "liste": [loop, loop]}
+    deep: list = ["sığ"]
+    for _ in range(5000):
+        deep = [deep]
+    line = _format("olay", detail=loop, deep=deep, error_code="x")
+    assert line["detail"] == {"a": 1, "kendisi": TOO_DEEP, "liste": [TOO_DEEP, TOO_DEEP]}
+    assert TOO_DEEP in json.dumps(line["deep"], ensure_ascii=False) and line["error_code"] == "x"
+    shared = {"b": 1}
+    assert _format("olay", detail=[shared, shared])["detail"] == [shared, shared]          # yineleme döngü değil
+
+
+def test_harmless_and_non_text_field_names_stay():
+    detail = {"error_code": "a", "max_tokens": 1, "status_code": 2, "api_key_id": "b", "barcode": "c", "estate": "d",
+              "db.password_age": 3}
+    assert _format("olay", detail={**detail, 5: "e", None: "f", ("a", 1): "g"})["detail"] == {
+        **detail, "5": "e", "null": "f", "('a', 1)": "g"}
 
 
 def test_traceback_hides_secrets_and_keeps_later_frames():
