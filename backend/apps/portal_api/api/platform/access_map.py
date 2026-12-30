@@ -277,6 +277,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /usage/patterns": (Perm.ANALYTICS_VIEW,),
     "GET /usage/runs": (Perm.ANALYTICS_VIEW,),
     "GET /usage/runs/{run_id}": (Perm.ANALYTICS_VIEW,),
+    "GET /usage/runs/{run_id}/detail": (Perm.RUN_DETAIL_VIEW,),
     "GET /usage/users": (Perm.ANALYTICS_VIEW,),
     "GET /usage/value": (Perm.ANALYTICS_VIEW,),
     "PUT /usage/value/{assistant_id}": (Perm.VALUE_MANAGE,),

@@ -1889,6 +1889,10 @@ GET /usage/runs/{id}                          (owner/admin) → + timeline[{k: m
                                               started_by{id, email} (yalnızca portal, deneme, değerlendirme ve görev
                                               koşusunda; üye çıkarıldıysa null; API, gömme ve ses koşusunda hep null),
                                               context_tokens, history_dropped, api_run_id   (içerik yok)
+GET /usage/runs/{id}/detail                   (analytics.run_detail.view; varsayılan owner) → {state: written|pending|
+                                              failed|off|expired|out_of_scope, steps[{id, inputs[{name, text, state}],
+                                              titles[{text, state}], files[{text, state}], output{text, state},
+                                              message{text, state}}], truncated, created_at}   (maskeli içerik; aşağıda)
 GET /status                                   → [{name: gateway|search|agent|ingest, ok, queue?}]
 GET /activity                                 (owner/admin) → [{action, at}]   (son 12; auth.* ve tenant.* hariç)
 ```
@@ -1899,6 +1903,13 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 - **Fiyat (ADR-030):** `spend` alanları **kurum fiyatıyla** (liste × kurum çarpanı), para birimi `/auth/me`
   `currency`. `monthly_budget` (null = sınırsız) ve `month_spend` (bu takvim ayı) aynı birimde. Anahtar
   `max_budget` ve `spend` de kurum fiyatıyla girilir ve görünür; LiteLLM'e çarpana bölünerek yazılır.
+- **Koşu ayrıntısı (KAY, ADR-112):** `steps` çizelgedeki olay ve iç adımla `id` üzerinden eşleşir; yazılmayan alan
+  null, içeriği yazılmayan adım listede yok (mühürlü ajanda `steps` boş). Metnin `state`'i: `full` bütün, `cut`
+  kısaltıldı, `dropped` güvenle kısaltılamadı (`text` boş). `truncated`: koşunun toplam sınırına sığmayan metinler
+  yazılmadı. Üst `state` `written` değilse `steps` boş: `pending` koşu yeni bitti, `failed` yazılamadı, `off` koşu
+  başlarken kayıt kapalıydı, `expired` saklama süresi doldu, `out_of_scope` bu kanalda tutulmaz. Her istek aynı
+  işlemde `run.detail_viewed` denetim satırı yazar (koşu kimliği ve bakan); satır yazılamazsa içerik dönmez.
+  `analytics.view` tek başına yetmez (403); olmayan ya da başka kurumun koşusu 404. Yanıt önbelleğe alınmaz.
 - **Model adları:** yalnızca güncel adlar (`hisar-…`, ADR-026). ADR-026 öncesi kayıtlardaki rol adları
   (`strong`, `judge`…) rolün bugünkü adına birleşir; model grubu olmayan çağrılar (MCP aracı, başarısız istek) ve
   artık olmayan adlar boş adlı tek satırdır (portalde "Diğer").

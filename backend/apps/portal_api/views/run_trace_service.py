@@ -1,7 +1,8 @@
 """Koşu izi (ADR-050, owner/admin): asistan koşularının listesi ve tek koşunun zaman çizelgesi — içeriksiz.
+Maskeli araç ayrıntısı (KAY, ADR-112) ayrı yöntemde, ayrı izinle ve denetim satırıyla: `detail`.
 
-Soru, cevap, araç girdisi ve çıktısı burada YOK (ANAYASA §7.7, ADR-031): model turları (süre, token), araç adımları
-(ad, süre, sonuç, kayıt sayısı), yeniden deneme / yedek model olayları, hata kategorisi ve istek kimliği.
+Soru, cevap, araç girdisi ve çıktısı listede ve çizelgede YOK (ANAYASA §7.7, ADR-031): model turları (süre, token), araç
+adımları (ad, süre, sonuç, kayıt sayısı), yeniden deneme / yedek model olayları, hata kategorisi ve istek kimliği.
 """
 from __future__ import annotations
 
@@ -15,14 +16,16 @@ from apps.shared.views.ports import ViewScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.json_values import as_object
+from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.harness.contract import Channel
+from modules.harness.contract import Channel, RunDetail
 from modules.platform.contract import clean_range
 
 PAGE = 50
 END_USERS_MAX = 200                 # kırılımda en çok son kullanıcı (en çok kullananlar)
 MEMBER_CHANNELS = frozenset({Channel.PORTAL, Channel.PREVIEW, Channel.EVAL, Channel.TASK})     # başlatan kurum üyesi
 FINISHES = ("answered", "not_found", "empty", "turn_limit", "approval", "error", "cancelled")
+RUN_NOT_FOUND = "Koşu bulunamadı (saklama süresi dolmuş olabilir)"
 
 
 class RunTraceService:
@@ -59,7 +62,7 @@ class RunTraceService:
         async with self._scope(actor.tenant_id) as uow:
             row = await uow.runs.get_run(run_id)
             if row is None:
-                raise AppError("not_found", 404, "Koşu bulunamadı (saklama süresi dolmuş olabilir)")
+                raise AppError("not_found", 404, RUN_NOT_FOUND)
             names = assistant_names(await uow.assistants.list(), await uow.general_assistant.get())
             people = {u.subject: {"id": u.id, "email": u.email} for u in await uow.users.list()}
         approvers = as_object(row.get("approvers"))
@@ -69,3 +72,15 @@ class RunTraceService:
         started_by = people.get(str(row.get("user_subject"))) if row["channel"] in MEMBER_CHANNELS else None
         return {**row, "timeline": timeline, "started_by": started_by,
                 "assistant_name": name_of(row["assistant_slug"], names)}
+
+    async def detail(self, actor: Principal, run_id: UUID) -> RunDetail:
+        """Koşunun maskeli ayrıntısı (KAY). Her okuma denetimde, aynı işlemde: satır yazılamazsa içerik dönmez."""
+        actor.require(Perm.RUN_DETAIL_VIEW)
+        async with self._scope(actor.tenant_id) as uow:
+            retention = (await uow.effective_limits())[Limit.RUN_DETAIL_RETENTION_DAYS]
+            found = await uow.runs.get_run_detail(run_id, retention)
+            if found is None:
+                raise AppError("not_found", 404, RUN_NOT_FOUND)
+            await uow.audit.append("run.detail_viewed", resource=str(run_id), actor_type="user",
+                                   detail={"by": actor.subject})
+        return found

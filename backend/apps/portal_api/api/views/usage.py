@@ -13,7 +13,9 @@ from apps.portal_api.api.views.schemas import (
     EndUserUsageOut,
     MyUsageOut,
     PatternEventOut,
+    RunDetailContentOut,
     RunDetailOut,
+    RunDetailStepOut,
     RunEventOut,
     RunSummaryOut,
     UsageLimitOut,
@@ -48,6 +50,7 @@ from modules.harness.services.task_limits import TaskLimitsService
 
 router = APIRouter()
 _m = metrics_out
+_STEP_EMPTY = dict.fromkeys(RunDetailStepOut.model_fields)    # yazılmayan alan null
 
 
 
@@ -144,6 +147,17 @@ async def run_detail(run_id: UUID, principal: Principal = Depends(current_princi
     """Tek koşunun zaman çizelgesi: model turları, araç adımları, süreler, yeniden deneme / yedek model."""
     r = await svc.get(principal, run_id)
     return RunDetailOut.model_validate({**r, "timeline": [RunEventOut(**e) for e in r["timeline"] or ()]})
+
+
+@router.get("/usage/runs/{run_id}/detail", response_model=RunDetailContentOut)
+async def run_detail_content(run_id: UUID, response: Response, principal: Principal = Depends(current_principal),
+                             svc: RunTraceService = Depends(get_run_trace_service)):
+    """Koşunun maskeli ayrıntısı (KAY; `analytics.run_detail.view`): aranan metin, komut, giden alanlar, sonuçlar.
+    Her istek denetimde bir satır (`run.detail_viewed`)."""
+    found = await svc.detail(principal, run_id)
+    response.headers["Cache-Control"] = "private, no-store"
+    steps = [RunDetailStepOut.model_validate(_STEP_EMPTY | s) for s in found.steps]
+    return RunDetailContentOut.of(found, steps=steps)
 
 
 @router.get("/usage/patterns", response_model=UsagePatternsOut)

@@ -11,7 +11,7 @@ from apps.portal_api.api.conversations.schemas import (
 )
 from apps.portal_api.api.schemas import OutModel
 from apps.shared.api.schemas import MetricsOut, NamedUsageOut, UsageDayOut
-from modules.harness.contract import Channel, RunOutcome
+from modules.harness.contract import Channel, RunDetailState, RunOutcome
 from modules.studio.contract import Environment
 
 
@@ -264,6 +264,34 @@ class RunDetailOut(RunSummaryOut):
     api_run_id: UUID | None
     # başlatan üye; portal, deneme, değerlendirme ve görev dışındaki kanalda ve kişi çıkarılmışsa boş (KAY)
     started_by: RunPersonOut | None = None
+
+
+class RunDetailTextOut(OutModel):
+    """Maskeli metin: bütün, kısaltılmış ya da güvenle kısaltılamadığı için atılmış (`text` boş)."""
+    text: str
+    state: Literal["full", "cut", "dropped"]
+
+
+class RunDetailInputOut(RunDetailTextOut):
+    name: str                         # alan yolu (`filter.user`)
+
+
+class RunDetailStepOut(OutModel):
+    """Çizelgedeki adımın ayrıntısı; `id` olayın ya da iç adımın `id`'si. Yazılmayan alan null."""
+    id: str
+    inputs: list[RunDetailInputOut] | None
+    titles: list[RunDetailTextOut] | None       # bulunan doküman ve başlıklar
+    files: list[RunDetailTextOut] | None        # üretilen dosyalar
+    output: RunDetailTextOut | None
+    message: RunDetailTextOut | None            # hata iletisi
+
+
+class RunDetailContentOut(OutModel):
+    """Koşunun maskeli ayrıntısı (KAY, ADR-112): `state` `written` değilse `steps` boş."""
+    state: RunDetailState
+    steps: list[RunDetailStepOut]
+    truncated: bool                   # koşunun toplam sınırına sığmayan metinler yazılmadı
+    created_at: datetime | None
 
 
 class ActivityCellOut(OutModel):

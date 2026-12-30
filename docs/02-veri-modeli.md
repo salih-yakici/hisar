@@ -845,6 +845,7 @@ Yazılan olaylar (security Z12):
 | `tenant.publish_rules_changed` | Kurumun yayın kuralları değişti (`min_eval_score`, `require_eval`) | — (`detail.by`) |
 | `skill.created` / `updated` / `published` / `restored` / `deleted` | Kurum skill'i (kısa ad, sürüm, tarama uyarı sayısı; içerik yazılmaz, ADR-045) | — (`detail.by`) |
 | `file.generated` / `file.downloaded` | Sandbox'ın ürettiği dosya teslim edildi / indirildi (boyut, asistan; içerik yok, ADR-042) | — (`detail.by`) |
+| `run.detail_viewed` | Koşunun maskeli ayrıntısı okundu (koşu kimliği; içerik yazılmaz, KAY) | — (`detail.by`) |
 | `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe; varsayılana dönüşte `reset: true`) | — |
 | `sso.saved` / `sso.domain_verified` / `sso.submitted` / `sso.enabled` / `sso.disabled` / `sso.withdrawn` | Kurum SSO sihirbazı (ADR-034; alan — sır yok). Eski `sso.groups_changed` YT2'de kalktı (eşleme grup başına: `group.sso_set`) | — |
 | `sso.groups_migrated` | YT2 öncesi SSO grup eşlemesi Keycloak IdP eşleyicisine taşındı (`kc-sync-realms`; kural sayısı) | sistem |
