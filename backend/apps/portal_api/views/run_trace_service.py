@@ -14,12 +14,14 @@ from apps.shared.views.days import Clock, tenant_today
 from apps.shared.views.ports import ViewScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from hisar_core.json_values import as_object
 from hisar_core.permissions import Perm
 from modules.harness.contract import Channel
 from modules.platform.contract import clean_range
 
 PAGE = 50
 END_USERS_MAX = 200                 # kırılımda en çok son kullanıcı (en çok kullananlar)
+MEMBER_CHANNELS = frozenset({Channel.PORTAL, Channel.PREVIEW, Channel.EVAL, Channel.TASK})     # başlatan kurum üyesi
 FINISHES = ("answered", "not_found", "empty", "turn_limit", "approval", "error", "cancelled")
 
 
@@ -52,10 +54,18 @@ class RunTraceService:
             return await uow.runs.end_users(start, end, END_USERS_MAX, timezone=tz)
 
     async def get(self, actor: Principal, run_id: UUID) -> dict[str, Any]:
+        """Kişiler okurken üyelerden bulunur (KAY K3): başlatan `user_subject`, onaylayan `approvers` (işlem → kişi)."""
         actor.require(Perm.ANALYTICS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             row = await uow.runs.get_run(run_id)
             if row is None:
                 raise AppError("not_found", 404, "Koşu bulunamadı (saklama süresi dolmuş olabilir)")
             names = assistant_names(await uow.assistants.list(), await uow.general_assistant.get())
-        return {**row, "assistant_name": name_of(row["assistant_slug"], names)}
+            people = {u.subject: {"id": u.id, "email": u.email} for u in await uow.users.list()}
+        approvers = as_object(row.get("approvers"))
+        events: list[dict[str, Any]] = row["timeline"] or []
+        timeline = [{**e, "approver": people.get(str(approvers.get(str(e.get("action_id")))))}
+                    if e["k"] == "approval" else e for e in events]
+        started_by = people.get(str(row.get("user_subject"))) if row["channel"] in MEMBER_CHANNELS else None
+        return {**row, "timeline": timeline, "started_by": started_by,
+                "assistant_name": name_of(row["assistant_slug"], names)}

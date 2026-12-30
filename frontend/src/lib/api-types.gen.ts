@@ -10231,6 +10231,7 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+            started_by?: components["schemas"]["RunPersonOut"] | null;
             /** Timeline */
             timeline: components["schemas"]["RunEventOut"][];
             /** Tool Calls */
@@ -10240,21 +10241,38 @@ export interface components {
         };
         /**
          * RunEventOut
-         * @description Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model ya da arama ön kontrolü
-         *     (yönlendirici kararı). Girdi / çıktı yok.
+         * @description Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model, arama ön kontrolü (yönlendirici
+         *     kararı), yazma onayı ya da araç sınırı. Girdi / çıktı ve dosya adı yok.
          */
         RunEventOut: {
+            /** Action Id */
+            action_id?: string | null;
+            approver?: components["schemas"]["RunPersonOut"] | null;
             /** Count */
             count?: number | null;
+            /** Decision */
+            decision?: ("approve" | "reject" | "edit" | "respond") | null;
+            /** Dropped */
+            dropped?: number | null;
             /** Error */
             error?: string | null;
             /** Fallback */
             fallback?: boolean | null;
+            /** File Bytes */
+            file_bytes?: number | null;
+            /** File Count */
+            file_count?: number | null;
+            /** File Types */
+            file_types?: string[] | null;
+            /** Id */
+            id?: string | null;
             /**
              * K
              * @enum {string}
              */
-            k: "model" | "tool" | "retry" | "fallback" | "route";
+            k: "model" | "tool" | "retry" | "fallback" | "route" | "approval" | "limit";
+            /** Language */
+            language?: string | null;
             /** Ms */
             ms?: number | null;
             /** Ok */
@@ -10269,6 +10287,8 @@ export interface components {
             reason?: string | null;
             /** Search */
             search?: boolean | null;
+            /** Steps */
+            steps?: components["schemas"]["RunInnerStepOut"][] | null;
             /** Tokens */
             tokens?: number | null;
             /** Tool */
@@ -10277,10 +10297,45 @@ export interface components {
             tools?: number | null;
         };
         /**
+         * RunInnerStepOut
+         * @description Alt görevin / alt asistanın iç adımı: ad, sonuç, süre, sayı (KAY).
+         */
+        RunInnerStepOut: {
+            /** Count */
+            count?: number | null;
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Ms */
+            ms?: number | null;
+            /** Ok */
+            ok: boolean;
+            /** Pending */
+            pending?: boolean | null;
+            /** Steps */
+            steps?: components["schemas"]["RunInnerStepOut"][] | null;
+            /** Tool */
+            tool: string;
+        };
+        /**
          * RunOutcome
          * @enum {string}
          */
         RunOutcome: "answered" | "not_found" | "error" | "cancelled";
+        /**
+         * RunPersonOut
+         * @description Koşuyu başlatan ya da onaylayan kurum üyesi (KAY); okurken bulunur, çizelgede yazmaz.
+         */
+        RunPersonOut: {
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /**
          * RunStatus
          * @enum {string}
@@ -23404,7 +23459,8 @@ export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schema
 export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "redirect", "block"];
 export const ruleOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleOutcome"]> = ["moved", "disabled", "unmatched"];
 export const ruleResultOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleResultOut"]["rule"]> = ["min_eval_score", "require_eval"];
-export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route"];
+export const runEventOutDecisionAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["decision"]> = ["approve", "reject", "edit", "respond"];
+export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route", "approval", "limit"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["answered", "not_found", "error", "cancelled"];
 export const runStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunStatus"]> = ["queued", "running", "done", "failed", "cancelled"];
 export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SamplingName"]> = ["top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty"];

@@ -209,10 +209,28 @@ class RunSummaryOut(OutModel):
     tool_calls: list[RunToolOut]
 
 
+class RunPersonOut(OutModel):
+    """Koşuyu başlatan ya da onaylayan kurum üyesi (KAY); okurken bulunur, çizelgede yazmaz."""
+    id: UUID
+    email: str
+
+
+class RunInnerStepOut(OutModel):
+    """Alt görevin / alt asistanın iç adımı: ad, sonuç, süre, sayı (KAY)."""
+    id: str | None = None
+    tool: str
+    ok: bool
+    error: str | None = None
+    ms: int | None = None
+    count: int | None = None
+    pending: bool | None = None
+    steps: list["RunInnerStepOut"] | None = None
+
+
 class RunEventOut(OutModel):
-    """Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model ya da arama ön kontrolü
-    (yönlendirici kararı). Girdi / çıktı yok."""
-    k: Literal["model", "tool", "retry", "fallback", "route"]
+    """Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model, arama ön kontrolü (yönlendirici
+    kararı), yazma onayı ya da araç sınırı. Girdi / çıktı ve dosya adı yok."""
+    k: Literal["model", "tool", "retry", "fallback", "route", "approval", "limit"]
     ms: int | None = None
     tokens: int | None = None
     tools: int | None = None          # model turunda istenen araç çağrısı sayısı
@@ -226,6 +244,17 @@ class RunEventOut(OutModel):
     pending: bool | None = None
     search: bool | None = None        # route: yönlendiricinin kararı (doküman gerekli mi)
     phase: str | None = None          # route: "guard" = kaynak koruması ön kontrolü; routed kararında yok
+    # KAY; `limit` olayında `tool` araç, `count` yapılmayan çağrı sayısı
+    id: str | None = None             # aracın çağrı kimliği (alt koşuda zincir önekli)
+    steps: list[RunInnerStepOut] | None = None
+    language: str | None = None       # çalıştırılan kodun dili
+    file_count: int | None = None     # üretilen dosyalar: sayısı, türleri, toplam boyutu
+    file_types: list[str] | None = None
+    file_bytes: int | None = None
+    action_id: UUID | None = None     # approval: işlem ve karar
+    decision: Literal["approve", "reject", "edit", "respond"] | None = None
+    approver: RunPersonOut | None = None     # approval: karar veren üye; bulunamazsa boş
+    dropped: int | None = None        # son olayda: tavan aşılınca çizelgeden düşen olay sayısı
 
 
 class RunDetailOut(RunSummaryOut):
@@ -233,6 +262,8 @@ class RunDetailOut(RunSummaryOut):
     context_tokens: int
     history_dropped: int
     api_run_id: UUID | None
+    # başlatan üye; portal, deneme, değerlendirme ve görev dışındaki kanalda ve kişi çıkarılmışsa boş (KAY)
+    started_by: RunPersonOut | None = None
 
 
 class ActivityCellOut(OutModel):

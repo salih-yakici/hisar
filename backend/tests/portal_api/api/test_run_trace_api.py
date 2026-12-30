@@ -67,6 +67,37 @@ async def test_detail_reads_route_events(client, idp, world):
     assert (last["k"], last["search"], last["reason"], last["phase"]) == ("route", False, "model", "guard")
 
 
+async def test_detail_shows_people_and_content_free_step_details(client, idp, world):
+    """KAY: iç adımlar, onay, sınır ve düşen olay sayısı; başlatan ve onaylayan üye okurken bulunur. Dış kanalda kişi
+    gösterilmez, çıkarılan üye boş döner."""
+    t = await _setup(client, idp, world)
+    member, approver = world.add_user(t, "u-uye", role=Role.MEMBER), world.add_user(t, "u-onay")
+    action, gone = uuid.uuid4(), uuid.uuid4()
+    sub = {"k": "tool", "id": "c1", "tool": "sub_task:general", "ok": True, "ms": 900,
+           "steps": [{"id": "c1/w1", "tool": "web_search", "ok": True, "ms": 300, "count": 8}]}
+    code = {"k": "tool", "tool": "run_code", "ok": True, "language": "python", "file_count": 1, "file_types": ["xlsx"],
+            "file_bytes": 4096}
+    timeline = [sub, code, *({"k": "approval", "tool": "mcp:Jira/ac", "action_id": str(a), "decision": "approve"}
+                             for a in (action, gone)),
+                {"k": "limit", "tool": "web_search", "count": 2, "dropped": 3}]
+    people = {"user_subject": "u-uye", "approvers": {str(action): "u-onay", str(gone): "u-ayrilan"}}
+    run = _run("ik-asistani", "answered", 1, timeline=timeline, **people)
+    outside = [_run("ik-asistani", "answered", 2, channel=c, **people) for c in ("api", "embed", "voice")]
+    left = _run("ik-asistani", "answered", 3, user_subject="u-ayrilan")
+    world.run_stats = {t.id: {"runs": [run, *outside, left]}}
+    body = (await client.get(f"/usage/runs/{run['id']}")).json()
+    assert body["started_by"] == {"id": str(member.id), "email": member.email}
+    first, second, known, unknown, limit = body["timeline"]
+    assert first["id"] == "c1" and [(s["tool"], s["count"]) for s in first["steps"]] == [("web_search", 8)]
+    assert (second["language"], second["file_count"], second["file_types"], second["file_bytes"]) == (
+        "python", 1, ["xlsx"], 4096)
+    assert (known["decision"], known["approver"]["email"]) == ("approve", approver.email)
+    assert unknown["approver"] is None
+    assert (limit["tool"], limit["count"], limit["dropped"]) == ("web_search", 2, 3)
+    for r in (*outside, left):
+        assert (await client.get(f"/usage/runs/{r['id']}")).json()["started_by"] is None, r["channel"]
+
+
 async def test_runs_admin_only(client, idp, world):
     t = await _setup(client, idp, world)
     world.add_user(t, "u-uye", role=Role.MEMBER)

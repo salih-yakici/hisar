@@ -163,7 +163,7 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.MEMORY_PERSONAL: PermInfo("Kendi belleğini gör ve düzenle", _M),
     Perm.MEMORY_SHARED: PermInfo("Asistanın paylaşılan belleğini gör ve düzenle", _A),
     Perm.FILES_VIEW_ALL: PermInfo("Başkasının ürettiği dosyaları gör", _A),
-    Perm.ANALYTICS_VIEW: PermInfo("Analitik, kullanım, sağlık ve koşu izini gör", _A),
+    Perm.ANALYTICS_VIEW: PermInfo("Analitik, kullanım, sağlık ve koşu izini kişi adlarıyla gör", _A),
     Perm.VALUE_MANAGE: PermInfo("Değer raporunun dakika değerlerini düzenle", _A),
     Perm.VOICE_USE: PermInfo("Ses özelliklerini kullan: konuşma, deşifre, toplu iş, sesli ajan", _M),
     Perm.VOICE_CALLS_VIEW: PermInfo("Sesli görüşmeleri ve analizlerini gör", _A),

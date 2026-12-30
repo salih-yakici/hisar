@@ -1850,9 +1850,16 @@ GET /usage/limits                             (owner/admin) → [{key, group: us
                                               editable, set_by}]  (`user_monthly_tokens`, `user_budget_warn_pct`)
 PUT /usage/limits/{key}  {value, reason?}     (owner) → 204; platform aralığında (BOUNDS), denetimde `kurum:` önekiyle
 POST /usage/limits/{key}/reset  {reason?}     (owner) → 204; yalnızca kurumun koyduğu değer
-GET /usage/runs/{id}                          (owner/admin) → + timeline[{k: model|tool|retry|fallback|route, ms,
-                                              tokens, tools, problem, reason, tool, ok, error, count, pending,
-                                              search, phase}]  (route: yönlendirici kararı; phase=guard koruma),
+GET /usage/runs/{id}                          (owner/admin) → + timeline[{k: model|tool|retry|fallback|route|approval|
+                                              limit, ms, tokens, tools, problem, reason, tool, ok, error, count, pending,
+                                              search, phase, id, steps[{id, tool, ok, error, ms, count, pending,
+                                              steps}], language, file_count, file_types[], file_bytes, action_id,
+                                              decision: approve|reject|edit|respond, approver{id, email}, dropped}]
+                                              (route: yönlendirici kararı; phase=guard koruma; steps: alt görevin iç
+                                              adımları; approval: karar ve veren üye; limit: `tool` için yapılmayan
+                                              çağrı sayısı `count`; dropped: son olayda, tavanı aşınca düşen olay),
+                                              started_by{id, email} (yalnızca portal, deneme, değerlendirme ve görev
+                                              koşusunda; üye çıkarıldıysa null; API, gömme ve ses koşusunda hep null),
                                               context_tokens, history_dropped, api_run_id   (içerik yok)
 GET /status                                   → [{name: gateway|search|agent|ingest, ok, queue?}]
 GET /activity                                 (owner/admin) → [{action, at}]   (son 12; auth.* ve tenant.* hariç)

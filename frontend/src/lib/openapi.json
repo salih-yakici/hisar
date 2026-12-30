@@ -13870,6 +13870,16 @@
             "title": "Started At",
             "type": "string"
           },
+          "started_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunPersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "timeline": {
             "items": {
               "$ref": "#/components/schemas/RunEventOut"
@@ -13918,8 +13928,30 @@
         "type": "object"
       },
       "RunEventOut": {
-        "description": "Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model ya da arama ön kontrolü\n(yönlendirici kararı). Girdi / çıktı yok.",
+        "description": "Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model, arama ön kontrolü (yönlendirici\nkararı), yazma onayı ya da araç sınırı. Girdi / çıktı ve dosya adı yok.",
         "properties": {
+          "action_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Id"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunPersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "count": {
             "anyOf": [
               {
@@ -13930,6 +13962,34 @@
               }
             ],
             "title": "Count"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approve",
+                  "reject",
+                  "edit",
+                  "respond"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "dropped": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropped"
           },
           "error": {
             "anyOf": [
@@ -13953,16 +14013,76 @@
             ],
             "title": "Fallback"
           },
+          "file_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Bytes"
+          },
+          "file_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Count"
+          },
+          "file_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Types"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
           "k": {
             "enum": [
               "model",
               "tool",
               "retry",
               "fallback",
-              "route"
+              "route",
+              "approval",
+              "limit"
             ],
             "title": "K",
             "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           },
           "ms": {
             "anyOf": [
@@ -14041,6 +14161,20 @@
             ],
             "title": "Search"
           },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RunInnerStepOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
           "tokens": {
             "anyOf": [
               {
@@ -14081,6 +14215,94 @@
         "title": "RunEventOut",
         "type": "object"
       },
+      "RunInnerStepOut": {
+        "description": "Alt görevin / alt asistanın iç adımı: ad, sonuç, süre, sayı (KAY).",
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ms"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RunInnerStepOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "ok"
+        ],
+        "title": "RunInnerStepOut",
+        "type": "object"
+      },
       "RunOutcome": {
         "enum": [
           "answered",
@@ -14090,6 +14312,26 @@
         ],
         "title": "RunOutcome",
         "type": "string"
+      },
+      "RunPersonOut": {
+        "description": "Koşuyu başlatan ya da onaylayan kurum üyesi (KAY); okurken bulunur, çizelgede yazmaz.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "RunPersonOut",
+        "type": "object"
       },
       "RunStatus": {
         "enum": [
