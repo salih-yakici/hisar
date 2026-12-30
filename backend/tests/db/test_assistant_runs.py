@@ -80,6 +80,22 @@ async def test_rows_cannot_be_rewritten_and_retention_sweeps(app_engine, ro_engi
     assert "eski" not in {p["assistant_slug"] for p in per} and "yeni" in {p["assistant_slug"] for p in per}
 
 
+async def test_stopped_and_failed_runs_count_in_the_monthly_budget(app_engine, tenants):
+    """KAY (TL 2026-12-30): durdurulan ve hata veren koşunun o ana kadarki tokenı kişinin aylık bütçesine girer."""
+    from dataclasses import replace
+    from uuid import uuid4
+
+    acme, subject = tenants["acme"]["tenant"], f"u-{uuid4().hex}"
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    log = PgRunLog(sessions)
+    for run, tokens in ((_run(), 100), (_run(outcome="cancelled"), 20),
+                        (_run(outcome="error", code="model_timeout", category="timeout"), 3)):
+        await log.record(acme, replace(run, prompt_tokens=tokens, user_subject=subject))
+    assert await log.month_tokens(acme, subject, NOW - timedelta(days=1)) == 123          # koşu başındaki denetim
+    async with tenant_session(sessions, acme) as s:                                       # Analitik'teki bütçe çubuğu
+        assert await PgAssistantRunRepository(s, acme).tokens_since(NOW - timedelta(days=1), subject) == {subject: 123}
+
+
 async def test_member_usage_month_tokens_and_forgetting(app_engine, tenants):
     """KK (göç 0082): kişi başına kırılım ve aylık toplam; biten satırda yalnızca kişinin kimliği boşaltılabilir."""
     from dataclasses import replace
