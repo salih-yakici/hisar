@@ -25,7 +25,7 @@ export function UserBudget() {
   return (
     <ul className="flex flex-col divide-y rounded-lg border bg-muted/20 px-3" aria-label={t("Kişi başına bütçe")}>
       {limits.data.map((r) => (
-        <BudgetRow key={`${r.key}-${r.value}`} row={r} />
+        <BudgetRow key={r.key} row={r} />
       ))}
     </ul>
   )

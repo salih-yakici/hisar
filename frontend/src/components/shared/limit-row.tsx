@@ -51,6 +51,12 @@ export function LimitRow({
   const { t } = useTranslation()
   const id = useId()
   const [draft, setDraft] = useState(String(row.value))
+  // Sunucudan yeni değer gelince kutu onu gösterir
+  const [served, setServed] = useState(row.value)
+  if (served !== row.value) {
+    setServed(row.value)
+    setDraft(String(row.value))
+  }
   const value = Number(draft)
   const valid =
     draft.trim() !== "" &&
