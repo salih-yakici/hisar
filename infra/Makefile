@@ -98,6 +98,7 @@ up-app-nobuild: check-env ## Uygulama konteynerleri, imaj DERLEMEDEN (internet y
 	$(COMPOSE) $(APP_PROFILES) up -d
 
 guard-check: ## Koşu ayrıntısı açıkken: guard-service'in kasadaki belirteçleri tam mı, yeni imajdan tek seferlik konteynerde (kapalıyken bir şey yapmaz)
+	$(if $(RUN_DETAIL_ON),$(COMPOSE) up -d --wait openbao)
 	$(if $(RUN_DETAIL_ON),@$(COMPOSE) run --rm --no-deps -T guard-service python - < host/guard_check.py,@echo ">> guard-check: koşu ayrıntısı kapalı, denetim yok")
 
 up-app: check-env sandbox-image ## Uygulama konteynerleri + sandbox kümesi (k3s, sandbox-service, vekil) [+ telefon: TELEPHONY_ENABLED] → http://portal.localhost:8088
@@ -282,6 +283,8 @@ down-app: ## Uygulama profilindeki bütün servisleri durdur (çekirdeğe dokunm
 	@set -euo pipefail; out=$$($(COMPOSE) --profile telephony config --format json | python3 host/compose_services.py telephony) || exit 1; test -n "$$out" || exit 1; read -r -a names <<<"$${out//$$'\n'/ }"; $(COMPOSE) stop "$${names[@]}"
 
 up-all: check-env ## Çekirdek + app + observability + monitoring [+ telefon: TELEPHONY_ENABLED]
+	$(if $(RUN_DETAIL_ON),$(COMPOSE) build portal-api)
+	$(if $(RUN_DETAIL_ON),@$(MAKE) --no-print-directory guard-check)
 	$(COMPOSE) $(APP_PROFILES) --profile observability --profile monitoring up -d --build
 
 down: ## Durdur (veri korunur)

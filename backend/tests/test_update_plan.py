@@ -263,7 +263,7 @@ def test_guard_check_runs_the_services_own_start_up_check(env, problem):
     assert "belirtec-" not in out
 
 
-@pytest.mark.parametrize("target", ["up-app", "up-app-nobuild"])
+@pytest.mark.parametrize("target", ["up-app", "up-app-nobuild", "up-all"])
 def test_app_targets_check_guard_tokens_before_any_service_changes(target):
     def plan_of(value: str) -> list[str]:
         done = subprocess.run(["make", "-n", target, f"RUN_DETAIL_ENABLED={value}"], capture_output=True, text=True,
@@ -273,8 +273,9 @@ def test_app_targets_check_guard_tokens_before_any_service_changes(target):
     lines = plan_of("true")
     check = next(i for i, line in enumerate(lines) if "host/guard_check.py" in line)
     up = next(i for i, line in enumerate(lines) if "--profile app" in line and " up -d" in line)
-    assert check < up
-    if target == "up-app":
+    vault = next(i for i, line in enumerate(lines) if line.endswith("up -d --wait openbao"))    # make down sonrası da
+    assert vault < check < up
+    if target != "up-app-nobuild":
         assert next(i for i, line in enumerate(lines) if line.endswith("build portal-api")) < check   # yeni imaj
     assert not any("guard_check" in line or line.endswith("build portal-api") for line in plan_of("false"))
 

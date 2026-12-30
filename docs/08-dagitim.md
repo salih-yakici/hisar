@@ -456,8 +456,8 @@ kurulum (`RUN_DETAIL_ENABLED`) ve kurum (`run_detail_allowed`, docs/11; operatö
   dolana kadar okunur. Kurumun kendi ayarı değişmez: bayrak yeniden açılırsa, daha önce açmış kurumda kayıt yeniden
   başlar.
 - **Belirteçler:** maske `/internal/mask-batch`'ten geçer; `GUARD_TOKEN_AGENT` / `GUARD_TOKEN_RUNS` (kasa, docs/18)
-  yoksa ya da aynıysa guard-service açılmaz ve model çağrıları korumasız geçer. Bu yüzden bayrak açıkken `make up-app` ve
-  `up-app-nobuild` servisleri kurmadan önce `make guard-check` koşar: guard-service'in kendi açılış denetimi, kendi kasa
+  yoksa ya da aynıysa guard-service açılmaz ve model çağrıları korumasız geçer. Bu yüzden bayrak açıkken `make up-app`,
+  `up-app-nobuild` ve `up-all` servisleri kurmadan önce `make guard-check` koşar: guard-service'in kendi açılış denetimi, kendi kasa
   kimliğiyle, tek seferlik konteynerde. `update.sh` bakım penceresinde bunu servisleri durdurmadan önce yapar (kasa
   değiştiyse belirteçleri pencere içindeki `bao-import` yazar, denetim `make up-app`'te kalır). Eksikse: `make
   bao-import` üretir, sonra yeniden `make guard-check`.
