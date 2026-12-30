@@ -2,8 +2,8 @@
 
 `RunDetailLog` koşu boyunca HAM metni taşır ve `Step`'e karışmaz: cevap, akış, webhook, koşu özeti ve görev dökümü onu
 görmez; checkpoint'e yalnızca araç iletisinin `artifact`'ında ayrı anahtarla girer. Yazılacak metin guard-service'te
-kesilip maskelenir (`stored_steps`); buradaki kesme yalnızca guard'ın bakacağı payı bırakır (K6). Adı sır anlatan
-alanın değeri hiç taşınmaz (K4)."""
+kesilip maskelenir (`stored_steps`); buradaki kesme yalnızca guard'ın bakacağı payı bırakır (K6). Girdide adı sır
+anlatan alanın değeri hiç taşınmaz (K4). Sonuç metni çözülmez (KAY3): ondaki sırrı guard gizler."""
 from __future__ import annotations
 
 import json
@@ -62,7 +62,7 @@ class RunDetailLog:
         self._put(call_id, "inputs", fields)
 
     def set_result(self, call_id: str, text: str, *, ok: bool) -> None:
-        self._put(call_id, "output" if ok else "message", self._kept(_without_pairs(text, self._is_secret)))
+        self._put(call_id, "output" if ok else "message", self._kept(text))
 
     def set_titles(self, call_id: str, titles: Iterable[str]) -> None:
         self._put(call_id, "titles", [self._kept(t) for t in titles])
@@ -111,6 +111,8 @@ class RunDetailLog:
         return kept, over
 
     def _kept(self, text: str) -> str:
+        """Önce temizlenir, sonra kesilir: ters sırada kısalan metin guard'a bütün görünür, sondaki yarım değer açık
+        kalır."""
         return clean_text(text)[:self.text_chars + CUT_PADDING]
 
     def _put(self, call_id: str, part: str, value: list[Any] | str) -> None:
@@ -182,24 +184,6 @@ def _names_secret(pair: Mapping[str, Any], is_secret: Callable[[str], bool]) -> 
 
 def _is_value(key: str) -> bool:
     return key.casefold() == "value"
-
-
-def _without_pairs(text: str, is_secret: Callable[[str], bool]) -> str:
-    """Sonuç bütünüyle JSON ise aynı çiftin değeri gizli; çift yoksa metin olduğu gibi."""
-    def hidden(value: Any) -> Any:
-        if is_object(value):
-            paired = _names_secret(value, is_secret)
-            return {k: HIDDEN_VALUE if paired and _is_value(k) else hidden(v) for k, v in value.items()}
-        return [hidden(v) for v in value] if is_array(value) else value
-
-    if not text.lstrip().startswith(("{", "[")):
-        return text
-    try:
-        parsed = json.loads(text)
-        shown = hidden(parsed)
-    except (ValueError, RecursionError):
-        return text
-    return text if shown == parsed else json.dumps(shown, ensure_ascii=False)
 
 
 def _named(part: str | int) -> bool:

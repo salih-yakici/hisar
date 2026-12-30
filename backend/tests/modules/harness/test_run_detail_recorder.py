@@ -29,7 +29,7 @@ from modules.harness.services.run_detail import RunDetailRecorder
 from modules.harness.services.task_transcript import live_steps
 from modules.harness.services.thread_service import message_out
 from tests.modules.harness import test_mcp_write as mcp
-from tests.modules.harness.run_detail_kit import Details, Masker, recording
+from tests.modules.harness.run_detail_kit import TCKN, Details, Masker, recording
 from tests.modules.harness.test_agent_runner import ScriptedModel, answer, tool_call
 
 TENANT, RUN = uuid.uuid4(), uuid.uuid4()
@@ -183,21 +183,59 @@ def test_odd_field_names_are_hidden(name):
     assert step["inputs"][0]["name"] == "[alan]"
 
 
-def test_value_of_a_named_secret_is_never_carried():
-    """`{"name": "password", "value": …}`: iç içe, listede, sıra ve harf büyüklüğü ne olursa olsun; sonuç JSON ise de."""
+async def written(log):
+    """Yazılacak adımlar, gerçek kesim ve maskeyle: çağrı kimliği → adım."""
+    entries, _ = log.fitted()
+    texts = mask_texts(entries)
+    masked = await Masker().mask(TENANT, texts, log.text_chars)
+    return {s["id"]: s for s in stored_steps(entries, dict(zip(texts, masked, strict=True)))}
+
+
+async def test_value_of_a_named_secret_is_never_carried():
+    """`{"name": "password", "value": …}`: iç içe, listede, sıra ve harf büyüklüğü ne olursa olsun. Girdide ham değer
+    taşınmaz; sonuç metninde guard gizler, yazılan kayıtta yoktur."""
     data = {"headers": [{"name": "Authorization", "value": "sır-1"}, {"name": "Accept", "value": "json"}],
             "ayar": {"iç": {"value": {"a": ["sır-2"]}, "key": "password"}}, "x": [{"Name": "api_key", "Value": "sır-3"}]}
     log = RunDetailLog(2000, 60000, is_secret_name)
     log.set_inputs("c1", data)
-    for call, text in (("c2", json.dumps(data, ensure_ascii=False)), ("c3", '{"a":  1}'), ("c4", '[{"name": "x"'), ("c5", "[" * 7000)):
+    assert "sır-" not in str(log.fitted()[0])
+    whole = json.dumps(data, ensure_ascii=False)
+    for call, text in (("c2", whole), ("c3", '{"a":  1}'), ("c4", '[{"name": "x"'), ("c5", f"HTTP 400\n{whole}")):
         log.set_result(call, text, ok=True)
-    entries, _ = log.fitted()
-    assert "sır-" not in str(entries) and "Accept" in entries["c2"]["output"]
-    assert (entries["c3"]["output"], entries["c4"]["output"]) == ('{"a":  1}', '[{"name": "x"')     # olduğu gibi
-    (step, *_) = stored_steps(entries, full(mask_texts(entries)))
-    found = {i["name"]: i["text"] for i in step["inputs"]}
+    log.set_result("c6", whole[:-20], ok=False)
+    steps = await written(log)
+    assert "sır-" not in str(steps)
+    for shown in (steps["c2"]["output"], steps["c5"]["output"], steps["c6"]["message"]):
+        assert '{"name": "Accept", "value": "json"}' in shown["text"]              # komşu çift açık
+    assert [steps[c]["output"]["text"] for c in ("c3", "c4")] == ['{"a":  1}', '[{"name": "x"']      # olduğu gibi
+    found = {i["name"]: i["text"] for i in steps["c1"]["inputs"]}
     assert (found["headers.0.value"], found["headers.1.value"], found["ayar.iç.value"], found["x.0.Value"]) == (
         "[gizlendi]", "json", "[gizlendi]", "[gizlendi]")
+
+
+async def test_big_result_is_cleaned_before_it_is_cut():
+    """600 NUL: önce kesilseydi metin sınırın altına iner, guard onu bütün sayar, sondaki yarım kimlik no açık kalırdı.
+    Parola sınırın iki yanında."""
+    pair = '{"name": "password", "value": "'
+    head = "a " * 947 + TCKN + " "                                  # 1.894–1.905: ters sırada yarısı kalır
+    text = "\x00" * 600 + head + "b" * (1990 - len(head) - len(pair)) + pair + "gizliparola" * 5 + '"}' + " c" * 50_000
+    log = RunDetailLog(2000, 60000, is_secret_name)
+    log.set_result("c1", text, ok=True)
+    assert len(log.fitted()[0]["c1"]["output"]) == 2000 + CUT_PADDING
+    out = (await written(log))["c1"]["output"]
+    assert out["state"] == "cut" and TCKN[:4] not in out["text"] and "gizli" not in out["text"]
+
+
+@pytest.mark.parametrize("text", ['[{"a": 1}, ' + "9, " * 500_000 + "1]", "[" * 500_000 + "]" * 500_000, '{"a": 1}'],
+                         ids=["büyük", "iç içe", "küçük"])
+def test_result_is_never_parsed(monkeypatch, text):
+    def parsed(*args, **kw):
+        raise AssertionError("sonuç çözüldü")
+    monkeypatch.setattr(json, "loads", parsed)
+    monkeypatch.setattr(json.JSONDecoder, "decode", parsed)
+    log = RunDetailLog(2000, 60000, is_secret_name)
+    log.set_result("c1", text, ok=True)
+    assert log.fitted()[0]["c1"]["output"] == text[:2000 + CUT_PADDING]
 
 
 def test_deep_and_wide_inputs_are_bounded():
