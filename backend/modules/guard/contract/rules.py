@@ -27,6 +27,7 @@ PATTERN_MIN, PATTERN_MAX = 3, 40
 KEYWORD_TAG = "[KEYWORD_REDACTED]"
 LABEL_FORMAT = "[{pattern_name}_REDACTED]"
 KEYWORD_BLOCK_LABEL = "word"          # kelime engelinin geçit etiketi (`Content blocked: word`), kelime değil
+HIDDEN = "\x00"                       # `mask_spans`: bulunmuş yer; hiçbir desenin karakteri değil
 OUTPUT_SIDE = "output"                # `Side.OUTPUT` değeri (types.py bu dosyayı içe aktarır; ters yön döngü olurdu)
 _LETTER = "[A-Za-zÇĞİÖŞÜçğıöşü]"
 _TR = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
@@ -201,6 +202,11 @@ class _Stage:
         hits: list[str] = self.regex.findall(text)
         return [m for m in hits if CHECKS[self.checksum](m)] if self.checksum else hits
 
+    def matches(self, text: str) -> list[tuple[tuple[int, int], str]]:
+        """(aralık, değer); sağlaması tutmayan eşleşme yok."""
+        found = [(m.span(), m.group(1) if self.regex.groups == 1 else m.group(0)) for m in self.regex.finditer(text)]
+        return [(span, value) for span, value in found if self.checksum is None or CHECKS[self.checksum](value)]
+
     def apply(self, text: str, hits: list[str]) -> str:
         if self.checksum:
             for m in hits:
@@ -248,12 +254,22 @@ def evaluate_rules(rules: RuleSet, pack: Pack, text: str, side: str) -> RuleResu
     return RuleResult(text, None, tuple(findings))
 
 
+def mask_spans(rules: RuleSet, pack: Pack, text: str) -> list[tuple[int, int, str]]:
+    """Maskenin ham metindeki aralıkları ve yerine yazılacak etiket (KAY Ş1). `evaluate_rules` ile aynı sıra: önceki
+    kuralın bulduğu yer sonrakine kapalı (uzunluğu korunarak boşaltılır), konumlar ham metinde kalır. Eyleme bakılmaz
+    (çağıran kuralları MASKE kipinde kurar)."""
+    spans: list[tuple[int, int, str]] = []
+    for stage in _stages(rules, pack):
+        found = [span for span, _ in stage.matches(text)]
+        spans += [(start, end, stage.mask) for start, end in found]
+        for start, end in found:
+            text = text[:start] + HIDDEN * (end - start) + text[end:]
+    return spans
+
+
 def rule_spans(rules: RuleSet, pack: Pack, text: str) -> tuple[tuple[int, int], ...]:
     """Kuralların metinde eşleştiği aralıklar, sıralı (akışta kesim noktası bir eşleşmeyi bölmesin; KS inceleme)."""
     spans: list[tuple[int, int]] = []
     for stage in _stages(rules, pack):
-        for m in stage.regex.finditer(text):
-            value = m.group(1) if stage.regex.groups == 1 else m.group(0)
-            if stage.checksum is None or CHECKS[stage.checksum](value):
-                spans.append(m.span())
+        spans += [span for span, _ in stage.matches(text)]
     return tuple(sorted(spans))
