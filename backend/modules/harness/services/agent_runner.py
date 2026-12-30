@@ -251,7 +251,7 @@ class AgentRunner:
         record = RunRecord(
             assistant.slug, channel, _wall(started), int((time.monotonic() - started) * 1000), outcome,
             code, category, rule if rule and re.fullmatch(r"[A-Za-z0-9_]{1,24}", rule) else None,
-            tuple(ToolCall(s.tool, s.ok, s.error) for s in steps),
+            tuple(ToolCall(s.recorded_name, s.ok, s.error) for s in steps),
             rid if rid and re.fullmatch(r"[0-9a-f]{32}", rid) else None,
             int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0),
             result.context_tokens if result else 0, result.history_dropped if result else 0,

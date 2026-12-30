@@ -329,6 +329,7 @@ class ToolSteps(AgentMiddleware):
         shown = step_args(step, args, caller)
         detail = step_detail(caller, output, started, CODE_STEP_OUTPUT if step == "run_code" else STEP_RESULT_PREVIEW)
         await run.add_step(Step(step, shown, ok, error, message=message, count=outcome.count,
+                                undefined=request.tool is None and binding is None,
                                 empty=outcome.status == ToolStatus.EMPTY, link=link,
                                 found_titles=found_titles() if caller.is_portal_chat else None,
                                 auto=str(request.tool_call.get("id") or "") in run.auto_calls, **detail))

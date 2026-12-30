@@ -68,7 +68,8 @@ MEMORY_BINDING = McpBinding("", "Asistan belleği", PROPOSE_MEMORY, "Asistan bel
 USER_MEMORY_BINDING = McpBinding("", "Belleğim", REMEMBER_USER, "Belleğine not", {}, "memory", write=True)
 # Bağlı sistem olmayan kartlar (ARC D-E1): onayları bağlantı kataloğunda aranmaz. Tam (kısa ad, araç) çiftiyle: kurum
 # "plan" ya da "browser" adlı bağlantı açabilir. Çifti de aynı olan gerçek aracı `WriteGate` bağından ayırır
-INNER_CARDS = frozenset({(b.connection_slug, b.tool) for b in (PLAN_BINDING, MEMORY_BINDING, USER_MEMORY_BINDING)})
+_INNER = (PLAN_BINDING, MEMORY_BINDING, USER_MEMORY_BINDING)
+INNER_CARDS = frozenset({(b.connection_slug, b.tool) for b in _INNER})
 OWN_CARDS = INNER_CARDS | {(BROWSER_SLUG, name) for name in BROWSER_WRITE}
 # Plan aracı burada değil (PY, security koşul 1): sonucu adımların çıktısını (belge, web, bağlı sistem) taşır
 _OWN_TOOLS = frozenset({REMEMBER_USER, PROPOSE_MEMORY})
@@ -350,8 +351,10 @@ async def await_card(run: ToolRun, binding: McpBinding, args: dict[str, Any], ca
         if existing is not None:         # karar bu karta değil: aynı kart yeniden gösterilir (CY)
             await show_again(run, binding, saved, call_id, ctx)
         raise
-    note_event(run.result, {"k": "approval", "action_id": str(action_id), "tool": run.sealed(
-        Step(binding.step, {}, True)).tool[:120], "decision": kind if kind in DECISIONS else str(DecisionKind.REJECT)})
+    # Plan ve bellek kartının adı platformundur: mühürlü ajanda da gizlenmez
+    name = binding.step if binding in _INNER else run.sealed(Step(binding.step, {}, True)).tool
+    note_event(run.result, {"k": "approval", "action_id": str(action_id), "tool": name[:120],
+                            "decision": kind if kind in DECISIONS else str(DecisionKind.REJECT)})
     approved = kind == DecisionKind.APPROVE or (kind == DecisionKind.EDIT and is_object(edited))
     # Bağlı sistem aracında onay, yürütmeden hemen önce kayıttaki bağlantı ve araçla sınanır (ARC G-E1)
     if approved and binding.litellm_name and not (

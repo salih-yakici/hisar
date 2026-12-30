@@ -21,7 +21,7 @@ def tool_event(step: Step) -> dict[str, Any]:
 
 
 def _step(step: Step) -> dict[str, Any]:
-    return {**({"id": step.call_id} if step.call_id else {}), "tool": step.tool[:120], "ok": step.ok,
+    return {**({"id": step.call_id} if step.call_id else {}), "tool": step.recorded_name[:120], "ok": step.ok,
             **({"ms": step.ms} if step.ms is not None else {}), **({"error": step.error} if step.error else {}),
             **({"count": step.count} if step.count is not None else {}), **({"pending": True} if step.pending else {}),
             **({"steps": [_step(c) for c in step.children]} if step.children else {})}

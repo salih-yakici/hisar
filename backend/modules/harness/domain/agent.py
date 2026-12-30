@@ -12,6 +12,8 @@ from modules.harness.domain.four_eyes import ActionStatus
 from modules.harness.domain.image_input import content_text
 from modules.knowledge.contract import MAX_COLLECTIONS
 
+UNDEFINED_TOOL = "undefined_tool"
+
 
 @dataclass(frozen=True)
 class Source:
@@ -37,6 +39,12 @@ class Step(ChatStep):
     # Koşu izinin iç alanları (KAY), dışarı yazılmaz: çağrı kimliği (alt koşuda zincir önekli) ve çağrının süresi
     call_id: str | None = field(default=None, compare=False)
     ms: int | None = field(default=None, compare=False)
+    undefined: bool = field(default=False, compare=False)    # model listede olmayan bir araç adı yazdı
+
+    @property
+    def recorded_name(self) -> str:
+        """Kurumun koşu kaydındaki ad: modelin uydurduğu ad serbest metindir, aynen yazılmaz."""
+        return UNDEFINED_TOOL if self.undefined else self.tool
 
 
 @dataclass(frozen=True)

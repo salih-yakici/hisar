@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import Counter
+from collections.abc import Collection
 from dataclasses import replace
 from typing import Any
 
@@ -15,7 +16,7 @@ from langgraph.types import Command
 
 from hisar_core.json_values import as_array, is_object
 from modules.harness.domain import run_trail
-from modules.harness.domain.agent import AgentResult, Step
+from modules.harness.domain.agent import UNDEFINED_TOOL, AgentResult, Step
 from modules.harness.domain.run_timeline import add_files, tool_event
 from modules.harness.services.call_trail import inside, open_call, with_cut
 from modules.harness.services.tool_middleware import Handler, ToolRun, call_args, call_context
@@ -57,7 +58,8 @@ class ToolTrace(AgentMiddleware):
                     name, own_id = call.running or (
                         run.toolbox.step_name(request.tool_call["name"], call_args(request)), call.id)
                     run.result.unfinished.append(run.sealed(with_cut(
-                        Step(name, {}, False, "failed", call_id=own_id, ms=ms), lost)))
+                        Step(name, {}, False, "failed", call_id=own_id, ms=ms,
+                             undefined=request.tool is None and run.binding(request) is None), lost)))
                     events.append(tool_event(run.result.unfinished[-1]))
                 if call.files:
                     add_files(events[-1], call.files)
@@ -96,15 +98,18 @@ class RefusedCalls(AgentMiddleware):
     `after_model`'i sondan başa çalıştırır. İki katman aynı çağrıyı reddedebilir, çağrı bir kez sayılır. Tipli çıktının
     iletisi hata durumunda değildir, sayılmaz."""
 
-    def __init__(self, run: ToolRun) -> None:
+    def __init__(self, run: ToolRun, known: Collection[str]) -> None:
+        """`known`: koşunun tanıdığı araç adları; modelin uydurduğu ad kayda aynen girmez."""
         super().__init__()
-        self._run = run
+        self._run, self._known = run, known
 
     async def aafter_model(self, state: AgentState[Any], runtime: Runtime[None]) -> dict[str, Any] | None:
         messages = state["messages"]
         at = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], AIMessage)), len(messages))
         refused = {m.tool_call_id for m in messages[at:] if isinstance(m, ToolMessage) and m.status == "error"}
         calls = [c for m in messages[at:at + 1] if isinstance(m, AIMessage) for c in m.tool_calls if c["id"] in refused]
-        for tool, count in Counter(self._run.shown_name(c["name"], c["args"]) for c in calls).items():
+        names = (self._run.shown_name(c["name"], c["args"]) if c["name"] in self._known else UNDEFINED_TOOL
+                 for c in calls)
+        for tool, count in Counter(names).items():
             self._run.result.trace.append({"k": "limit", "tool": tool[:120], "count": count})
         return None

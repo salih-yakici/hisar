@@ -86,7 +86,6 @@ async def test_sub_task_inner_steps_carry_chained_ids_and_durations():
     out = await runner.handle(PORTAL, mcp.ask())
     (event,) = timeline(log)
     assert (event["id"], event["tool"], event["ok"]) == ("c1", "sub_task:general", True)
-    print("OLAY", event)
     (inner,) = event["steps"]
     assert (inner["id"], inner["tool"], inner["ok"]) == ("c1/w1", "mcp:Atlassian Cloud/searchJiraIssuesUsingJql", True)
     assert inner["ms"] >= 0 and "GİZLİ" not in str(log.records[-1][1].timeline)

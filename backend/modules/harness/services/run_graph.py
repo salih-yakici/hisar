@@ -137,7 +137,7 @@ class RunGraph:
             *turn, *store, *clearing, *([summary] if summary else []),
             context_budget(r.room, r.measured, pages, step),
             *await self.plan_gate(r),
-            RefusedCalls(r.tool_run), *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser),
+            RefusedCalls(r.tool_run, tools), *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser),
             # Resim (GR): yalnızca kök koşunun ana model çağrısında, model çağıran katmanların en içinde
             *([ImageLayer()] if r.sub.depth == 0 and ctx.images is not None else []), *layers],
             checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)
