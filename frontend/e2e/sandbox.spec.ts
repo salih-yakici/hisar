@@ -62,11 +62,15 @@ test("sandbox: kod çalıştırma anahtarı → sohbette kod adımı; ham ek kı
   await input.press("Enter")
   await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 200_000 })
   await page
-    .getByText(/adım attı/)
+    .getByRole("button", { name: /^\d+ adım/ })
     .last()
     .click()
-  await expect(page.getByText("Kod çalıştırdı (python)").first()).toBeVisible()
-  await expect(page.getByLabel("Çıktı").first()).toContainText("42")
+  const steps = page.getByRole("list", { name: "Adımlar" })
+  await expect(steps.getByText("Kod çalıştırdı", { exact: true }).first()).toBeVisible()
+  await expect(steps.getByText("Python · başarılı", { exact: true }).first()).toBeVisible()
+  const result = steps.locator("details").first()
+  await result.getByText("Sonuç", { exact: true }).click()
+  await expect(result.locator("pre")).toContainText("42")
   await snap(page, info, "99-sohbet-kod")
 
   // İndirme: bilinmeyen dosya 404 (varlığı da söylenmez)

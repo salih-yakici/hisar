@@ -88,9 +88,10 @@ test("collection: oluştur → yükle → ready / sebepli failed → yeni sürü
   const reply = page.getByRole("region", { name: "Asistana sor" }).getByText("Doküman asistanı", { exact: true })
   await expect(reply).toBeVisible({ timeout: 240_000 })
   // Ad, cevap akarken görünür; adım özeti cevap bitince gelir (yerel modelde akış dakikayı bulabilir)
-  await expect(page.getByText(/adım attı/)).toBeVisible({ timeout: 240_000 })
-  await page.getByText(/adım attı/).click()
-  await expect(page.getByText(/Dokümanlarda aradı/).first()).toBeVisible()
+  const steps = page.getByRole("button", { name: /^\d+ adım/ })
+  await expect(steps).toBeVisible({ timeout: 240_000 })
+  await steps.click()
+  await expect(page.getByRole("list", { name: "Adımlar" }).getByText("Doküman aradı").first()).toBeVisible()
   await expectNoHorizontalScroll(page)
   await snap(page, info, "43-asistana-sor")
 

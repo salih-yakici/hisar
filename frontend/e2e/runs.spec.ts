@@ -1,12 +1,12 @@
 /** H10 kabul ölçütü (ADR-050): genel asistanla bir koşu → Analitik › Koşular listesinde görünür → tek koşunun
- * içeriksiz zaman çizelgesi (model turu, süre); soru metni ekranda yok. Gerçek model gerekir. */
+ * içeriksiz özeti ve adımları ("Ne yaptı", KAY); soru metni ekranda yok. Gerçek model gerekir. */
 import { expect, test } from "@playwright/test"
 
 import { ASSISTANT_NAME, expectNoHorizontalScroll, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
-test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, info) => {
+test("koşu izi: sohbet → Koşular → ne yaptı", async ({ page }, info) => {
   test.setTimeout(180_000)
   const question = `Tek kelimeyle selam ver (${info.project.name}).`
   // Yerel model ara sıra boş döner; korumaya rağmen kurtarılamazsa empty_answer — en çok 3 deneme
@@ -32,8 +32,9 @@ test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, inf
 
   await row.click()
   await expect(page).toHaveURL(/\/analytics\/runs\/[0-9a-f-]{36}$/)
-  const timeline = page.getByRole("region", { name: "Zaman çizelgesi" })
-  await expect(timeline.getByText("Model turu").first()).toBeVisible()
+  await expect(page.getByText("Model turu", { exact: true })).toBeVisible() // özet sayılarda
+  const steps = page.getByRole("region", { name: "Ne yaptı" }).getByRole("list", { name: "Adımlar" })
+  await expect(steps.getByText("Cevabı yazdı").first()).toBeVisible()
   await expect(page.getByText(question)).toHaveCount(0) // içerik yok (ANAYASA §7.7)
   await expectNoHorizontalScroll(page)
   await snap(page, info, "94-kosu-izi")

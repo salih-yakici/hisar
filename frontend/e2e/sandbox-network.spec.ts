@@ -65,10 +65,12 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
     await input.press("Enter")
     await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 200_000 })
     await page
-      .getByText(/adım attı/)
+      .getByRole("button", { name: /^\d+ adım/ })
       .last()
       .click()
-    const first = page.getByLabel("Çıktı").last()
+    // Kod adımının açılan "Sonuç" metni (KAY)
+    const results = page.getByRole("list", { name: "Adımlar" }).locator("details pre")
+    const first = results.last()
     await expect(first).toContainText("durum 200")
     const digest = /ozet ([0-9a-f]{64})/.exec((await first.textContent()) ?? "")?.[1]
     expect(digest).toBeTruthy()
@@ -79,12 +81,12 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
     )
     await input.press("Enter")
     await expect(page.getByRole("button", { name: "Beğendim" })).toHaveCount(2, { timeout: 200_000 })
-    await expect(page.getByText(/adım attı/)).toHaveCount(2)
+    await expect(page.getByRole("button", { name: /^\d+ adım/ })).toHaveCount(2)
     await page
-      .getByText(/adım attı/)
+      .getByRole("button", { name: /^\d+ adım/ })
       .last()
       .click()
-    const read = /okunan ([0-9a-f]{8})/.exec((await page.getByLabel("Çıktı").last().textContent()) ?? "")?.[1]
+    const read = /okunan ([0-9a-f]{8})/.exec((await results.last().textContent()) ?? "")?.[1]
     expect(
       createHash("sha256")
         .update(read ?? "")
