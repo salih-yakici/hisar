@@ -22,15 +22,16 @@ _SUMMARY = ("started_at = :started, duration_ms = :ms, outcome = :outcome, error
             "prompt_tokens = :pt, completion_tokens = :ct, context_tokens = :ctx, history_dropped = :hd, "
             "model_role = :role, turns = :turns, retries = :retries, fallback_used = :fb, finish = :finish, "
             "timeline = CAST(:timeline AS jsonb), assistant_slug = :slug, end_user = :eu, "
-            "user_subject = :us")
+            "user_subject = :us, detail_on = :detail")
 _INSERT = text("""
     INSERT INTO runs (tenant_id, id, parent_id, status, assistant_slug, channel, started_at, duration_ms, outcome,
                       error_code, error_category, guard_rule, tool_calls, request_id, prompt_tokens, completion_tokens,
                       context_tokens, history_dropped, model_role, turns, retries, fallback_used, finish, timeline,
-                      end_user, user_subject)
+                      end_user, user_subject, detail_on)
     VALUES (:t, :id, :parent, :status, :slug, :channel, :started, :ms, :outcome, :code, :category, :rule,
             CAST(:tools AS jsonb), :rid, :pt, :ct, :ctx, :hd, :role, :turns, :retries, :fb, :finish,
-            CAST(:timeline AS jsonb), :eu, :us)
+            CAST(:timeline AS jsonb), :eu, :us, :detail)
+    RETURNING id
 """)
 _ON_API_RUN = text(f"UPDATE runs SET {_SUMMARY} WHERE tenant_id = :t AND id = :parent")
 
@@ -39,7 +40,7 @@ class PgRunLog:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def record(self, tenant_id: UUID, run: RunRecord) -> None:
+    async def record(self, tenant_id: UUID, run: RunRecord) -> UUID:
         tools = [{"tool": c.tool[:120], "ok": c.ok, **({"error": c.error} if c.error else {})}
                  for c in run.tool_calls]
         params = {
@@ -51,12 +52,13 @@ class PgRunLog:
             "turns": run.turns, "retries": run.retries, "fb": run.fallback_used, "finish": run.finish,
             "timeline": json.dumps(fit_timeline(run.timeline), ensure_ascii=False),
             "parent": UUID(run.api_run_id) if run.api_run_id else None, "eu": run.end_user,
-            "us": run.user_subject}
+            "us": run.user_subject, "detail": run.detail_on}
         async with tenant_session(self._sessions, tenant_id) as s:
             # İlk çalıştırma: özet API koşusunun satırına (durumu RunService ayrıca günceller); devam alt satır
-            first = run.api_run_id and not run.resumed
-            if not (first and (await affected(s, _ON_API_RUN, params))):
-                await s.execute(_INSERT, params)
+            first = run.api_run_id is not None and not run.resumed
+            if first and await affected(s, _ON_API_RUN, params):
+                return UUID(run.api_run_id)
+            return (await s.execute(_INSERT, params)).scalar_one()
 
     async def month_tokens(self, tenant_id: UUID, subject: str, since: datetime) -> int:
         """Kişinin `since`'ten bu yana harcadığı token (KK aylık bütçe; `runs_user_month` dizini)."""

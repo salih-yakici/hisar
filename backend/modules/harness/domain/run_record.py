@@ -58,6 +58,7 @@ class RunRecord:
     resumed: bool = False                # onaydan sonra devam: API koşusunun alt satırı (H20 adım 7)
     end_user: str | None = None          # son kullanıcı kimliği (H20 adım 8d); içerik değil
     user_subject: str | None = None      # koşuyu başlatan portal üyesi (KK; sohbet, önizleme, görev); içerik değil
+    detail_on: bool = False              # koşu başlarken kurumun ayrıntı kaydı açık mıydı (KAY)
 
     @property
     def status(self) -> str:

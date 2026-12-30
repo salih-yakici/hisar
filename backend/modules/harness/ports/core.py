@@ -211,7 +211,9 @@ class BrowserMcp(Protocol):
 class RunLog(Protocol):
     """Asistan koşu özeti (ADR-031): içeriksiz; yazılamazsa cevap etkilenmez."""
 
-    async def record(self, tenant_id: UUID, run: RunRecord) -> None: ...
+    async def record(self, tenant_id: UUID, run: RunRecord) -> UUID:
+        """Yazılan satırın kimliği."""
+        ...
 
 
 class UserTokens(Protocol):

@@ -20,6 +20,16 @@ class RunOutcome(StrEnum):
     ANSWERED, NOT_FOUND, ERROR, CANCELLED = "answered", "not_found", "error", "cancelled"
 
 
+# Koşu ayrıntısının ekrandaki durumu (KAY, ADR-112): yazıldı; koşu yeni bitti, maskeleniyor; yazılamadı; koşu başlarken
+# kayıt kapalıydı; saklama süresi doldu; bu kanalda tutulmaz
+class RunDetailState(StrEnum):
+    WRITTEN, PENDING, FAILED = "written", "pending", "failed"
+    OFF, EXPIRED, OUT_OF_SCOPE = "off", "expired", "out_of_scope"
+
+
+RUN_DETAIL_CHANNELS = frozenset({Channel.PORTAL, Channel.TASK})
+
+
 class WebhookStatus(StrEnum):
     ACTIVE, SUSPENDED = "active", "suspended"       # suspended: art arda başarısız teslimden sonra
 

@@ -913,6 +913,7 @@ kayıtlar var:
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), cevabın araç adımları (girdi ve izin listesindeki sonuç, maskesiz; KAY), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
 | `projects` | kişinin proje adları ve kalıcı talimatları (KPA, ADR-110) | kullanıcı kaldırılınca CASCADE (kendi sohbetleriyle; paylaştığı proje herkes için gider, başkalarının sohbetleri projesiz kalır); kişi kendisi `DELETE /projects/{id}`; saklama süresi yok (kişi silene kadar), proje sohbetleri `conversation_retention_days` ile gider |
+| `run_details` | kurum açtıysa kişinin portal sohbeti ve görev koşularında aranan metin, komut, bağlı sisteme giden alanlar ve izin listesindeki sonuçlar; maskeli, kırpılmış (KAY) | üye silinince olayla (`harness.on_user_removed`); koşu silinince CASCADE; saklama `run_detail_retention_days` (30); yedekte `BACKUP_KEEP` süresince kalır |
 | `project_prompts` | kişinin projesindeki hazır prompt adları ve metinleri (PPY, ADR-110 Ek 1) | proje silinince ve kullanıcı kaldırılınca (projesiyle) CASCADE; kişi kendisi `DELETE /projects/{id}/prompts/{prompt_id}`; saklama süresi yok (kişi silene kadar) |
 | `project_shares` | projenin kiminle paylaşıldığı: kişi kimliği ya da grup yolu ve yetki (PPY, ADR-110 Ek 1) | paylaşılan kişi, proje ya da sahibi kaldırılınca CASCADE; grup silinince aynı işlemde; sahibi listeden çıkarır, kişi kendisi `DELETE /projects/{id}/shares/me` |
 | Kişi araması (`POST /projects/share-candidates`) | aranan metin ve bulunan e-postalar (PPY) | saklanmaz, loglanmaz: metin gövdede gider, yanıtta en çok 10 kişinin kimliği ve e-postası; kişi başına dakikalık sınır |
@@ -1407,6 +1408,23 @@ command     jsonb   -- onay kararıyla devam: {"action": {"id", "decision"}}
 CHECK (status IN ('pending','running') OR (key_sealed IS NULL AND input_files IS NULL AND command IS NULL))
 ```
 Koşu kuyruktan çıkınca üçü boşalır; `hisar_ro` sütun yetkisi dışında.
+
+**Göç 0141 (KAY, ADR-112):** koşu ayrıntısı; kurum açarsa (`run_detail_allowed` ve kurulum anahtarı).
+```sql
+runs.detail_on boolean NOT NULL DEFAULT false   -- koşu başlarken kayıt açık mıydı: satır yoksa nedenini ekran buradan söyler
+CREATE TABLE run_details (          -- RLS + FORCE (USING ve WITH CHECK); hisar_app SELECT, INSERT, DELETE (UPDATE yok);
+  tenant_id → tenants, run_id PRIMARY KEY,                       -- hisar_ro ve hisar_ops kapalı
+  steps jsonb,                      -- düz liste: {id, inputs?, titles?, files?, output?, message?}; id = çizelgedeki adım
+  truncated boolean,                -- koşunun toplam sınırına sığmayan metin yazılmadı
+  created_at,
+  FOREIGN KEY (tenant_id, run_id) → runs ON DELETE CASCADE
+);
+```
+Yalnızca portal sohbeti ve görev koşusu; koşu başına tek satır, cevaptan sonra arka planda, maskelenmiş ve kırpılmış
+yazılır. **Yazılmaz:** soru, cevap, sistem talimatı, plan ve bellek notu metni, düşünme metni, mühürlü ajanın içeriği,
+parola gibi alanların değeri, izin listesinde olmayan aracın girdisi ve sonucu. İçerik loga, metriğe, `runs`
+satırına ve webhook'a girmez. Okuma `RunStats.get_run_detail`; satır yoksa nedeni: `pending` (koşu en çok 60 sn önce
+bitti), `failed`, `off`, `expired`, `out_of_scope`.
 
 **Göç 0084 (KK-C):** `assistants.value_minutes integer CHECK (0–600)` — değer raporunda bir işin tahmini kazancı;
 NULL = `value_minutes_per_run`. Tanımın (sürüm, parmak izi) parçası değil.

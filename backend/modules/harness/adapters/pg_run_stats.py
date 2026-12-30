@@ -11,6 +11,9 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from modules.harness.contract import RunDetail, RunDetailState
+from modules.harness.domain.run_detail import missing_state
+
 _RANGE = ("tenant_id = :t AND outcome IS NOT NULL AND channel NOT IN ('eval', 'preview') AND started_at >= :s"
           " AND started_at < :e"
           " AND (CAST(:a AS text) IS NULL OR assistant_slug = :a)")
@@ -126,6 +129,19 @@ class PgAssistantRunRepository:
               FROM runs WHERE {_RANGE} AND outcome = 'error'
              ORDER BY started_at DESC LIMIT :n"""), self._p(start, end, slug, timezone=timezone, n=limit))
         return [dict(m) for m in rows.mappings()]
+
+    async def get_run_detail(self, run_id: UUID, retention_days: int) -> RunDetail | None:
+        row = (await self._s.execute(text("""
+            SELECT r.channel, r.detail_on, d.steps, d.truncated, d.created_at,
+                   now() - (r.started_at + r.duration_ms * interval '1 millisecond') AS age
+              FROM runs r LEFT JOIN run_details d ON d.tenant_id = r.tenant_id AND d.run_id = r.id
+             WHERE r.tenant_id = :t AND r.id = :id AND r.outcome IS NOT NULL"""),
+            {"t": self._t, "id": run_id})).one_or_none()
+        if row is None:
+            return None
+        if row.steps is not None:
+            return RunDetail(RunDetailState.WRITTEN, row.steps, row.truncated, row.created_at)
+        return RunDetail(missing_state(row.channel, row.age, retention_days, detail_on=row.detail_on), [])
 
     async def end_users(self, start: date, end: date, limit: int, *,
                         timezone: str) -> list[dict[str, Any]]:

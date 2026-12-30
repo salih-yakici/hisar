@@ -10,7 +10,7 @@ from datetime import date, datetime
 from typing import Any, Protocol
 from uuid import UUID
 
-from modules.harness.contract.values import SAFE_TYPES, DeliveryStatus, WebhookStatus
+from modules.harness.contract.values import SAFE_TYPES, DeliveryStatus, RunDetailState, WebhookStatus
 
 
 @dataclass(frozen=True)
@@ -68,6 +68,24 @@ class GateProbe(Protocol):
     async def load(self, tenant_ids: list[UUID]) -> dict[UUID, GateLoad]: ...
 
 
+@dataclass(frozen=True)
+class RunDetail:
+    """Koşunun maskelenmiş ayrıntısı (KAY, ADR-112; `run_details`). `state` `written` değilse `steps` boştur.
+
+    `steps` düz listedir; adım, özetteki (`timeline`) olayla ve onun iç adımlarıyla `id` üzerinden eşleşir, sırayla
+    değil. İçeriği yazılmayan adım listede yoktur. Her adım: `{id, inputs?, titles?, files?, output?, message?}`:
+    - `inputs`: `[{name, text, state}]`; `name` alan yolu (`filter.user`), gösterilemeyen parça `[alan]`; parola gibi
+      alanların `text`'i `[gizlendi]`;
+    - `titles` (bulunan doküman ve başlık), `files` (üretilen dosya): `[{text, state}]`;
+    - `output` (sonuç), `message` (hata iletisi): `{text, state}`.
+    `state`: `full` bütün, `cut` kısaltıldı, `dropped` güvenle kısaltılamadı (`text` boş).
+    `truncated`: koşunun toplam sınırına sığmayan metinler hiç yazılmadı (önce sonuçlar düşer)."""
+    state: RunDetailState
+    steps: list[dict[str, Any]]
+    truncated: bool = False
+    created_at: datetime | None = None
+
+
 class RunStats(Protocol):
     """Asistan koşu özetleri ve koşu izi (ADR-031, ADR-050; `runs`): içeriksiz, yalnızca okuma. Tarih aralıklı
     yöntemlerde gün kurumun günüdür (`timezone`, IANA; zorunlu, BK D3): aralık sınırı ve günlük gruplama o dilimde."""
@@ -109,6 +127,11 @@ class RunStats(Protocol):
 
     async def get_run(self, run_id: UUID) -> dict[str, Any] | None:
         """Koşunun satırı ve zaman çizelgesi; `user_subject` başlatan, `approvers` işlem kimliği → karar veren."""
+        ...
+
+    async def get_run_detail(self, run_id: UUID, retention_days: int) -> RunDetail | None:
+        """Koşunun ayrıntısı ya da neden olmadığı (`state`); koşu yoksa ya da başka kurumunsa None. İzin ve denetim
+        satırı çağıranın. `retention_days`: kurumun `run_detail_retention_days` değeri."""
         ...
 
     async def end_users(self, start: date, end: date, limit: int, *,

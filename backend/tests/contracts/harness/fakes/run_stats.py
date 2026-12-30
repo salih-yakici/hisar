@@ -1,6 +1,8 @@
 """harness sözleşme sahtesi: `FakeRunStats` (paket: `tests/contracts/harness/fakes/__init__.py`)."""
 from __future__ import annotations
 
+from modules.harness.contract import RunDetail, RunDetailState
+
 
 class FakeRunStats:
     """`RunStats` (ADR-031): SQL toplamı DB testinde; burada kuruma göre hazır satırlar (`world.run_stats`), yalnızca
@@ -47,6 +49,12 @@ class FakeRunStats:
 
     async def get_run(self, run_id):
         return next((r for r in self._rows.get("runs", []) if r["id"] == run_id), None)
+
+    async def get_run_detail(self, run_id, retention_days):
+        """Hazır satır (`world.run_stats` › `details`: koşu → `RunDetail`); koşu var, ayrıntısı verilmediyse kapalı."""
+        if await self.get_run(run_id) is None:
+            return None
+        return self._rows.get("details", {}).get(run_id, RunDetail(RunDetailState.OFF, []))
 
     async def end_users(self, start, end, limit, *, timezone):
         return self._rows.get("end_users", [])[:limit]
