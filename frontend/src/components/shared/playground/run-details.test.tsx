@@ -18,6 +18,7 @@ const sub = step("sub_task:vulnerability-impact-analysis", {
 describe("koşu ayrıntısı modeli", () => {
   it("adım türünü ve sonucunu ayırır", () => {
     expect([plan, kev, jira, failed, sub].map(stepKind)).toEqual(["plan", "browser", "write", "system", "agent"])
+    expect(stepKind(step("mcp:Envanter/browser_versions"))).toBe("system") // kurumun kendi aracı, tarayıcı değil
     expect(
       [kev, jira, failed, step("x", { ok: false, error: "rejected" }), step("x", { empty: true })].map(stepOutcome)
     ).toEqual(["ok", "pending", "failed", "rejected", "empty"])

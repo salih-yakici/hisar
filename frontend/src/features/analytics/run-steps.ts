@@ -172,9 +172,21 @@ export const RUN_FILTERS = {
 } as const
 export type RunFilter = keyof typeof RUN_FILTERS
 
+/** Vazgeçilen işlem tek satır: karar satırı aracı ve kararı vereni taşır, ardından gelen aynı aracın "rejected" adımı
+ * yazılmaz. Kararı çizelgede olmayan ret kendi satırında kalır. */
+function withoutDeclined(timeline: RunEvent[]): RunEvent[] {
+  const declined: RunEvent["tool"][] = []
+  return timeline.filter((e) => {
+    if (e.k === "approval" && (e.decision === "reject" || e.decision === "respond")) declined.push(e.tool)
+    const at = e.k === "tool" && e.error === "rejected" ? declined.indexOf(e.tool) : -1
+    if (at >= 0) declined.splice(at, 1)
+    return at < 0
+  })
+}
+
 /** Koşunun satırları ve özet sayıları; `dropped`: tavanı aşınca yazılmayan olay sayısı (son olayda). */
 export function runSteps({ timeline }: RunDetail) {
-  const steps = timeline.flatMap((e) => EVENTS[e.k](e, timeline))
+  const steps = withoutDeclined(timeline).flatMap((e) => EVENTS[e.k](e, timeline))
   return {
     steps,
     problems: steps.filter(hasProblem).length,

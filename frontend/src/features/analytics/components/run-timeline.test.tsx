@@ -194,6 +194,38 @@ describe("koşu ekranı: satırlar", () => {
     ])
   })
 
+  it("vazgeçilen işlem tek satır: karar satırı kalır, aynı aracın adımı düşer; kararı olmayan ret kendi satırında", () => {
+    const declined = (tool: string): RunEvent => ({ k: "tool", tool, ok: false, error: "rejected" })
+    const decided = (tool: string, decision: "approve" | "reject" | "respond"): RunEvent => ({
+      k: "approval",
+      tool,
+      decision,
+      approver: person,
+    })
+    expect(
+      rows([
+        decided("mcp:Plan/write_todos", "reject"),
+        declined("mcp:Plan/write_todos"),
+        // Paralel iki yazma: önce iki karar, sonra adımları
+        decided("mcp:Jira/create_issue", "reject"),
+        decided("mcp:Jira/add_comment", "respond"),
+        declined("mcp:Jira/add_comment"),
+        declined("mcp:Jira/create_issue"),
+        declined("mcp:Jira/create_issue"),
+        // Onaylanıp hata dönen yazma iki satır kalır
+        decided("mcp:Jira/create_issue", "approve"),
+        { k: "tool", tool: "mcp:Jira/create_issue", ok: false, error: "tool_error" },
+      ])
+    ).toEqual([
+      "Plandan vazgeçildikararı veren: deniz@kurgu.test",
+      "Yazma işleminden vazgeçildiJira › create_issue · kararı veren: deniz@kurgu.test",
+      "Yazma işlemi yapılmadı, not iletildiJira › add_comment · kararı veren: deniz@kurgu.test",
+      "Yazma işlemi yapılmadıJira › create_issue · kullanıcı vazgeçti",
+      "Yazma işlemi onaylandıJira › create_issue · onaylayan: deniz@kurgu.test",
+      "Bağlı sistemde işlem yaptıJira › create_issue · hata döndü",
+    ])
+  })
+
   it("adı gizlenen (mühürlü) bağlı sistemin onayında ham ad yok; kurumun Plan adlı bağlantısı yazma işlemi kalır", () => {
     expect(
       rows([

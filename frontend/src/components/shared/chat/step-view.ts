@@ -160,10 +160,11 @@ function whatOf({ tool, arguments: a }: ChatStepRef, documents?: DocumentNames):
 
 /** Platformun tarayıcısı (sunucuda `step_retention.py` BROWSER); kurumun `browser_` adlı kendi aracı değil. */
 const BROWSER = "mcp:Web tarayıcısı/"
+export const isBrowserTool = (tool: string) => tool.startsWith(BROWSER)
 
 /** Sonucu gösterilen araçlar, saklananla aynı (docs/03): arama, alt koşu ve tarayıcı sayfasının metni canlıda da yok. */
 const showsOutput = (tool: string) =>
-  tool === "run_code" || tool === "calculate" || (tool.startsWith("mcp:") && !tool.startsWith(BROWSER))
+  tool === "run_code" || tool === "calculate" || (tool.startsWith("mcp:") && !isBrowserTool(tool))
 
 export function chatStepView(step: ChatStepRef, documents?: DocumentNames): StepView {
   const s = currentStep(step)

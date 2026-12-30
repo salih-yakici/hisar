@@ -1,5 +1,6 @@
 /** Koşu ayrıntısı (Playground): adımın türü, sonucu, süresi ve koşunun özeti; saf işlevler. */
 import { PLAN_TOOL } from "@/components/shared/chat/plan-card"
+import { isBrowserTool } from "@/components/shared/chat/step-view"
 import type { ChatReply, ChatStepRef } from "@/lib/chat/types"
 
 /** Saniye → 01:12 */
@@ -23,7 +24,7 @@ export function stepKind(step: ChatStepRef): StepKind {
   if (tool.startsWith("sub_task:") || tool.startsWith("assistant:")) return "agent"
   if (tool.startsWith("mcp:")) {
     if (step.pending || step.dry_run) return "write"
-    return tool.includes("/browser_") ? "browser" : "system"
+    return isBrowserTool(tool) ? "browser" : "system"
   }
   return "other"
 }
