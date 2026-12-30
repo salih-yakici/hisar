@@ -767,7 +767,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   görüşme kurumun görüşme süresi dolana kadar sürer.
 - **Geçmişin gizlilik cümlesi:** geçmiş çekmecesinde ve konuşma çubuğunun panelinde "Sohbetlerini yalnızca sen görürsün;
   kurum yöneticisi de göremez." Koşu ayrıntısı kaydı açıkken "Sohbetlerini yalnızca sen görürsün." ve ardından saklama
-  notunun cümlesi (KAY, `useHistoryPrivacy`).
+  notunun cümlesi (KAY, `useHistoryPrivacy`): komut, arama ve sonuçları maskelenerek saklanır, soru ve cevap gösterilmez,
+  sohbet silinse de kayıt süresi dolana kadar kalır.
 - **Verilerin nasıl saklanır (SBN, GDS):** Sohbet ekranında ve proje sayfasında yazma kutusunun altındaki satırın
   sağında yalnız "i" simgesi (erişilebilir adı ve ipucu "Verilerin nasıl saklanır"; asistan hedefinde ve düşünme
   seçicisi yokken de). Dene'de ve koleksiyon sohbetinde "i" simgesi ve görünür "Verilerin nasıl saklanır" etiketli düğme.
@@ -877,7 +878,8 @@ konuşmalardaki resimler yalnız adıyla görünür. Değişiklik denetim kaydı
 **Koşu ayrıntısı kaydı (KAY, ADR-112):** Kurum bölümünde kart; `GET` / `PUT /settings/run-detail`, yalnız
 `analytics.run_detail.settings` iznine (başta kurum sahibi). Kapalıyken yalnız anahtar ve neyin saklandığı. Anahtar
 açılınca, kaydetmeden önce: saklama süresi (gün; aralık yanıttaki `retention_min` / `retention_max`), kim görebilir,
-"Açmadan önce" uyarısı, kapatınca ne olacağı ve görev koşularının süresi (`limits.api_run_retention_days`). Kaydet / Vazgeç
+"Açmadan önce" uyarısı, kapatınca ne olacağı, sohbet silinse de kaydın süresine kadar kaldığı ve görev koşularının süresi
+(`limits.api_run_retention_days`). Kaydet / Vazgeç
 değişiklik varken görünür; kaydedince `/tenants/me` yenilenir (sohbet notu). Kurulumda kapalıysa (`features.run_detail`)
 kart görünür ve söyler, açılamaz; önceden açılmış kayıt kapatılabilir. Dört durum: iskelet, hata + Tekrar dene, kapalı, açık.
 

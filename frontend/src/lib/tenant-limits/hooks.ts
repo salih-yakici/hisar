@@ -43,7 +43,7 @@ export function useRunDetailNotice(): string | undefined {
   const { t } = useTranslation()
   return useQuery(tenantQueryOptions).data?.run_detail
     ? t(
-        "Kurumun, asistanların çalıştırdığı komut ve aramaları maskeleyerek denetim için saklıyor; sorun ve cevabın gösterilmez."
+        "Kurumun, asistanların çalıştırdığı komutları, aramaları ve sonuçlarını maskeleyerek denetim için saklıyor; sorun ve cevabın gösterilmez. Sohbetini silsen de bu kayıt süresi dolana kadar kalır."
       )
     : undefined
 }

@@ -75,7 +75,10 @@ describe("Playground › Dene › saklama notu (SBN)", () => {
       within(dialog)
         .getAllByRole("listitem")
         .map((li) => li.textContent)
-    ).toEqual([QUESTION_NOTICE, expect.stringMatching(/komut ve aramaları maskeleyerek denetim için saklıyor/)])
+    ).toEqual([
+      QUESTION_NOTICE,
+      expect.stringMatching(/komutları, aramaları ve sonuçlarını maskeleyerek denetim için saklıyor/),
+    ])
   })
 
   it("kaydedilmemiş ayarla deneme: not düğmesi yok, Yeni sohbet yine yalnız çubukta", async () => {

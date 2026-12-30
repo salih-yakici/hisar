@@ -164,6 +164,7 @@ function SettingsForm({ titleId, saved, installed }: { titleId: string; saved: S
                 "Kayıt açıldığı andan sonraki koşuları kapsar. Kapatırsan yeni kayıt yazılmaz; var olanlar süresi dolana kadar görülebilir, sonra silinir."
               )}
             </p>
+            <p>{t("Çalışan sohbetini silse de kayıt süresi dolana kadar kalır.")}</p>
             <p>
               {t("Görev koşularının ayrıntısı, görev kaydıyla birlikte silinir (şu an {{days}} gün).", {
                 days: formatNumber(taskDays),

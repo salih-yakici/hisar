@@ -88,6 +88,7 @@ describe("Ayarlar › Kurum › Koşu ayrıntısı kaydı", () => {
     expect(
       screen.getByText(/yeni kayıt yazılmaz; var olanlar süresi dolana kadar görülebilir, sonra silinir\.$/)
     ).toBeInTheDocument()
+    expect(screen.getByText("Çalışan sohbetini silse de kayıt süresi dolana kadar kalır.")).toBeInTheDocument()
 
     const events = userEvent.setup()
     for (const bad of ["6", "91", ""]) {
