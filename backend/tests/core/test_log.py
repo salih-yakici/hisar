@@ -4,7 +4,15 @@ import logging
 
 import pytest
 
-from hisar_core.log import JsonFormatter, job_id_var, redact, request_id_var, tenant_id_var
+from hisar_core.log import (
+    JsonFormatter,
+    is_secret_name,
+    job_id_var,
+    redact,
+    request_id_var,
+    secret_spans,
+    tenant_id_var,
+)
 
 
 @pytest.mark.parametrize(
@@ -150,3 +158,43 @@ def test_redact_y6_gaps(raw, leak):
 def test_redact_keeps_operational_fields(text):
     """Alarmlar error_code'a göre süzer; kısıt adları ve kimlikler maskelenmez."""
     assert redact(text) == text
+
+
+# --- KAY Ş3: birleşik ve Türkçe adlar, tek tırnak; saklanan metin için aralıklar ---
+
+@pytest.mark.parametrize(
+    ("raw", "leak"),
+    [
+        ("accessToken=opaque-123", "opaque-123"),
+        ('{"clientSecret": "gizli-456"}', "gizli-456"),
+        ("dbPassword: gizli-789", "gizli-789"),
+        ("parola: Kale-1", "Kale-1"),
+        ("Şifreniz = Kale-2", "Kale-2"),
+        ("password='abc def'", "def"),
+        ("{'token': 'abc def'}", "def"),
+        ('password="kaçışlı \\" devam"', "devam"),
+    ],
+)
+def test_redact_joined_turkish_and_single_quoted_names(raw, leak):
+    assert leak not in redact(raw)
+    assert any(raw.find(leak) >= start and raw.find(leak) + len(leak) <= end for start, end in secret_spans(raw))
+
+
+@pytest.mark.parametrize("msg", ["token='yarım kalan", "şifre: Kale-1", "accessToken=abc", "parola: [", "it's token=x"])
+def test_new_names_keep_the_alarm_fields(msg):
+    """Alarmlar JSON satırındaki `error_code` ve `status`'u okur: yeni adlar ve kapanmamış tek tırnak onları yutmaz."""
+    line = _format(msg, error_code="invalid_login_state", status=400, max_tokens=8000)
+    assert (line["error_code"], line["status"], line["max_tokens"]) == ("invalid_login_state", 400, 8000)
+
+
+def test_secret_spans_run_to_the_end_when_the_quote_is_open():
+    for text in ('password = "iki kelime, devamı', "token: 'iki kelime; devamı", '{\\"secret\\":\\"iki kelime'):
+        assert secret_spans(text)[-1][1] == len(text)
+    assert secret_spans("error_code=ab max_tokens: 5 api_key_id=7 keys_per_tenant=3") == ()
+
+
+def test_secret_names():
+    for name in ("password", "dbPassword", "accessToken", "x-api-key", "API Key", "Şifre", "ŞİFRE", "Kullanıcı parolası"):
+        assert is_secret_name(name), name
+    for name in ("error_code", "max_tokens", "request_output_tokens", "api_key_id", "keys_per_tenant", "query", "code"):
+        assert not is_secret_name(name), name

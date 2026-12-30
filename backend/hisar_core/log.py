@@ -22,25 +22,43 @@ tenant_id_var: ContextVar[str | None] = ContextVar("tenant_id", default=None)
 job_id_var: ContextVar[str | None] = ContextVar("job_id", default=None)       # kuyruk işi / iş akışı (H17: DBOS)
 
 # Sızmaması gerekenlerin biçimleri. Değer gizlenir, iz (ne olduğu) kalır. (3. tur Y6 ile genişledi)
-_SECRET_NAMES = r"(?:password|passwd|pwd|secret|token|api[_-]?key|code_verifier|cookie|authorization)"
-_REDACTIONS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"sk-[A-Za-z0-9_\-]{8,}"), "sk-***"),                                    # LiteLLM anahtarı
-    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=\-]+"), r"\1 ***"),           # Authorization şemaları
-    (re.compile(r"eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*"), "jwt-***"),  # JWT
-    (re.compile(r"(?i)(\b[a-z][a-z0-9+.\-]*://[^:/\s@]+:)[^@\s]+@"), r"\1***@"),        # DSN parolası
+_SECRET_NAMES = (r"(?:password|passwd|pwd|secret|token|api[ _-]?key|code_verifier|cookie|authorization"
+                 r"|(?:parola|[şs]ifre)(?:m|n|s[ıi]|m[ıi]z|n[ıi]z)?)")
+# (desen, yerine yazılan, gizlenen değerin grubu)
+_REDACTIONS: list[tuple[re.Pattern[str], str, int]] = [
+    (re.compile(r"sk-[A-Za-z0-9_\-]{8,}"), "sk-***", 0),                                    # LiteLLM anahtarı
+    (re.compile(r"(?i)\b(bearer|basic)\s+([A-Za-z0-9._~+/=\-]+)"), r"\1 ***", 2),         # Authorization şemaları
+    (re.compile(r"eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*"), "jwt-***", 0),      # JWT
+    (re.compile(r"(?i)(\b[a-z][a-z0-9+.\-]*://[^:/\s@]+:)([^@\s]+)@"), r"\1***@", 2),      # DSN parolası
 ]
-# anahtar=değer / "anahtar": "değer". Ad, sır adıyla BİTMELİ (refresh_token, x-api-key) ya da tam
+# anahtar=değer / "anahtar": "değer". Ad, sır adıyla BİTMELİ (refresh_token, x-api-key, accessToken) ya da tam
 # code/state olmalı — error_code, max_tokens, request_output_tokens maskelenmez (alarmlar error_code süzer).
-_KEY_VALUE = re.compile(
-    r"(?i)(?<![\w-])((?:[\w-]*[_-])?" + _SECRET_NAMES + r"|code|state|session_state)"
-    r"(\\?\"?\s*[:=]\s*)(\\?\"[^\"\\]*\\?\"|[^\s\"&,;}]+)"
-)
+_KEY = r"(?i)(?<![\w-])([\w-]*" + _SECRET_NAMES + r"|code|state|session_state)(\\?[\"']?\s*[:=]\s*)"
+_BARE = r"[^\s\"&,;}]+"
+# Log satırı JSON'dur: tırnaklı değer kapanmıyorsa sonrası gizlenmez (alarmların okuduğu alanlar kalır)
+_KEY_VALUE = re.compile(_KEY + r"(\"(?:[^\"\\]|\\.)*\"|\\?\"[^\"\\]*\\?\"|'(?:[^'\"\\]|\\.)*'|" + _BARE + ")")
+# Saklanan metinde kapanmayan tırnak sona kadar gizlenir; liste ve nesne değeri de (KAY Ş2)
+_KEY_SPAN = re.compile(_KEY + r"(\\\"(?:\\\\\\\"|[^\"\\]|\\(?!\"))*(?:\\\"|(?=\")|\Z)|\"(?:[^\"\\]|\\.)*(?:\"|\\?\Z)"
+                       r"|'(?:[^'\\]|\\.)*(?:'|\\?\Z)|\[[^\]]*\]?|\{[^}]*\}?|" + _BARE + ")", re.DOTALL)
+_SECRET_NAME = re.compile(r"(?i)[\w\s.-]*" + _SECRET_NAMES)
 
 
 def _mask_value(m: re.Match[str]) -> str:
     value = m.group(3)
-    quoted = value.startswith(("\"", '\\"'))
-    return f"{m.group(1)}{m.group(2)}{'\"***\"' if quoted else '***'}"
+    quote = "\"" if value.startswith(("\"", '\\"')) else "'" if re.fullmatch("'.*'", value, re.DOTALL) else ""
+    return f"{m.group(1)}{m.group(2)}{quote}***{quote}"
+
+
+def is_secret_name(name: str) -> bool:
+    """Alan adı sır anlatıyor mu (`dbPassword`, `x-api-key`, `Şifre`): değeri hiçbir kayda yazılmaz."""
+    return _SECRET_NAME.fullmatch(name.strip()) is not None
+
+
+def secret_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """`redact`'in gizlediği değerlerin ham metindeki aralıkları, sıralı (KAY Ş1): başka maskenin aralıklarıyla
+    birleştirilsin diye. Kapanmamış tırnaklı değer metnin sonuna kadar sürer."""
+    spans = [m.span(group) for pattern, _, group in _REDACTIONS for m in pattern.finditer(text)]
+    return tuple(sorted([*spans, *(m.span(3) for m in _KEY_SPAN.finditer(text))]))
 
 
 # LogRecord'un kendi alanları; geri kalanı `extra=` ile gelen yapılandırılmış alanlardır
@@ -78,7 +96,7 @@ def safe_traceback(exc: BaseException) -> str:
 
 
 def redact(text: str) -> str:
-    for pattern, replacement in _REDACTIONS:
+    for pattern, replacement, _ in _REDACTIONS:
         text = pattern.sub(replacement, text)
     return _KEY_VALUE.sub(_mask_value, text)
 
