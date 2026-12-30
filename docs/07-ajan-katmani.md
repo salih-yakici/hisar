@@ -1001,10 +1001,12 @@ süresi `AgentResult.trace`'e, oradan koşu özetinin `timeline` sütununa gider
   düşer; düşenlerin sayısı son olayda (`dropped`).
 - **Yarıda kalan koşu:** durdurulan ya da hata veren koşunun o ana kadarki adımları, turları ve kullanımı da kayda
   geçer. Kesildiği anda süren araç ve alt koşu yalnız izde, başarısız olarak görünür.
+  Süresi dolan alt koşunun yarım kalan aracı da öyle.
 
 **Adımda, yalnız portal sohbetinde.** Doküman araması ve okuması bulunan dosya adı ve başlıkları `found_titles` ile verir
 (en çok 8; aracın yapılandırılmış sonucundan, `services/call_trail.py`). Tarayıcının açtığı adres bu koşunun web
-aramasından birebir geldiyse yerine "aramadan gelen sayfa" yazılır (ADR-107). API ve gömme yanıtı değişmez, modele giden
+aramasından birebir geldiyse yerine "aramadan gelen sayfa" yazılır (ADR-107). Adres listesi o koşunundur: onaydan sonra
+süren koşuda ya da sonraki iletide açılan aynı adres olduğu gibi saklanır. API ve gömme yanıtı değişmez, modele giden
 metin aynıdır. Hangi adımın sonucunun saklandığı tek listede: `conversations.contract` › `retained`.
 
 ## Araç kataloğu ve anlamsal seçim (H8, ADR-048)

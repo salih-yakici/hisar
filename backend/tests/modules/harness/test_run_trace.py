@@ -86,6 +86,7 @@ async def test_sub_task_inner_steps_carry_chained_ids_and_durations():
     out = await runner.handle(PORTAL, mcp.ask())
     (event,) = timeline(log)
     assert (event["id"], event["tool"], event["ok"]) == ("c1", "sub_task:general", True)
+    print("OLAY", event)
     (inner,) = event["steps"]
     assert (inner["id"], inner["tool"], inner["ok"]) == ("c1/w1", "mcp:Atlassian Cloud/searchJiraIssuesUsingJql", True)
     assert inner["ms"] >= 0 and "GİZLİ" not in str(log.records[-1][1].timeline)
@@ -213,6 +214,63 @@ async def test_stopped_delegate_shows_the_tool_it_was_running():
     assert (sub["id"], sub["tool"], sub["ok"]) == ("c1", "assistant:alt", False)
     assert [(s["id"], s["tool"], s["ok"]) for s in sub["steps"]] == [
         ("c1/w1", "mcp:Atlassian Cloud/searchJiraIssuesUsingJql", False)]
+
+
+class Hanging(Client):
+    """Bağlı sistem hiç yanıt vermiyor."""
+    async def call(self, caller, name, arguments, per_user=False):
+        await asyncio.Event().wait()
+
+
+READ_JIRA = "mcp:Atlassian Cloud/searchJiraIssuesUsingJql"
+
+
+@pytest.mark.parametrize("kind", ["sub_task", "delegate"])
+async def test_timed_out_sub_run_shows_the_tool_it_was_running_only_in_the_trace(kind):
+    call, name = (tool_call("sub_task", {"skill": "general", "task": "Oku"}, "c1"), "sub_task:general") \
+        if kind == "sub_task" else (tool_call("ask_assistant", {"assistant": "alt", "question": "Kaç?"}, "c1"),
+                                    "assistant:alt")
+    root = ORCH if kind == "sub_task" else Definition("medium", "Kök", (), 0.1, delegates=(Delegate("alt", "Sor"),))
+    store = Store(StoredAssistant("kok", "Kök", root, ()), StoredAssistant("alt", "Alt", mcp.WRITE_DEF, ()))
+    runner = AgentRunner(ScriptedModel(call, tool_call("jira__searchJiraIssuesUsingJql", {}, "w1"), answer("Olmadı.")),
+                         Limits(delegates_per_assistant=3, mcp_action_ttl_s=900, delegate_timeout_s=1), Search(),
+                         Library(), ConcurrencyGate(), store, {}, mcp.Dir(), Hanging(),
+                         model_context=lambda role: 16384)
+    log = logged(runner)
+    out = await runner.handle(PORTAL, mcp.ask() | {"model": "assistant:kok"})
+    (event,) = timeline(log)
+    assert (event["id"], event["tool"], event["error"]) == ("c1", name, "timeout")
+    assert [(s["id"], s["tool"], s["ok"]) for s in event["steps"]] == [("c1/w1", READ_JIRA, False)]
+    (step,) = out.body["metadata"]["steps"]                                  # dış yanıt aynı
+    assert step["tool"] == name and not step.get("steps")
+
+
+async def test_tool_cut_two_levels_down_reaches_the_root_trace():
+    """Alt asistanın alt asistanı zaman aşımına uğradı, alt asistan bitti: kesilen araç kökte de yerinde."""
+    def asks(slug):
+        return Definition("medium", "Sor", (), 0.1, delegates=(Delegate(slug, "Sor"),))
+
+    model = ScriptedModel(tool_call("ask_assistant", {"assistant": "orta", "question": "Kaç?"}, "c1"),
+                          tool_call("ask_assistant", {"assistant": "alt", "question": "Kaç?"}, "s1"),
+                          tool_call("jira__searchJiraIssuesUsingJql", {}, "w1"), answer("Okuyamadım."),
+                          answer("Olmadı."))
+
+    class Bounded(Limits):
+        async def get(self, tenant_id, limit):
+            if limit == Limit.DELEGATE_TIMEOUT_S and len(model.calls) == 2:
+                return 1                                                     # yalnız en içteki kısa
+            return await super().get(tenant_id, limit)
+
+    store = Store(StoredAssistant("kok", "Kök", asks("orta"), ()), StoredAssistant("orta", "Orta", asks("alt"), ()),
+                  StoredAssistant("alt", "Alt", mcp.WRITE_DEF, ()))
+    runner = AgentRunner(model, Bounded(delegates_per_assistant=3, mcp_action_ttl_s=900), Search(), Library(),
+                         ConcurrencyGate(), store, {}, mcp.Dir(), Hanging(), model_context=lambda role: 16384)
+    log = logged(runner)
+    await runner.handle(PORTAL, mcp.ask() | {"model": "assistant:kok"})
+    (event,) = timeline(log)
+    (inner,) = event["steps"]
+    assert (event["ok"], inner["id"], inner["error"]) == (True, "c1/s1", "timeout")
+    assert [(s["id"], s["tool"]) for s in inner["steps"]] == [("c1/s1/w1", READ_JIRA)]
 
 
 async def test_failed_run_keeps_its_steps():

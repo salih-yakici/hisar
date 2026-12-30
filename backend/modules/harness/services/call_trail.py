@@ -109,6 +109,18 @@ def carry(result: AgentResult, child: AgentResult) -> None:
         call.inner += [*child.steps, *child.unfinished]
 
 
+def with_cut(step: Step, cut: Sequence[Step]) -> Step:
+    """Adım, kesilen iç çağrılarıyla (yalnız iz olayı için): her biri kimliğindeki üst adımın altında."""
+    own = [s for s in cut if s.call_id and s.call_id.rpartition("/")[0] == step.call_id]
+    return replace(step, children=tuple(with_cut(c, cut) for c in (*step.children, *own)))
+
+
+def inside(step: Step, steps: Iterable[Step]) -> bool:
+    """`step`, verilen adımlardan birinin (iç adımlar dahil) altında kesilmiş mi."""
+    parent = (step.call_id or "").rpartition("/")[0]
+    return any(s.call_id == parent or inside(step, s.children) for s in steps)
+
+
 def without_found_page(step: Step, run: RunTrail) -> Step:
     """Tarayıcı adımı: açılan adres bu koşunun web aramasından birebir geldiyse yazılmaz (sağlayıcı koşulu, ADR-107)."""
     return replace(step, arguments={k: FROM_SEARCH if isinstance(v, str) and v in run.pages else v

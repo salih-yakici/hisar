@@ -17,7 +17,7 @@ from hisar_core.json_values import as_array, is_object
 from modules.harness.domain import run_trail
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.run_timeline import add_files, tool_event
-from modules.harness.services.call_trail import open_call
+from modules.harness.services.call_trail import inside, open_call, with_cut
 from modules.harness.services.tool_middleware import Handler, ToolRun, call_args, call_context
 from modules.harness.services.toolbox import Toolbox
 
@@ -46,14 +46,18 @@ class ToolTrace(AgentMiddleware):
                     if call.owns(steps[i]):         # paralel çağrının adımı araya girmiş olabilir
                         steps[i] = replace(steps[i], ms=ms) if steps[i].ms is None else steps[i]
                         own.append(steps[i])
-                events += [tool_event(s) for s in own]
+                # Yazılmış adımın içinde kesilen çağrı (süresi dolan alt koşu) yalnız izde, o adımın altında
+                late = [s for s in call.inner if not any(s is c for o in own for c in o.children)]
+                placed = [s for s in late if inside(s, own)]
+                run.result.unfinished += placed
+                events += [tool_event(with_cut(s, placed)) for s in own]
                 # Adımını yazamadan biten çağrı (durdurulan koşu, beklenmeyen hata) da alt adımlarıyla izde kalır
-                lost = [s for s in call.inner if not any(s is c for o in own for c in o.children)]
+                lost = [s for s in late if not inside(s, own)]
                 if not own or (cut and lost):
                     name, own_id = call.running or (
                         run.toolbox.step_name(request.tool_call["name"], call_args(request)), call.id)
-                    run.result.unfinished.append(run.sealed(Step(name, {}, False, "failed", children=tuple(lost),
-                                                                 call_id=own_id, ms=ms)))
+                    run.result.unfinished.append(run.sealed(with_cut(
+                        Step(name, {}, False, "failed", call_id=own_id, ms=ms), lost)))
                     events.append(tool_event(run.result.unfinished[-1]))
                 if call.files:
                     add_files(events[-1], call.files)
