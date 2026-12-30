@@ -251,8 +251,8 @@
   "Asistana sordu": "Asked an assistant",
   "Bulunanlar": "Found",
   "Yalnız sen görürsün. Konuşmayı silince adımlar da silinir.": "Only you can see this. Deleting the conversation also deletes its steps.",
-  "Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.": "Only you can see your chats; your organization's admins cannot.",
+  "Sohbetlerini yalnızca sen görürsün; kurum yöneticisi sorularını ve cevaplarını göremez.": "Only you can see your chats; your organization's admins can't see your questions and answers.",
   "Sohbetlerini yalnızca sen görürsün.": "Only you can see your chats.",
-  "Bir süre sonra otomatik silinir.": "They're deleted automatically after a while.",
+  "Sohbetlerin bir süre sonra otomatik silinir.": "Your chats are deleted automatically after a while.",
   "Kurumun, asistanların çalıştırdığı komutları, aramaları ve sonuçlarını maskeleyerek denetim için saklıyor; sorun ve cevabın gösterilmez. Sohbetini silsen de bu kayıt süresi dolana kadar kalır.": "Your organization keeps the commands and searches that assistants run, and their results, masked, for auditing; your question and the answer aren't shown. Even if you delete your chat, this record stays until its retention period ends."
 }

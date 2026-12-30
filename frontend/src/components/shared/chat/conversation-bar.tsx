@@ -73,7 +73,7 @@ export function ConversationBar({
           <SidePanelHeader>
             <SidePanelTitle>{t("Sohbet geçmişi")}</SidePanelTitle>
             <SidePanelDescription>
-              {privacy} {t("Bir süre sonra otomatik silinir.")}
+              {privacy} {t("Sohbetlerin bir süre sonra otomatik silinir.")}
             </SidePanelDescription>
           </SidePanelHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-4">

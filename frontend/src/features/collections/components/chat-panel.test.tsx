@@ -61,7 +61,8 @@ describe("Koleksiyon sohbeti › Yeni sohbet ve saklama notu (SBN)", () => {
 describe("Koleksiyon sohbeti › koşu ayrıntısı kaydı açıkken (KAY)", () => {
   const RECORDED =
     "Kurumun, asistanların çalıştırdığı komutları, aramaları ve sonuçlarını maskeleyerek denetim için saklıyor; sorun ve cevabın gösterilmez. Sohbetini silsen de bu kayıt süresi dolana kadar kalır."
-  const PRIVATE = "Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez. Bir süre sonra otomatik silinir."
+  const PRIVATE =
+    "Sohbetlerini yalnızca sen görürsün; kurum yöneticisi sorularını ve cevaplarını göremez. Sohbetlerin bir süre sonra otomatik silinir."
   const open = async (run_detail: boolean) => {
     stubApi({ "/conversations": [] })
     const client = newClient()
@@ -77,11 +78,11 @@ describe("Koleksiyon sohbeti › koşu ayrıntısı kaydı açıkken (KAY)", () 
     await userEvent.keyboard("{Escape}")
     await userEvent.click(screen.getByRole("button", { name: "Geçmiş" }))
     expect(await screen.findByRole("dialog", { name: "Sohbet geçmişi" })).toHaveAccessibleDescription(
-      `Sohbetlerini yalnızca sen görürsün. ${RECORDED} Bir süre sonra otomatik silinir.`
+      `Sohbetlerini yalnızca sen görürsün. ${RECORDED} Sohbetlerin bir süre sonra otomatik silinir.`
     )
   })
 
-  it("kapalıyken not yok, geçmiş paneli eski cümleyle", async () => {
+  it("kapalıyken not yok, geçmiş paneli yöneticinin soru ve cevabı göremediğini yazar", async () => {
     await open(false)
     expect(screen.queryByRole("button", { name: "Verilerin nasıl saklanır" })).toBeNull()
     await userEvent.click(screen.getByRole("button", { name: "Geçmiş" }))

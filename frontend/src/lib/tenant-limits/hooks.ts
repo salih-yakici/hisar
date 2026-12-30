@@ -54,7 +54,7 @@ export function useHistoryPrivacy(): string {
   const recorded = useRunDetailNotice()
   return recorded
     ? `${t("Sohbetlerini yalnızca sen görürsün.")} ${recorded}`
-    : t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.")
+    : t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi sorularını ve cevaplarını göremez.")
 }
 
 /** Kurumun genel asistana verdiği ad ve simge (IKK). Ad verilmemişse (ya da kurum yüklenmeden) `given` yok, `name`

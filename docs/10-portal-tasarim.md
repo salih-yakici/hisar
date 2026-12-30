@@ -766,9 +766,10 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   görüşmede ve bitince de durur. Aynı saklama bilgisi yazma alanının altındaki "i" simgesinin penceresinde de var. Ayarlar'daki anahtarı kapatmak yeni görüşmeleri engeller; o anda açık
   görüşme kurumun görüşme süresi dolana kadar sürer.
 - **Geçmişin gizlilik cümlesi:** geçmiş çekmecesinde ve konuşma çubuğunun panelinde "Sohbetlerini yalnızca sen görürsün;
-  kurum yöneticisi de göremez." Koşu ayrıntısı kaydı açıkken "Sohbetlerini yalnızca sen görürsün." ve ardından saklama
+  kurum yöneticisi sorularını ve cevaplarını göremez." Koşu ayrıntısı kaydı açıkken "Sohbetlerini yalnızca sen görürsün." ve ardından saklama
   notunun cümlesi (KAY, `useHistoryPrivacy`): komut, arama ve sonuçları maskelenerek saklanır, soru ve cevap gösterilmez,
-  sohbet silinse de kayıt süresi dolana kadar kalır.
+  sohbet silinse de kayıt süresi dolana kadar kalır. Konuşma çubuğunun paneli iki durumda da "Sohbetlerin bir süre sonra
+  otomatik silinir." ile biter.
 - **Verilerin nasıl saklanır (SBN, GDS):** Sohbet ekranında ve proje sayfasında yazma kutusunun altındaki satırın
   sağında yalnız "i" simgesi (erişilebilir adı ve ipucu "Verilerin nasıl saklanır"; asistan hedefinde ve düşünme
   seçicisi yokken de). Dene'de ve koleksiyon sohbetinde "i" simgesi ve görünür "Verilerin nasıl saklanır" etiketli düğme.
