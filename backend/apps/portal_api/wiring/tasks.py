@@ -26,6 +26,7 @@ from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers
 from modules.harness.domain.task_limits import TOOL_GROUPS, USAGE_GROUPS, WEB_GROUPS, WEB_PLATFORM
 from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.harness.services.action_approvals import ActionApprovalsService
+from modules.harness.services.run_detail_settings import RunDetailSettingsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.harness.services.task_fire import TaskFire
 from modules.harness.services.task_limits import TaskLimitsService
@@ -83,6 +84,11 @@ def get_tool_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsServ
 def get_web_search_settings(scope: PgTenantScope = Depends(get_scope)) -> WebSearchSettingsService:
     """Kurumun web araması ayarı (WA, ADR-107): aynı mekanizma, kendi kısıtları; aylık sınır yalnızca görünür."""
     return WebSearchSettingsService(TaskLimitsService(scope, WEB_GROUPS, WEB_PLATFORM, count_autonomous=False))
+
+
+def get_run_detail_settings(scope: PgTenantScope = Depends(get_scope)) -> RunDetailSettingsService:
+    """Kurumun koşu ayrıntısı ayarı (KAY, ADR-112); kurulum anahtarı kapalıyken açılamaz."""
+    return RunDetailSettingsService(scope, installed=get_portal_settings().run_detail_enabled)
 
 
 def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLimiter = Depends(get_rate_limiter),

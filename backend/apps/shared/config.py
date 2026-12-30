@@ -119,6 +119,7 @@ class PortalSettings(CoreSettings):
     sandbox_enabled: bool = True
     browser_enabled: bool = False             # web tarayıcısı (TA, ADR-078); portalda sihirbaz anahtarı
     web_search_enabled: bool = False          # web araması (WA, ADR-107); portalda sihirbaz anahtarı
+    run_detail_enabled: bool = False          # koşu ayrıntısı kaydı (KAY, ADR-112); kurum ayrıca açar
     # Akışlı uçlarda istek gövdesi üst sınırı (Traefik buffering yanıtı da tamponladığı için uygulamada)
     stream_max_body_bytes: int = 10_485_760
 

@@ -162,6 +162,7 @@ def get_features() -> dict[str, bool]:
     semantic_guard = catalog(s.models_file, s.model_backend).has("guard")
     return {"chat_streaming": s.chat_streaming, "code_exec": s.sandbox_enabled, "semantic_guard": semantic_guard,
             "browser": s.sandbox_enabled and s.browser_enabled, "web_search": s.web_search_enabled,
+            "run_detail": s.run_detail_enabled,
             "presentations": s.presentations_enabled and bool(s.docgen_service_token)}
 
 

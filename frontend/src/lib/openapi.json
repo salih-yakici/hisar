@@ -8084,6 +8084,17 @@
             ],
             "title": "Presentations"
           },
+          "run_detail": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Detail"
+          },
           "semantic_guard": {
             "default": false,
             "title": "Semantic Guard",
@@ -13927,6 +13938,68 @@
         "title": "RunDetailOut",
         "type": "object"
       },
+      "RunDetailSettingsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "retention_days": {
+            "maximum": 90.0,
+            "minimum": 7.0,
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "allowed",
+          "retention_days"
+        ],
+        "title": "RunDetailSettingsIn",
+        "type": "object"
+      },
+      "RunDetailSettingsOut": {
+        "description": "Kurumun koşu ayrıntısı ayarı (KAY, ADR-112). Kurulumda açık olup olmadığı `/auth/me` `features.run_detail`.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          },
+          "retention_max": {
+            "title": "Retention Max",
+            "type": "integer"
+          },
+          "retention_min": {
+            "title": "Retention Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "allowed",
+          "retention_days",
+          "retention_min",
+          "retention_max"
+        ],
+        "title": "RunDetailSettingsOut",
+        "type": "object"
+      },
       "RunEventOut": {
         "description": "Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model, arama ön kontrolü (yönlendirici\nkararı), yazma onayı ya da araç sınırı. Girdi / çıktı ve dosya adı yok.",
         "properties": {
@@ -17643,6 +17716,11 @@
           "question_insights": {
             "default": false,
             "title": "Question Insights",
+            "type": "boolean"
+          },
+          "run_detail": {
+            "default": false,
+            "title": "Run Detail",
             "type": "boolean"
           },
           "setup_state": {
@@ -28863,6 +28941,61 @@
           }
         },
         "summary": "Grant"
+      }
+    },
+    "/settings/run-detail": {
+      "get": {
+        "operationId": "run_detail_settings_settings_run_detail_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Detail Settings"
+      },
+      "put": {
+        "description": "Kaydı açar / kapatır ve saklama süresini değiştirir; sonraki koşulardan geçerli.",
+        "operationId": "set_run_detail_settings_run_detail_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunDetailSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Run Detail"
       }
     },
     "/signup": {

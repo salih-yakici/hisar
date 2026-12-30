@@ -3,11 +3,12 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from apps.portal_api.api.conversations.schemas import ChatFileOut, ChatSourceOut, StepFieldsOut
 from apps.portal_api.api.schemas import OutModel
 from modules.harness.contract import AgentRunStatus, DeliveryStatus, WebhookStatus
+from modules.harness.services.run_detail_settings import RETENTION_MAX, RETENTION_MIN
 from modules.inference.contract import ReasoningEffort
 
 
@@ -226,6 +227,21 @@ class WebSearchSettingsOut(OutModel):
 
 class WebSearchSettingsIn(BaseModel):
     allowed: bool
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class RunDetailSettingsOut(OutModel):
+    """Kurumun koşu ayrıntısı ayarı (KAY, ADR-112). Kurulumda açık olup olmadığı `/auth/me` `features.run_detail`."""
+    allowed: bool
+    retention_days: int
+    retention_min: int
+    retention_max: int
+
+
+class RunDetailSettingsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    allowed: bool
+    retention_days: int = Field(ge=RETENTION_MIN, le=RETENTION_MAX)
     reason: str | None = Field(default=None, max_length=300)
 
 

@@ -22,11 +22,13 @@ class TenantView:
     general_assistant_name: str | None = None         # boş: "Genel asistan"
     general_assistant_avatar: str | None = None
     logo: str | None = None                           # logonun sürümü; boş: logo yok
+    run_detail: bool = False             # KAY (ADR-112): koşu ayrıntısı kaydediliyor; sohbette çalışana not
 
 
 class TenantService:
-    def __init__(self, scope: PlatformScope) -> None:
-        self._scope = scope
+    def __init__(self, scope: PlatformScope, *, run_detail_installed: bool = False) -> None:
+        """`run_detail_installed`: kurulum anahtarı (`RUN_DETAIL_ENABLED`, KAY); kapalıyken kurum açsa da kayıt yok."""
+        self._scope, self._run_detail_installed = scope, run_detail_installed
 
     async def me(self, principal: Principal) -> TenantView:
         async with self._scope(principal.tenant_id) as uow:
@@ -38,7 +40,8 @@ class TenantService:
             logo = await uow.tenant_logo.version()
         assert tenant is not None  # AccessService etkin kiracıyı zaten doğruladı
         return TenantView(tenant, limits, questions, general.enabled, timezone, general.setup_state,
-                          general.name, general.avatar, logo)
+                          general.name, general.avatar, logo,
+                          run_detail=self._run_detail_installed and limits[Limit.RUN_DETAIL_ALLOWED] == 1)
 
     async def set_timezone(self, principal: Principal, raw: str | None) -> str:
         """Kurumun saat dilimi (DZ3 A5); boş → kurulum varsayılanı. Değişince denetim kaydı ve olay: görevlerin cron

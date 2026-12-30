@@ -195,7 +195,7 @@ def get_access_service(scope: PgTenantScope = Depends(get_scope)) -> AccessServi
 
 
 def get_tenant_service(scope: PgTenantScope = Depends(get_scope)) -> TenantService:
-    return TenantService(scope)
+    return TenantService(scope, run_detail_installed=get_portal_settings().run_detail_enabled)
 
 
 def get_tenant_logo_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> TenantLogoService:

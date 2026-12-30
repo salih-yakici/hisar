@@ -2990,6 +2990,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/run-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Detail Settings */
+        get: operations["run_detail_settings_settings_run_detail_get"];
+        /**
+         * Set Run Detail
+         * @description Kaydı açar / kapatır ve saklama süresini değiştirir; sonraki koşulardan geçerli.
+         */
+        put: operations["set_run_detail_settings_run_detail_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/signup": {
         parameters: {
             query?: never;
@@ -8139,6 +8160,8 @@ export interface components {
             code_exec: boolean;
             /** Presentations */
             presentations?: boolean | null;
+            /** Run Detail */
+            run_detail?: boolean | null;
             /**
              * Semantic Guard
              * @default false
@@ -10296,6 +10319,29 @@ export interface components {
             /** Turns */
             turns: number;
         };
+        /** RunDetailSettingsIn */
+        RunDetailSettingsIn: {
+            /** Allowed */
+            allowed: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Retention Days */
+            retention_days: number;
+        };
+        /**
+         * RunDetailSettingsOut
+         * @description Kurumun koşu ayrıntısı ayarı (KAY, ADR-112). Kurulumda açık olup olmadığı `/auth/me` `features.run_detail`.
+         */
+        RunDetailSettingsOut: {
+            /** Allowed */
+            allowed: boolean;
+            /** Retention Days */
+            retention_days: number;
+            /** Retention Max */
+            retention_max: number;
+            /** Retention Min */
+            retention_min: number;
+        };
         /**
          * RunEventOut
          * @description Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model, arama ön kontrolü (yönlendirici
@@ -11718,6 +11764,11 @@ export interface components {
              * @default false
              */
             question_insights: boolean;
+            /**
+             * Run Detail
+             * @default false
+             */
+            run_detail: boolean;
             setup_state?: components["schemas"]["GeneralSetupState"] | null;
             /** Slug */
             slug: string;
@@ -18952,6 +19003,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_detail_settings_settings_run_detail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetailSettingsOut"];
+                };
+            };
+        };
+    };
+    set_run_detail_settings_run_detail_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunDetailSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetailSettingsOut"];
                 };
             };
             /** @description Validation Error */

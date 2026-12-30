@@ -1615,6 +1615,21 @@ PUT /tenants/me/web-search {allowed, reason?}   (harness.tasks.limits; varsayıl
   `audit_log`'da, gerekçe isteğe bağlı. `monthly_limit` = `web_searches_per_month` (operatörün; 0 = sınırsız).
   Kurulumda açık olup olmadığı `/auth/me` › `features.web_search`. Yeni hata kodu yok (izinsiz değişiklik `forbidden`).
 
+```
+GET /settings/run-detail                                          (analytics.run_detail.settings; varsayılan owner)
+  → {allowed, retention_days, retention_min, retention_max}
+PUT /settings/run-detail {allowed, retention_days, reason?}       (aynı izin) → aynı gövde
+```
+
+- Kurumun koşu ayrıntısı ayarı (KAY, ADR-112): `allowed` = `run_detail_allowed` (varsayılan kapalı), `retention_days` =
+  `run_detail_retention_days` (7–90 gün, varsayılan 30). İkisi de kurumun kararı, operatör değiştiremez. Değişen her
+  değer "kurum:" izli `limit.changed` olarak `audit_log`'da; sonraki koşulardan geçerli. Kapatınca yeni kayıt yok, var
+  olanlar süresinde silinir.
+- Kurulum anahtarı `RUN_DETAIL_ENABLED` (varsayılan kapalı; `/auth/me` › `features.run_detail`) kapalıyken açma isteği
+  `run_detail_disabled` (409); kapatmak ve süreyi değiştirmek serbest.
+- Bu izin koşunun içeriğini göstermez: içerik `analytics.run_detail.view` ister (o da `analytics.view`'u kapsar).
+- `GET /tenants/me` › `run_detail`: kurulum ve kurum birlikte açık mı (sohbette çalışana bilgi notu; herkes görür).
+
 ### Asistan arşivi (AR, ADR-074)
 
 ```
@@ -2070,6 +2085,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `task_assistant_unpublished` | 409 | Görev yalnızca yayındaki asistanla çalışır |
 | `task_autonomy_gate` | 409 | Kademe 3 isteği: kapının bir şartı tutmuyor (kural, ölçüm, araç sorusu ya da kullanıcı kimliği; ayrıntı mesajda) |
 | `task_result_email_disabled` | 409 | Görev sonucunu e-postayla gönderme kurumda kapalı (`task_result_email` = 0; Görev ayarları, kurum sahibi açar; TB3) |
+| `run_detail_disabled` | 409 | Koşu ayrıntısı kaydı bu kurulumda kapalı (`RUN_DETAIL_ENABLED`); kurum açamaz (KAY) |
 | `task_autonomy_request` | 409 | Kademe 3 (kurala uyan yazma onaysız) formdan seçilmez; yalnızca dört gözlü istekle açılır (OT O3) |
 | `task_trigger_rejected` | 401 | Görev olay tetiği reddedildi (imza yok / geçersiz / eski, gizli adres yanlış ya da tetik kapalı; ayrım dışarı söylenmez, OT O2) |
 | `assistant_archived` | 409 | Asistan arşivde (AR): hiçbir kanalda çalışmaz; konuşmaları okunur |

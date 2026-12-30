@@ -182,6 +182,9 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /settings/roles/{key}/assignments": (Perm.ROLES_VIEW,),
     "DELETE /settings/roles/{key}/users/{user_id}": (Perm.USERS_MANAGE,),
     "PUT /settings/roles/{key}/users/{user_id}": (Perm.USERS_MANAGE,),
+    # KAY (ADR-112): koşu ayrıntısı ayarı; bu izin içeriği göstermez (o `analytics.run_detail.view`)
+    "GET /settings/run-detail": (Perm.RUN_DETAIL_SETTINGS,),
+    "PUT /settings/run-detail": (Perm.RUN_DETAIL_SETTINGS,),
     # /status
     "GET /status": MEMBER,
     # /tasks

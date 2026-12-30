@@ -22,7 +22,8 @@ AUDITOR_VIEWS: tuple[Perm, ...] = (
     Perm.ASSISTANTS_VIEW, Perm.SKILLS_VIEW, Perm.COLLECTIONS_VIEW, Perm.CONNECTIONS_VIEW, Perm.INSIGHTS_VIEW,
     Perm.EVALUATION_VIEW, Perm.WEBHOOKS_VIEW, Perm.ANALYTICS_VIEW, Perm.VOICE_CALLS_VIEW, Perm.MARKETPLACE_VIEW,
     Perm.SANDBOX_DOMAINS_VIEW)
-AUDITOR_EXCLUDED: frozenset[Perm] = frozenset()       # bilerek dışarıda bırakılan `.view` izinleri (bugün yok)
+# Bilerek dışarıda: koşu ayrıntısı (KAY, ADR-112) erişilemeyen bağlantı ve koleksiyonların içeriğini de gösterir
+AUDITOR_EXCLUDED: frozenset[Perm] = frozenset({Perm.RUN_DETAIL_VIEW})
 
 _SPEC: tuple[tuple[str, str, str, tuple[Perm, ...]], ...] = (
     ("asistan-tasarimcisi", "Asistan tasarımcısı",

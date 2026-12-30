@@ -43,7 +43,8 @@ def test_system_role_defaults_match_todays_behaviour():
     assert owner_only == {Perm.USERS_OWNER, Perm.SSO_MANAGE, Perm.ASSISTANTS_DELETE, Perm.INSIGHTS_MANAGE,
                           Perm.TASK_FULL_AUTONOMY, Perm.TASK_LIMITS, Perm.ROLES_MANAGE,      # YT2 K3: rol tanımı sahipte
                           Perm.COLLECTIONS_DELETE,                                          # YT3 K12 b
-                          Perm.GUARDRAILS_FLOOR}                                            # KS: kurum tabanı sahipte
+                          Perm.GUARDRAILS_FLOOR,                                            # KS: kurum tabanı sahipte
+                          Perm.RUN_DETAIL_VIEW, Perm.RUN_DETAIL_SETTINGS}                   # KAY: koşu ayrıntısı
     assert permissions_for_role("owner") == frozenset(p.value for p in Perm)
 
 
@@ -82,6 +83,13 @@ def test_manage_implies_view():
     for perm, implied in IMPLIES.items():
         for other in implied:
             assert set(CATALOG[perm].roles) <= set(CATALOG[other].roles), (perm, other)
+
+
+def test_run_detail_settings_does_not_open_the_content():
+    """KAY: ayar izni içeriği göstermez; içerik izni analitiği kapsar. İkisi de başta yalnız sahipte."""
+    assert expand({Perm.RUN_DETAIL_SETTINGS.value}) == {Perm.RUN_DETAIL_SETTINGS.value}
+    assert expand({Perm.RUN_DETAIL_VIEW.value}) == {Perm.RUN_DETAIL_VIEW.value, Perm.ANALYTICS_VIEW.value}
+    assert CATALOG[Perm.RUN_DETAIL_VIEW].roles == CATALOG[Perm.RUN_DETAIL_SETTINGS].roles == ("owner",)
 
 
 def test_expand_closes_over_implies_and_ignores_unknown():

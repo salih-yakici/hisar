@@ -47,6 +47,7 @@ class FeaturesOut(OutModel):
     # Sunum motoru (SM, ADR-108): PRESENTATIONS_ENABLED + docgen-service belirteci. İsteğe bağlı alan (web_search
     # emsali): mevcut ön yüz test verisi alanı taşımaz, yokluk kapalı demektir
     presentations: bool | None = None
+    run_detail: bool | None = None  # koşu ayrıntısı kaydı (KAY, ADR-112): RUN_DETAIL_ENABLED; kurum ayarı ayrıca
 
 
 class MeOut(OutModel):
@@ -85,6 +86,7 @@ class TenantMeOut(TenantOut):
     limits: TenantLimitsOut
     question_insights: bool = False   # soru konuları açık (ADR-033): sohbette çalışana bilgi notu
     general_assistant: bool = True    # genel asistan açık (ADR-037): Sohbet ekranında seçilebilir
+    run_detail: bool = False          # koşu ayrıntısı kaydediliyor (KAY): kurulum ve kurum açık; sohbette bilgi notu
     timezone: str = Field(description="Kurumun saat dilimi (IANA); ayarlanmamışsa kurulum varsayılanı (DZ3 A5)")
     setup_state: GeneralSetupState | None = None      # kurumun ilk kurulumu (IKK); yalnızca bu yanıtta
     general_assistant_name: str | None = None         # kurumun verdiği ad; boş → "Genel asistan"

@@ -83,6 +83,8 @@ class Perm(StrEnum):
     # analitik (görünümler)
     ANALYTICS_VIEW = "analytics.view"
     VALUE_MANAGE = "analytics.value.manage"
+    RUN_DETAIL_VIEW = "analytics.run_detail.view"
+    RUN_DETAIL_SETTINGS = "analytics.run_detail.settings"      # `view`'u kapsamaz: ayarı açan içeriği görmez (KAY)
     # voice
     VOICE_USE = "voice.use"
     VOICE_CALLS_VIEW = "voice.calls.view"
@@ -165,6 +167,9 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.FILES_VIEW_ALL: PermInfo("Başkasının ürettiği dosyaları gör", _A),
     Perm.ANALYTICS_VIEW: PermInfo("Analitik, kullanım, sağlık ve koşu izini kişi adlarıyla gör", _A),
     Perm.VALUE_MANAGE: PermInfo("Değer raporunun dakika değerlerini düzenle", _A),
+    Perm.RUN_DETAIL_VIEW: PermInfo("Koşu ayrıntısını görür (erişemediği bağlantı ve koleksiyonların içeriği dahil)",
+                                   _O),
+    Perm.RUN_DETAIL_SETTINGS: PermInfo("Koşu ayrıntısı kaydını açar, saklama süresini değiştirir", _O),
     Perm.VOICE_USE: PermInfo("Ses özelliklerini kullan: konuşma, deşifre, toplu iş, sesli ajan", _M),
     Perm.VOICE_CALLS_VIEW: PermInfo("Sesli görüşmeleri ve analizlerini gör", _A),
     Perm.VOICE_LEXICON_MANAGE: PermInfo("Kurum telaffuz sözlüğünü yönet", _A),
@@ -201,6 +206,7 @@ IMPLIES: dict[Perm, tuple[Perm, ...]] = {
     Perm.INSIGHTS_MANAGE: (Perm.INSIGHTS_VIEW,),
     Perm.EVALUATION_MANAGE: (Perm.EVALUATION_VIEW,),
     Perm.WEBHOOKS_MANAGE: (Perm.WEBHOOKS_VIEW,),
+    Perm.RUN_DETAIL_VIEW: (Perm.ANALYTICS_VIEW,),
     Perm.TASK_FULL_AUTONOMY: (Perm.TASK_AUTONOMY,),
     Perm.MARKETPLACE_MANAGE: (Perm.MARKETPLACE_VIEW,),
     Perm.SANDBOX_DOMAINS_MANAGE: (Perm.SANDBOX_DOMAINS_VIEW,),
