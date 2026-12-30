@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next"
 import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
 import type { ChatActivity } from "@/components/shared/chat/conversation-types"
-import { stepLabel } from "@/components/shared/chat/steps"
+import { stepLabel } from "@/components/shared/chat/step-labels"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { WorkPanel } from "@/components/shared/playground/work-panel"

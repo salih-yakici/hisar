@@ -17,8 +17,8 @@ import type { LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { CodeBlock } from "@/components/shared/code-block"
 import type { ChatActivity } from "@/components/shared/chat/conversation-types"
-import { failureLabel, stepLabel } from "@/components/shared/chat/steps"
-import type { DocumentNames } from "@/components/shared/chat/steps"
+import { failureLabel, stepLabel } from "@/components/shared/chat/step-labels"
+import type { DocumentNames } from "@/components/shared/chat/step-labels"
 import {
   argumentsText,
   clock,

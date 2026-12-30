@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { ChatStepRef } from "@/lib/chat/types"
 import { planItems } from "./plan-card"
-import { stepLabel } from "./steps"
+import { stepLabel } from "./step-labels"
 
 const read = (args: Record<string, unknown>) => ({ tool: "get_document", ok: true, arguments: args }) as ChatStepRef
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { stepLabel } from "@/components/shared/chat/steps"
+import { stepLabel } from "@/components/shared/chat/step-labels"
 import { setLanguage } from "@/lib/i18n"
 import { TOOL_LABELS } from "./tool-labels.fixture"
 import { fieldLabel, setToolLabels, splitTool, toolText } from "./tool-labels"
