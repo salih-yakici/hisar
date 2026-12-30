@@ -69,13 +69,20 @@ export function rejectTotal(text: string, index: number, files: readonly SkillFi
   return others + bytesOf(text) > limits.skill_total_max_bytes ? tooLarge(limits) : null
 }
 
-/** UTF-8 metin; başka kodlama, ikili içerik ya da okunamayan dosya null. BOM atılır. */
-export async function readText(file: File): Promise<string | null> {
+/** UTF-8 metin, BOM atılır. Neden döner: dosya okunamadı (silinmiş, izin yok) ya da metin değil (kodlama, ikili). */
+export async function readText(file: File): Promise<{ text: string } | { reason: string }> {
+  let bytes: ArrayBuffer
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer())
-    return text.includes("\0") ? null : text
+    bytes = await file.arrayBuffer()
   } catch {
-    return null
+    return { reason: translate(k("Dosya okunamadı. Yeniden seçip dene.")) }
+  }
+  const notText = { reason: translate(k("metin olarak okunamadı. UTF-8 olarak kaydedip yeniden seç.")) }
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+    return text.includes("\0") ? notText : { text }
+  } catch {
+    return notText
   }
 }
 

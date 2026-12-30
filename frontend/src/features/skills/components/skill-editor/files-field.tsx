@@ -131,9 +131,9 @@ export function FilesField({ form }: { form: Form }) {
               form={form}
               index={i}
               file={files[i] ?? field}
-              replaced={isReplaced((files[i] ?? field).path)}
+              replaced={isReplaced(field.id)}
               disabled={disabled}
-              onReplace={(file) => void take([file], (files[i] ?? field).path.trim())}
+              onReplace={(file) => void take([file], field.id)}
               onRemove={() => {
                 rows.remove(i)
                 pickRef.current?.focus()

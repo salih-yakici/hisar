@@ -111,6 +111,55 @@ describe("skill ek dosyaları", () => {
     await waitFor(() => expect(screen.queryByText(/Yeni içerikle değişti/)).toBeNull())
   })
 
+  it("aynı yolu taşıyan iki satırda Değiştir yalnız kendi satırını değiştirir; not da onda", async () => {
+    await open({ "references/a.md": "A", "references/b.md": "B" })
+    const second = screen.getAllByLabelText("Dosya yolu")[1]
+    await userEvent.clear(second)
+    await userEvent.type(second, "references/a.md")
+    for (const button of screen.getAllByRole("button", { name: "references/a.md: İçerik" }))
+      await userEvent.click(button)
+    pick([file("yeni.md", "YENI")], 2)
+    const note = await screen.findByText(/Yeni içerikle değişti/)
+    expect(screen.getAllByLabelText("references/a.md içeriği").map((e) => (e as HTMLTextAreaElement).value)).toEqual([
+      "A",
+      "YENI",
+    ])
+    expect(note.closest("li")).toContainElement(second)
+  })
+
+  it("okunurken satırlar değişirse: kayan satır bulunur, kalkan satırdan vazgeçilir", async () => {
+    await open({ "references/a.md": "A", "references/b.md": "B", "references/c.md": "C" })
+    const slow = file("yeni.md")
+    let done: (bytes: ArrayBuffer) => void = () => {}
+    vi.spyOn(slow, "arrayBuffer").mockReturnValue(new Promise((resolve) => (done = resolve)))
+    const finish = () => done(new TextEncoder().encode("YENI").buffer)
+    pick([slow], 2)
+    await userEvent.click(screen.getByRole("button", { name: "references/a.md: kaldır" }))
+    finish()
+    expect((await screen.findByText(/Yeni içerikle değişti/)).closest("li")).toContainElement(
+      screen.getAllByLabelText("Dosya yolu")[0]
+    )
+    await userEvent.click(screen.getByRole("button", { name: "references/b.md: İçerik" }))
+    expect(screen.getByLabelText("references/b.md içeriği")).toHaveValue("YENI")
+
+    pick([slow], 1)
+    await userEvent.click(screen.getByRole("button", { name: "references/b.md: kaldır" }))
+    finish()
+    pick([file("resim.png")]) // sonraki işin iletisi: önceki okuma da bitti
+    expect(await screen.findByRole("alert")).toHaveTextContent("resim.png")
+    expect(paths()).toEqual(["references/c.md"])
+    expect(screen.queryByText(/Yeni içerikle değişti/)).toBeNull()
+  })
+
+  it("dosya okunamazsa kodlama hatasından ayrı ileti", async () => {
+    await open()
+    const gone = file("gitti.md")
+    vi.spyOn(gone, "arrayBuffer").mockRejectedValue(new DOMException("x", "NotReadableError"))
+    pick([gone])
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^gitti\.md: Dosya okunamadı\. Yeniden seçip dene\.$/)
+    expect(paths()).toEqual([])
+  })
+
   it("kısıt kurumdan: sayı dolunca yeni dosya reddedilir, boş dosya pasif, aynı ad yine değişir", async () => {
     await open({ "references/a.md": "", "references/b.md": "" }, { skill_files_max: 2 })
     expect(await screen.findByText(/^2 \/ 2 dosya/)).toBeInTheDocument()

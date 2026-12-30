@@ -79,15 +79,16 @@ describe("boyut ve okuma", () => {
     })
   })
 
-  it("UTF-8 metni BOM'suz okur; windows-1254, NUL, resim ve okunamayan dosya null", async () => {
+  it("UTF-8 metni BOM'suz okur; windows-1254, NUL ve resim kodlama hatası, okunamayan dosya ayrı", async () => {
+    const encoding = { reason: "metin olarak okunamadı. UTF-8 olarak kaydedip yeniden seç." }
     const bytes = (...b: number[]) => new File([new Uint8Array(b)], "a.txt")
-    expect(await readText(bytes(0xef, 0xbb, 0xbf, 0x61))).toBe("a")
-    expect(await readText(bytes(0x61, 0xfe, 0xfd))).toBeNull() // windows-1254 "aşı"
-    expect(await readText(bytes(0x61, 0x00))).toBeNull()
-    expect(await readText(bytes(0x89, 0x50, 0x4e, 0x47))).toBeNull()
+    expect(await readText(bytes(0xef, 0xbb, 0xbf, 0x61))).toEqual({ text: "a" })
+    expect(await readText(bytes(0x61, 0xfe, 0xfd))).toEqual(encoding) // windows-1254 "aşı"
+    expect(await readText(bytes(0x61, 0x00))).toEqual(encoding)
+    expect(await readText(bytes(0x89, 0x50, 0x4e, 0x47))).toEqual(encoding)
     const gone = new File([], "a.md")
     vi.spyOn(gone, "arrayBuffer").mockRejectedValue(new Error("NotReadableError"))
-    expect(await readText(gone)).toBeNull()
+    expect(await readText(gone)).toEqual({ reason: "Dosya okunamadı. Yeniden seçip dene." })
   })
 })
 

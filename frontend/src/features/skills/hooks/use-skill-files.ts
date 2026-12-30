@@ -1,8 +1,7 @@
 /** Seçilen ya da bırakılan dosyaları skill formuna ekler (DYS): uygun olan girer, ötekiler adı ve nedeniyle döner. */
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { UseFieldArrayReturn, UseFormReturn } from "react-hook-form"
 
-import { k, translate } from "@/lib/i18n"
 import type { TenantLimits } from "@/lib/tenant-limits/defaults"
 import { freePath, pathFor, placeFile, readText, rejectTotal, rejectUnread } from "../files"
 import type { SkillValues } from "../schemas"
@@ -13,41 +12,45 @@ export function useSkillFiles(
   limits: TenantLimits
 ) {
   const [rejected, setRejected] = useState<{ name: string; reason: string }[]>([])
+  /** İçeriği değişen satırların kimliği (`field.id`); aynı yolu iki satır taşıyabilir. */
   const [replaced, setReplaced] = useState<readonly string[]>([])
+  // Dosya okunurken satırlar değişebilir: kimlik, okuma bitince güncel listede aranır
+  const fields = useRef(rows.fields)
+  useEffect(() => {
+    fields.current = rows.fields
+  }, [rows.fields])
   const { isDirty, isSubmitted } = form.formState
   // Kaydedilen içerik artık "yeni" değil
   if (!isDirty && replaced.length > 0) setReplaced([])
 
   const current = () => form.getValues("files")
   const taken = () => new Set(current().map((f) => f.path.trim()))
-  const append = (path: string, text: string, shouldFocus: boolean) => {
-    setReplaced((paths) => paths.filter((p) => p !== path))
-    rows.append({ path, text }, { shouldFocus })
-  }
-  /** `target`: Değiştir düğmesinin satırı; yolu korunur. */
+  /** `target`: Değiştir düğmesinin satır kimliği; satırın yolu korunur. */
   const add = async (file: File, batch: Set<string>, target?: string): Promise<string | null> => {
     const unread = rejectUnread(file, limits)
     if (unread) return unread
     const place = () => {
-      const path = target ?? pathFor(file.name, new Set([...taken(), ...batch]))
+      if (target !== undefined) return { index: fields.current.findIndex((f) => f.id === target) }
+      const path = pathFor(file.name, new Set([...taken(), ...batch]))
       return { path, ...placeFile(path, current(), limits, batch) }
     }
     const before = place()
     if ("reason" in before) return before.reason
-    const text = await readText(file)
-    if (text === null) return translate(k("metin olarak okunamadı. UTF-8 olarak kaydedip yeniden seç."))
+    const read = await readText(file)
+    if ("reason" in read) return read.reason
+    const { text } = read
     // Okunurken form değişmiş olabilir: yer yeniden bulunur
     const at = place()
     if ("reason" in at) return at.reason
-    if (target !== undefined && at.index < 0) return null
+    if (!("path" in at) && at.index < 0) return null // satır kaldırıldı
     const large = rejectTotal(text, at.index, current(), limits)
     if (large) return large
-    batch.add(at.path)
-    if (at.index < 0) append(at.path, text, false)
+    if ("path" in at) batch.add(at.path)
+    if ("path" in at && at.index < 0) rows.append({ path: at.path, text }, { shouldFocus: false })
     else {
       form.setValue(`files.${at.index}.text`, text, { shouldDirty: true })
       if (isSubmitted) void form.trigger("files") // toplam boyut hatası da yenilenir
-      setReplaced((paths) => [...paths, at.path])
+      setReplaced((ids) => [...ids, fields.current[at.index].id])
     }
     return null
   }
@@ -62,8 +65,8 @@ export function useSkillFiles(
   }
   return {
     rejected,
-    isReplaced: (path: string) => replaced.includes(path.trim()),
+    isReplaced: (id: string) => replaced.includes(id),
     take,
-    addBlank: () => append(freePath("references", ".md", taken()), "", true),
+    addBlank: () => rows.append({ path: freePath("references", ".md", taken()), text: "" }),
   }
 }

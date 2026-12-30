@@ -49,6 +49,7 @@
   "toplam {{max}} sınırını aşıyor.": "exceeds the {{max}} total limit.",
   "en çok {{max}} dosya.": "up to {{max}} files.",
   "bu seçimdeki başka bir dosyayla aynı yola düşüyor ({{path}}).": "gets the same path as another file in this selection ({{path}}).",
+  "Dosya okunamadı. Yeniden seçip dene.": "The file could not be read. Select it again.",
   "metin olarak okunamadı. UTF-8 olarak kaydedip yeniden seç.": "couldn't be read as text. Save it as UTF-8 and choose it again.",
   "Bu dosya yönergenin kendisi; metnini Yönerge alanına yapıştır.": "This file is the instructions themselves; paste its text into the Instructions field.",
   "Ek dosyaların toplamı en çok {{max}} olabilir.": "Extra files can total up to {{max}}.",
