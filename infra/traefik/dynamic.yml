@@ -65,6 +65,7 @@ http:
         || Path(`/api/tenants/me/agent-settings`) || Path(`/api/tenants/me/presentations`)
         || Path(`/api/tenants/me/publish-rules`) || Path(`/api/tenants/me/timezone`)
         || Path(`/api/tenants/me/wait-phrases`) || PathPrefix(`/api/tenants/me/wait-phrases/`)
+        || Path(`/api/tenants/me/tool-limits`) || PathPrefix(`/api/tenants/me/tool-limits/`)
         || Path(`/api/tenants/me/webhooks`) || PathPrefix(`/api/tenants/me/webhooks/`)
         || Path(`/api/tenants/me/sandbox-domains`) || PathPrefix(`/api/tenants/me/sandbox-domains/`)
         || Path(`/api/tenants/me/sandbox-internet`) || Path(`/api/tenants/me/web-search`)
