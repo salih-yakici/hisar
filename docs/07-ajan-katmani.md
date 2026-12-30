@@ -1025,7 +1025,9 @@ ve görev koşularının maskeli içeriği `run_details`'e yazılır (docs/02, g
 - **Mühürlü ajan:** izinde günlük yoktur, içerik hiç yakalanmaz. Mühürlü alt asistana sorulan soru da yazılmaz.
 - **Sır ve ad:** adı sır anlatan alanın değeri (iç içe nesnede de) maskeye bile gitmez, "[gizlendi]";
   `{"name": "password", "value": …}` çiftindeki değer de (bütünüyle JSON olan sonuçta da). Ad biçiminde
-  olmayan ya da maskeden değişerek çıkan alan adı "[alan]".
+  olmayan ya da maskeden değişerek çıkan alan adı "[alan]". Çift şunlarda tanınmaz, yalnız guard'ın kendi kuralları
+  geçerlidir: kod çıktısı, önünde ya da ardında metin olan (HTTP 4xx satırıyla başlayan hata yanıtı dahil) ya da
+  kesilmiş JSON, metin olarak gönderilen JSON girdi, satır satır JSON, JSON içindeki metin JSON, YAML.
 - **Yazma** (`services/run_detail.py`): cevap beklemez. Süreçte tek koşu maskelenir (`POST /internal/mask-batch`, 20'şer
   metin; istek 5 sn, koşu 30 sn), en çok 32 iş ve 4 milyon karakter bekler; süreç kapanırken `drain` bekler. Maske
   yapılamazsa hiçbir içerik yazılmaz. Koşu sınırına (`run_detail_run_chars`) önce girdiler, sonra ad ve başlıklar, en son
