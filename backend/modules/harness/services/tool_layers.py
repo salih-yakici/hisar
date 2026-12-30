@@ -7,7 +7,8 @@ from collections.abc import Callable
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.tools import BaseTool
 
-from modules.harness.services.tool_middleware import RecordedAnswers, ToolRules, ToolRun, ToolSteps, ToolTrace
+from modules.harness.services.tool_middleware import RecordedAnswers, ToolRules, ToolRun, ToolSteps
+from modules.harness.services.tool_trace import ToolTrace
 from modules.harness.services.write_gate import WriteGate
 
 

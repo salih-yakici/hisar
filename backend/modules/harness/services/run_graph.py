@@ -60,9 +60,9 @@ from modules.harness.services.run_resume import graph_input, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskRunner, SubTaskTool
 from modules.harness.services.token_budget import ResultClearing
 from modules.harness.services.tool_layers import tool_layers
-from modules.harness.services.tool_middleware import restore_trail
 from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
+from modules.harness.services.tool_trace import restore_trail
 from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingParam, VisionSpec, clean_sampling
 from modules.studio.contract import PlanMode
 
