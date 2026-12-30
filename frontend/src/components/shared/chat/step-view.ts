@@ -25,9 +25,14 @@ const TITLES: Record<string, string> = {
   current_time: k("Saate baktı"),
   remember_user: k("Belleğine not aldı"),
   propose_memory: k("Asistan belleğine not aldı"),
+  remember: k("Görev belleğine not aldı"),
+  recall: k("Görev belleğine baktı"),
   memory: k("Belleğe not için onay istedi"),
   skill: k("Skill yükledi"), // mühürlü ajan: skill ve bağlı sistem adı gelmez
   mcp: k("Bağlı sistemde işlem yaptı"),
+  read_skill: k("Skill yükledi"), // sınıra takılan çağrı: hangi skill, asistan ya da alt görev olduğu adda yok
+  sub_task: k("Alt görev açtı"),
+  ask_assistant: k("Asistana sordu"),
   [PLAN_TOOL]: k("Planı güncelledi"),
   [CLARIFY_TOOL]: k("Netleştirme sorusu sordu"),
 }
@@ -40,7 +45,7 @@ export const connectedTool = (tool: string) => {
 }
 
 /** Aracın yaptığı işin adı ve öznesi (skill, asistan, bağlı sistem); içerik yok. */
-function toolTitle(tool: string): [title: string, subject?: string] {
+export function toolTitle(tool: string): [title: string, subject?: string] {
   if (tool.startsWith("skill:")) return [translate("Skill yükledi"), tool.slice(6)]
   if (tool.startsWith("sub_task:")) {
     const skill = tool.slice(9)
@@ -132,9 +137,12 @@ function whatOf({ tool, arguments: a }: ChatStepRef, documents?: DocumentNames):
   return value == null ? undefined : textOf(value)
 }
 
+/** Platformun tarayıcısı (sunucuda `step_retention.py` BROWSER); kurumun `browser_` adlı kendi aracı değil. */
+const BROWSER = "mcp:Web tarayıcısı/"
+
 /** Sonucu gösterilen araçlar, saklananla aynı (docs/03): arama, alt koşu ve tarayıcı sayfasının metni canlıda da yok. */
 const showsOutput = (tool: string) =>
-  tool === "run_code" || tool === "calculate" || (tool.startsWith("mcp:") && !tool.includes("/browser_"))
+  tool === "run_code" || tool === "calculate" || (tool.startsWith("mcp:") && !tool.startsWith(BROWSER))
 
 export function chatStepView(step: ChatStepRef, documents?: DocumentNames): StepView {
   const s = currentStep(step)

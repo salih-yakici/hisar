@@ -153,6 +153,73 @@ describe("koşu ekranı: satırlar", () => {
     ])
   })
 
+  it("plan ve bellek notu onayı kendi başlığıyla; araç adı yazılmaz", () => {
+    const decisions = ["approve", "edit", "reject", "respond", null] as const
+    const approvals = (tool: string) =>
+      decisions.map((decision): RunEvent => ({ k: "approval", tool, decision, approver: person }))
+    const by = (approved: string[], rest: string[]) => [
+      ...approved.map((x) => `${x}onaylayan: deniz@kurgu.test`),
+      ...rest.map((x) => `${x}kararı veren: deniz@kurgu.test`),
+    ]
+    const { unmount } = render(<RunTimeline run={run(approvals("mcp:Plan/write_todos"))} />)
+    expect(shown()).toEqual(
+      by(
+        ["Plan onaylandı", "Plan düzenlenip onaylandı"],
+        ["Plandan vazgeçildi", "Plan onaylanmadı, not iletildi", "Plan onayı"]
+      )
+    )
+    unmount()
+    const memory = by(
+      ["Bellek notu onaylandı", "Bellek notu düzenlenip onaylandı"],
+      ["Bellek notundan vazgeçildi", "Bellek notu onaylanmadı, not iletildi", "Bellek notu onayı"]
+    )
+    expect(
+      rows([...approvals("mcp:Belleğim/remember_user"), ...approvals("mcp:Asistan belleği/propose_memory")])
+    ).toEqual([...memory, ...memory])
+  })
+
+  it("adı gizlenen (mühürlü) bağlı sistemin onayında ham ad yok; kurumun Plan adlı bağlantısı yazma işlemi kalır", () => {
+    expect(
+      rows([
+        { k: "approval", tool: "mcp", decision: "approve", approver: person },
+        { k: "approval", tool: "mcp:Plan/create", decision: "approve", approver: person },
+      ])
+    ).toEqual([
+      "Yazma işlemi onaylandıonaylayan: deniz@kurgu.test",
+      "Yazma işlemi onaylandıPlan › create · onaylayan: deniz@kurgu.test",
+    ])
+  })
+
+  it("araç sınırı: yerleşik araç ham adıyla değil, adımının başlığıyla", () => {
+    const limited = [
+      "calculate",
+      "search_documents",
+      "skill:teklif",
+      "sub_task",
+      "ask_assistant",
+      "read_skill",
+      "remember",
+      "recall",
+    ]
+    expect(
+      rows([
+        { k: "tool", tool: "calculate", ok: true },
+        ...limited.map((tool): RunEvent => ({ k: "limit", tool, count: 1 })),
+      ]).slice(1)
+    ).toEqual(
+      [
+        "“Hesap yaptı” adımı bu cevapta 1 kez kullanıldı, 1 çağrı yapılmadı",
+        "“Doküman aradı” adımı · 1 çağrı yapılmadı",
+        "“Skill yükledi · teklif” adımı · 1 çağrı yapılmadı",
+        "“Alt görev açtı” adımı · 1 çağrı yapılmadı",
+        "“Asistana sordu” adımı · 1 çağrı yapılmadı",
+        "“Skill yükledi” adımı · 1 çağrı yapılmadı",
+        "“Görev belleğine not aldı” adımı · 1 çağrı yapılmadı",
+        "“Görev belleğine baktı” adımı · 1 çağrı yapılmadı",
+      ].map((x) => `Araç sınırına takıldı${x}`)
+    )
+  })
+
   it("araç sınırı: kaç kez kullanıldı, kaç çağrı yapılmadı; sayılamıyorsa yalnız yapılmayan", () => {
     const calls: RunEvent[] = [
       { k: "tool", tool: "run_code", ok: true },

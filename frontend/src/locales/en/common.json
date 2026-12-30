@@ -240,6 +240,8 @@
   "Araç aradı": "Looked for tools",
   "Belleğine not aldı": "Saved a note to your memory",
   "Asistan belleğine not aldı": "Saved a note to the assistant's memory",
+  "Görev belleğine not aldı": "Saved a note to the task's memory",
+  "Görev belleğine baktı": "Checked the task's memory",
   "Skill yükledi": "Loaded a skill",
   "Bağlı sistemde işlem yaptı": "Used a connected system",
   "Planı güncelledi": "Updated the plan",

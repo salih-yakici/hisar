@@ -1,5 +1,5 @@
 /** Koşu olayı → ortak adım satırı (KAY): içerik yok (ANAYASA §7.7), yalnız ad, sonuç, süre, sayı ve kişi. */
-import { connectedTool, joined, toolView } from "@/components/shared/chat/step-view"
+import { connectedTool, joined, toolTitle, toolView } from "@/components/shared/chat/step-view"
 import type { StepView } from "@/components/shared/step-rows"
 import { runEventOutDecisionAnyOf0Values, runEventOutKValues } from "@/lib/api-types.gen"
 import type { components } from "@/lib/api-types.gen"
@@ -26,12 +26,43 @@ const undecided = (e: RunEvent) => e.reason != null && e.reason !== "model"
 
 const innerView = (s: InnerStep): StepView => toolView(s, (s.steps ?? []).map(innerView), errorOf)
 
-const DECISIONS = enumMap(runEventOutDecisionAnyOf0Values)<string>({
-  approve: k("Yazma işlemi onaylandı"),
-  edit: k("Yazma işlemi düzenlenip onaylandı"),
-  reject: k("Yazma işleminden vazgeçildi"),
-  respond: k("Yazma işlemi yapılmadı, not iletildi"),
-})
+interface ApprovalText {
+  title: string
+  decisions: Record<NonNullable<RunEvent["decision"]>, string>
+}
+const WRITE: ApprovalText = {
+  title: k("Yazma onayı"),
+  decisions: enumMap(runEventOutDecisionAnyOf0Values)<string>({
+    approve: k("Yazma işlemi onaylandı"),
+    edit: k("Yazma işlemi düzenlenip onaylandı"),
+    reject: k("Yazma işleminden vazgeçildi"),
+    respond: k("Yazma işlemi yapılmadı, not iletildi"),
+  }),
+}
+const PLAN: ApprovalText = {
+  title: k("Plan onayı"),
+  decisions: enumMap(runEventOutDecisionAnyOf0Values)<string>({
+    approve: k("Plan onaylandı"),
+    edit: k("Plan düzenlenip onaylandı"),
+    reject: k("Plandan vazgeçildi"),
+    respond: k("Plan onaylanmadı, not iletildi"),
+  }),
+}
+const MEMORY: ApprovalText = {
+  title: k("Bellek notu onayı"),
+  decisions: enumMap(runEventOutDecisionAnyOf0Values)<string>({
+    approve: k("Bellek notu onaylandı"),
+    edit: k("Bellek notu düzenlenip onaylandı"),
+    reject: k("Bellek notundan vazgeçildi"),
+    respond: k("Bellek notu onaylanmadı, not iletildi"),
+  }),
+}
+/** Bağlı sistem olmayan onaylar, tam adla (sunucuda `write_gate.py` INNER_CARDS): kurum "Plan" adlı bağlantı açabilir. */
+const INNER_APPROVALS: Record<string, ApprovalText> = {
+  "mcp:Plan/write_todos": PLAN,
+  "mcp:Belleğim/remember_user": MEMORY,
+  "mcp:Asistan belleği/propose_memory": MEMORY,
+}
 
 const LIMIT_NAMES: Record<string, string> = { run_code: k("Kod çalıştırma"), web_search: k("Web araması") }
 
@@ -39,7 +70,11 @@ function limitDetail(e: RunEvent, timeline: RunEvent[]): string {
   const missed = e.count == null ? undefined : translate("{{count}} çağrı yapılmadı", { count: e.count })
   if (!e.tool) return missed ?? ""
   const label = lookup(LIMIT_NAMES, e.tool)
-  const tool = label ? translate(label) : connectedTool(e.tool)
+  const tool = label
+    ? translate(label)
+    : e.tool.startsWith("mcp:")
+      ? connectedTool(e.tool)
+      : translate("“{{title}}” adımı", { title: joined(toolTitle(e.tool)) })
   // Düşen olay varsa kaç kez kullanıldığı bilinmez
   const used = timeline.some((x) => x.dropped) ? 0 : timeline.filter((x) => x.k === "tool" && x.tool === e.tool).length
   return used > 0 && e.count != null
@@ -107,12 +142,14 @@ const EVENTS = enumMap(runEventOutKValues)<(e: RunEvent, timeline: RunEvent[]) =
   approval: (e) => {
     const approved = e.decision === "approve" || e.decision === "edit"
     const name = personOf(e.approver)
+    const inner = lookup(INNER_APPROVALS, e.tool)
+    const { title, decisions } = inner ?? WRITE
     return [
       {
         tool: true,
-        title: e.decision ? translate(DECISIONS[e.decision]) : translate("Yazma onayı"),
+        title: translate(e.decision ? decisions[e.decision] : title),
         detail: joined([
-          e.tool && connectedTool(e.tool),
+          !inner && e.tool?.startsWith("mcp:") && connectedTool(e.tool),
           approved ? translate("onaylayan: {{name}}", { name }) : translate("kararı veren: {{name}}", { name }),
         ]),
         ms: e.ms,

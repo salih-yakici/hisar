@@ -92,6 +92,11 @@ describe("chatStepView", () => {
     expect(view.result).toBeUndefined()
   })
 
+  it("kurumun kendi bağlı sistemindeki browser_ adlı aracın sonucu görünür (sunucu da saklar)", () => {
+    const own = chatStep({ tool: "mcp:Envanter/browser_versions", arguments: {}, output: "Firefox 140" })
+    expect(chatStepView(own).result).toEqual({ label: "Sonuç", text: "Firefox 140" })
+  })
+
   it("boş sonuç, vazgeçme, saklanırken girdisi düşen ve eski argüman adlı adım", () => {
     expect(chatStepView(chatStep({ tool: "search_documents", empty: true, count: 0 })).detail).toBe("sonuç boş")
     const rejected = chatStepView(chatStep({ tool: "mcp:Jira/create", ok: false, error: "rejected" }))
