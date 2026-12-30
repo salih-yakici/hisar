@@ -32,7 +32,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "voice_design_candidates", "voice_calls", "voice_call_turns",
                  "guard_profiles", "guard_floors", "guard_activity", "web_search_usage", "presentation_templates",
                  "general_assistant_collections", "projects", "project_prompts", "project_shares",
-                 "tenant_logos"]
+                 "tenant_logos", "run_details"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -313,8 +313,8 @@ async def restore_head(pg: PostgresContainer, sessions, tenants: dict[str, dict]
 async def _seed_late(sessions, tenant: uuid.UUID) -> None:
     """Göç turu testlerinin düşürdüğü en yeni tabloların tohumu (KS guard, WA `web_search_usage`, SM
     `presentation_templates`, GY `general_assistant_collections`, KPA `projects`, PPY `project_prompts`,
-    `project_shares`, IKK `tenant_logos`); turdan sonra `restore_head` yeniden çağırır. Tekrar çağrılabilir: satırı duran tohuma
-    dokunulmaz. Yeni en yeni tablo tohumu buraya eklenir."""
+    `project_shares`, IKK `tenant_logos`, KAY `run_details`); turdan sonra `restore_head` yeniden çağırır. Tekrar
+    çağrılabilir: satırı duran tohuma dokunulmaz. Yeni en yeni tablo tohumu buraya eklenir."""
     await _seed_guard(sessions, tenant)
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text("INSERT INTO web_search_usage (tenant_id, period_start, assistant_slug, searches) "
@@ -325,6 +325,7 @@ async def _seed_late(sessions, tenant: uuid.UUID) -> None:
     await seed_project_prompt(sessions, tenant)
     await seed_project_share(sessions, tenant)
     await seed_logo(sessions, tenant)
+    await seed_run_detail(sessions, tenant)
 
 
 async def seed_project(sessions, tenant: uuid.UUID) -> None:
@@ -362,6 +363,19 @@ async def seed_logo(sessions, tenant: uuid.UUID) -> None:
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text("INSERT INTO tenant_logos (tenant_id, image, sha256) VALUES (:t, 'x'::bytea, :h) "
                              "ON CONFLICT DO NOTHING"), {"t": tenant, "h": "0" * 64})
+
+
+async def seed_run_detail(sessions, tenant: uuid.UUID) -> None:
+    """Biten bir koşu ve ayrıntısı (KAY, göç 0141); kimlik kurumdan türetilir, satır varsa dokunulmaz. Değerlendirme
+    kanalı ve ileri tarih: paylaşılan kurumlardaki koşu sayımlarına ve saklama süpürmesine girmez."""
+    run = {"t": tenant, "r": uuid.uuid5(tenant, "kosu-tohum")}
+    async with tenant_session(sessions, tenant) as s:
+        await s.execute(text(
+            "INSERT INTO runs (tenant_id, id, status, assistant_slug, channel, started_at, duration_ms, outcome, "
+            "detail_on) VALUES (:t, :r, 'success', 'tohum', 'eval', '2030-01-01', 1, 'answered', true) "
+            "ON CONFLICT DO NOTHING"), run)
+        await s.execute(text("INSERT INTO run_details (tenant_id, run_id, steps) VALUES (:t, :r, '[]') "
+                             "ON CONFLICT DO NOTHING"), run)
 
 
 async def seed_general_link(sessions, tenant: uuid.UUID) -> None:
