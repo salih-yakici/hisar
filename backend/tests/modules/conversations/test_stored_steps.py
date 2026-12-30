@@ -46,6 +46,16 @@ def test_unstorable_characters_are_removed_everywhere():
     json.dumps(rows, ensure_ascii=False).encode()
 
 
+def test_non_finite_numbers_become_text_also_when_nested():
+    """jsonb NaN ve sonsuzu reddeder; tek değer yüzünden cevabın bütün adımları kaybolmasın."""
+    nan, inf = float("nan"), float("inf")
+    args = {"a": nan, "b": {"c": [inf, {"d": -inf}]}, "e": 1.5, "f": 3, "g": True}
+    rows = steps_to_store([step("sub_task:general", children=(step("mcp:Jira/ara", arguments=args),))], BIG)
+    assert rows[0]["steps"][0]["arguments"] == {"a": "NaN", "b": {"c": ["Infinity", {"d": "-Infinity"}]}, "e": 1.5,
+                                                "f": 3, "g": True}
+    json.dumps(rows, allow_nan=False)
+
+
 def test_over_the_total_results_go_first_then_inputs_names_stay():
     steps = [step("run_code", "k" * 300, arguments={"code": "c" * 50}),
              step("sub_task:general", children=(step("mcp:Jira/ara", "u" * 900, arguments={"jql": "j" * 50}),))]

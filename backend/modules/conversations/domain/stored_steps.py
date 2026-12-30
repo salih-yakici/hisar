@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Iterator, Sequence
 from typing import Any
@@ -56,4 +57,6 @@ def _clean(value: Any) -> Any:
         return {_clean(k): _clean(v) for k, v in value.items()}
     if is_array(value):
         return [_clean(v) for v in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return json.dumps(value)                      # "NaN", "Infinity", "-Infinity": jsonb sayı olarak reddeder
     return value
