@@ -2,7 +2,6 @@
 metinle dolu istek sürerken koruma denetimi en çok 200 ms gecikir; istemci vazgeçince sıradaki metne geçilmez."""
 import asyncio
 import dataclasses
-import gc
 import logging
 import socket
 import time
@@ -19,6 +18,7 @@ from modules.guard.services import excerpts
 from modules.guard.services.excerpts import ExcerptService
 from tests.contracts.conftest import DEFAULTS
 from tests.core.pair_samples import WORST
+from tests.core.quiet_heap import quiet_heap
 from tests.modules.guard.gateway_support import RETIRED_CALLER_TOKEN, TCKN, TOKENS, world
 
 URL = "/internal/mask-batch"
@@ -155,18 +155,16 @@ async def test_worst_batch_delays_a_check_at_most_200_ms(seed):
         started = time.perf_counter()
         assert (await c.post("/internal/check", json=check, headers=_svc("portal-api"))).status_code == 200
         return time.perf_counter() - started
-    gc.collect()
-    gc.freeze()
     try:
-        async with httpx.AsyncClient(base_url=url, timeout=10) as c:
-            idle = sorted([await one(c) for _ in range(20)])[10]
-            batch = asyncio.create_task(c.post(URL, json=_body(w, [('{"value":1,' * (seed != "1") + seed * 2500)[:2500]] * 20), headers=_svc()))
-            busy = []
-            while not batch.done():
-                busy.append(await one(c))
-            assert batch.result().status_code == 200
+        with quiet_heap():
+            async with httpx.AsyncClient(base_url=url, timeout=10) as c:
+                idle = sorted([await one(c) for _ in range(20)])[10]
+                batch = asyncio.create_task(c.post(URL, json=_body(w, [('{"value":1,' * (seed != "1") + seed * 2500)[:2500]] * 20), headers=_svc()))
+                busy = []
+                while not batch.done():
+                    busy.append(await one(c))
+                assert batch.result().status_code == 200
     finally:
-        gc.unfreeze()
         server.should_exit = True
         await task
     assert w.judge.calls == [] and len(busy) > 5

@@ -16,6 +16,7 @@ from hisar_core.log import (
     tenant_id_var,
 )
 from tests.core.pair_samples import NOT_PAIRS, OPEN, SAMPLES, WORST
+from tests.core.quiet_heap import quiet_heap
 
 
 @pytest.mark.parametrize(
@@ -253,9 +254,11 @@ def test_private_key_block_is_one_span(kind):
 @pytest.mark.parametrize("seed", ["a.", "sk-", "a://b:", "eyJaaaaa.", '{"password":', "token:[", "<token>", "-----BEGIN ", *WORST])
 def test_masking_time_is_linear(seed):
     """20.000 karakterlik en kötü metin: olay döngüsünde koşar (eskiden "a." 800 ms sürüyordu)."""
-    started = time.perf_counter()
-    secret_spans(('{"value":1,' + seed * 20_000)[:20_000] + "\n")         # sonda kapanmamış tırnak
-    assert time.perf_counter() - started < 0.2
+    text = ('{"value":1,' + seed * 20_000)[:20_000] + "\n"                # sonda kapanmamış tırnak
+    with quiet_heap():
+        started = time.process_time()                                    # iş saf CPU: makinenin yükü sayılmaz
+        secret_spans(text)
+        assert time.process_time() - started < 0.2
 
 
 @pytest.mark.parametrize("kind", ["PUBLIC KEY", "CERTIFICATE", "PGP PUBLIC KEY BLOCK"])
