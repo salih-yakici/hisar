@@ -196,6 +196,7 @@ class Limit(StrEnum):
     EVAL_RUNS_PER_DAY = "eval_runs_per_day"
     CONVERSATION_RETENTION_DAYS = "conversation_retention_days"   # ADR-032: portal konuşma geçmişi saklama
     CONVERSATION_MESSAGES_MAX = "conversation_messages_max"       # bir konuşmada en çok ileti (soru + cevap)
+    CONVERSATION_STEPS_CHARS = "conversation_steps_chars"         # KAY: cevabın saklanan araç adımları (0 = saklama)
     THREADS_PER_KEY = "threads_per_key"                           # AP: API anahtarı başına thread (Agent Protocol)
     BACKGROUND_RUNS_PER_TENANT = "background_runs_per_tenant"     # H20: kuyrukta + süren arka plan koşusu
     MARKETPLACE_ENABLED = "marketplace_enabled"                   # MP: 1 → kurum pazaryerini görür (varsayılan kapalı)
@@ -332,6 +333,8 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.PLAN_ESCALATE_AFTER_CALLS: (0, 64),
     # GSA (K4): portal ileti sınırı; üst sınır saklama CHECK'i ve agent-service ileti tavanı (100.000, göçsüz)
     Limit.CHAT_MESSAGE_MAX_CHARS: (1000, 100_000),
+    # KAY: bir cevabın saklanan araç adımları; 0 = saklanmaz, üst sınır satırı şişirmesin
+    Limit.CONVERSATION_STEPS_CHARS: (0, 200_000),
     # KPA (ADR-110): talimat tavanı saklama CHECK'i (göç 0130, PPY) ve `guard_check_max_chars` varsayılanı; 0 = yalnızca
     # adlı proje (talimat yazılamaz)
     Limit.PROJECT_INSTRUCTIONS_CHARS: (0, 20_000),

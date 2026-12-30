@@ -294,6 +294,7 @@ class _FakeUoW:
                 Limit.TASK_RESULT_EMAIL: 0,
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
                 Limit.CONVERSATION_RETENTION_DAYS: 90,
+                Limit.CONVERSATION_STEPS_CHARS: getattr(self._w, "conversation_steps_chars", 60000),     # KAY
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,
                 Limit.CHAT_ATTACHMENT_CHARS: getattr(self._w, "chat_attachment_chars", 60000),
                 Limit.CHAT_ATTACHMENTS_PER_HOUR: 30,

@@ -40,6 +40,7 @@ from modules.conversations.domain.conversation import (
 from modules.conversations.domain.image import not_allowed
 from modules.conversations.domain.project import require_open
 from modules.conversations.domain.question_insights import QUESTION_MAX, person_key
+from modules.conversations.domain.stored_steps import steps_to_store
 from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.conversations.services.actors import current_user_id
 from modules.conversations.services.image_upload import release_images
@@ -87,6 +88,14 @@ class ConversationService:
             if conversation.target.kind == TargetKind.GENERAL:
                 conversation = replace(conversation, target_name=await _target_name(uow, conversation.target))
             return conversation, await uow.conversations.messages(conversation.id)
+
+    async def steps(self, actor: Principal, conversation_id: UUID, seq: int) -> list[dict[str, Any]]:
+        async with self._scope(actor.tenant_id) as uow:
+            conversation = await uow.conversations.get(await current_user_id(uow, actor), conversation_id)
+            found = await uow.conversations.steps(conversation.id, seq) if conversation is not None else None
+            if found is None:
+                raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
+            return found
 
     async def delete(self, actor: Principal, conversation_id: UUID) -> None:
         async with self._scope(actor.tenant_id) as uow:
@@ -255,12 +264,14 @@ class ConversationService:
                                          **({"outcome_unknown_before": True} if p.outcome_unknown_before else {})}}
         elif answer.action is not None:
             stored_action = {"decision": {"id": str(answer.action.id), "status": answer.action.status}}
-        turn = [StoredMessage(0, "user", question),
-                StoredMessage(0, "assistant", answer.answer or "—", sources, action=stored_action,
-                              files=[{"id": str(f.id), "name": f.name, "size": f.size, "content_type": f.content_type}
-                                     for f in answer.files])]
         async with self._scope(actor.tenant_id) as uow:
             user_id = await current_user_id(uow, actor)
+            steps = steps_to_store(answer.steps, (await uow.effective_limits())[Limit.CONVERSATION_STEPS_CHARS])
+            turn = [StoredMessage(0, "user", question),
+                    StoredMessage(0, "assistant", answer.answer or "—", sources, action=stored_action, files=[
+                        {"id": str(f.id), "name": f.name, "size": f.size, "content_type": f.content_type}
+                        for f in answer.files], steps=steps, step_count=len(steps) if steps else None,
+                        steps_ms=answer.duration_ms if steps else None)]
             if conversation_id is None:
                 await _require_target(uow, target)
                 conversation = await uow.conversations.create(

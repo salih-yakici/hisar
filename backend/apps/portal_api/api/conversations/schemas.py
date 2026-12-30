@@ -123,6 +123,7 @@ class StepFieldsOut(OutModel):
     duration_ms: int | None = None    # aracın çalışma süresi
     catalog: str | None = None        # bağlı sistemin katalog kartı (okunur ad: GET /mcp/tool-labels)
     title: str | None = None          # sunucunun verdiği araç adı (katalogda etiket yoksa)
+    found_titles: list[str] | None = None     # doküman adımı: bulunan dosya adı ve başlıklar
 
 
 class ChatStepOut(StepFieldsOut):
@@ -207,6 +208,9 @@ class ConversationMessageOut(OutModel):
     pending_action: ChatPendingActionOut | None = None   # cevabın onay kartı (ADR-040)
     action: ChatActionOut | None = None                  # cevabın uyguladığı karar
     files: list[ChatFileOut] = Field(default_factory=list[ChatFileOut])   # cevapla teslim edilen dosyalar (ADR-042)
+    # saklanan araç adımları (KAY): sayısı ve cevabın süresi; adımlar `GET …/messages/{seq}/steps`. Saklanmadıysa boş
+    step_count: int | None = None
+    steps_ms: int | None = None
 
 
 class ConversationDetailOut(OutModel):

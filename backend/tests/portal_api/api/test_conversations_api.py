@@ -60,6 +60,25 @@ async def test_only_owner_sees_conversation_not_even_admin(client, idp, world):
     assert r.status_code == 404
 
 
+async def test_steps_endpoint_returns_the_owners_steps_and_404_to_others(client, idp, world, assistants):
+    """KAY: konuşma yanıtı sayı ve süreyi taşır, adımlar ayrı uçtan; kurum yöneticisi 404."""
+    from modules.conversations.contract import ChatAnswer, ChatStep
+
+    t = await _setup(client, idp, world)
+    col = await _collection(client, "Genel", [])
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    assistants.next_answers = [ChatAnswer("Tamam.", (), (ChatStep("run_code", {"code": "1"}, True, output="1"),))]
+    cid = (await _ask(client, f"/collections/{col['id']}/chat", "Hesapla"))["conversation_id"]
+    question, answer = (await client.get(f"/conversations/{cid}")).json()["messages"]
+    assert (question["step_count"], answer["step_count"]) == (None, 1) and "steps" not in answer
+    r = await client.get(f"/conversations/{cid}/messages/1/steps")
+    assert r.status_code == 200 and [(s["tool"], s["output"], s["steps"]) for s in r.json()] == [("run_code", "1", [])]
+    assert (await client.get(f"/conversations/{cid}/messages/x/steps")).status_code == 422
+    await sign_in(client, idp, claims("u-acme"))
+    assert (await client.get(f"/conversations/{cid}/messages/1/steps")).status_code == 404
+
+
 async def test_failure_writes_nothing_and_full_conversation_is_rejected(client, idp, world, assistants):
     await _setup(client, idp, world)
     col = await _collection(client, "Genel", [])

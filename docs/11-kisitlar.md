@@ -45,6 +45,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `chat_history_tokens` | tenant | 12 000 | agent-service: sohbet geçmişi penceresi — son ileti her zaman, eskiler bütçe dolunca düşer (`metadata.context.history_dropped`) | **ADR-032 — uygulanıyor** |
 | `conversation_retention_days` | tenant | 90 | ingest-worker süpürücüsü: son iletisi bundan eski portal konuşmaları silinir | **ADR-032 — uygulanıyor** |
 | `conversation_messages_max` | tenant | 100 | portal-api: konuşma başına ileti (`conversation_full`, yeni sohbet başlatılır) | **ADR-032 — uygulanıyor** |
+| `conversation_steps_chars` | tenant | 60 000 | portal-api: bir cevabın sohbette saklanan araç adımlarının toplam boyutu (karakter); aşarsa önce sonuçlar (en uzundan), sonra girdiler düşer, adlar kalır. Platform aralığı 0–200 000 (0 = yeni cevapta adım saklanmaz, eskiler kalır) | **KAY — uygulanıyor** |
 | `threads_per_key` | tenant | 1000 | API anahtarı başına Agent Protocol thread'i (`thread_limit_reached`, 429); saklama `conversation_retention_days` | **AP — uygulanıyor** |
 | `marketplace_enabled` | tenant | 0 | 1: kurum ajan pazaryerinin kataloğunu ve kurulum uçlarını görür; kapalıyken katalog boş, uçlar 404. Bu aşamada hiçbir kurumda açık değil (MP) | **MP — altyapı** |
 | `installations_per_tenant` | tenant | 20 | Kurumun kurulu ajan paketi; üstü `installation_limit_reached` (429) | **MP — altyapı** |

@@ -66,6 +66,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /conversations": (Perm.CHAT_USE,),
     "DELETE /conversations/{conversation_id}": (Perm.CHAT_USE,),
     "GET /conversations/{conversation_id}": (Perm.CHAT_USE,),
+    "GET /conversations/{conversation_id}/messages/{seq}/steps": (Perm.CHAT_USE,),
     "DELETE /conversations/{conversation_id}/messages/{seq}/feedback": (Perm.CHAT_USE,),
     "PUT /conversations/{conversation_id}/messages/{seq}/feedback": (Perm.CHAT_USE,),
     # /documents

@@ -1534,6 +1534,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations/{conversation_id}/messages/{seq}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Message Steps
+         * @description Kendi konuşmandaki cevabın araç adımları (KAY). Web aramasında yalnızca sorgu ve sayı, dokümanda yalnızca ad;
+         *     saklanmamış eski cevapta boş liste. Başkasının konuşması 404.
+         */
+        get: operations["message_steps_conversations__conversation_id__messages__seq__steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{document_id}": {
         parameters: {
             query?: never;
@@ -6890,6 +6911,8 @@ export interface components {
             empty: boolean;
             /** Error */
             error?: string | null;
+            /** Found Titles */
+            found_titles?: string[] | null;
             /** Link */
             link?: string | null;
             /** Message */
@@ -7155,6 +7178,10 @@ export interface components {
             seq: number;
             /** Sources */
             sources: components["schemas"]["ChatSourceOut"][];
+            /** Step Count */
+            step_count?: number | null;
+            /** Steps Ms */
+            steps_ms?: number | null;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -11348,6 +11375,8 @@ export interface components {
             empty: boolean;
             /** Error */
             error?: string | null;
+            /** Found Titles */
+            found_titles?: string[] | null;
             /** Link */
             link?: string | null;
             /** Message */
@@ -15532,6 +15561,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    message_steps_conversations__conversation_id__messages__seq__steps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatStepOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -98,7 +98,13 @@ class ConversationRepository(Protocol):
 
     async def get(self, user_id: UUID, conversation_id: UUID, *, lock: bool = False) -> Conversation | None: ...
 
-    async def messages(self, conversation_id: UUID, last: int | None = None) -> list[StoredMessage]: ...
+    async def messages(self, conversation_id: UUID, last: int | None = None) -> list[StoredMessage]:
+        """Adımların kendisi dönmez (`steps` boş): yalnızca sayı ve süre."""
+        ...
+
+    async def steps(self, conversation_id: UUID, seq: int) -> list[dict[str, Any]] | None:
+        """İletinin saklanan adımları; saklanmamışsa boş, ileti yoksa None."""
+        ...
 
     async def create(self, user_id: UUID, target: Target, title: str,
                      conversation_id: UUID | None = None, project_id: UUID | None = None) -> Conversation:
@@ -106,7 +112,9 @@ class ConversationRepository(Protocol):
         `project_id`: kişisel projenin sohbeti (KPA; yalnızca genel hedef); projedeki yetkiyi servis denetler."""
         ...
 
-    async def append(self, conversation: Conversation, messages: list[StoredMessage]) -> None: ...
+    async def append(self, conversation: Conversation, messages: list[StoredMessage]) -> None:
+        """Adımları yazılamayan ileti adımsız yazılır (KAY K1)."""
+        ...
 
     async def summary(self, conversation_id: UUID) -> tuple[str, int] | None:
         """Saklı özet (AM2): (metin, özete giren son iletinin sırası); yoksa None."""

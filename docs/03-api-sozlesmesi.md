@@ -421,7 +421,9 @@ GET  /conversations[?assistant_id=|collection_id=|kind=general|project_id=]  →
                                                        target_name, title, message_count, created_at, updated_at,
                                                        project_id, project_name, project_lost}]
                                                        (kendi, en yeni önce, 50; süzgeçsiz: hepsi)
-GET  /conversations/{id}                  → {conversation, messages[{role, content, sources[], created_at}]}
+GET  /conversations/{id}                  → {conversation, messages[{role, content, sources[], created_at,
+                                                       step_count?, steps_ms?}]}
+GET  /conversations/{id}/messages/{seq}/steps  → cevabın araç adımları (ChatOut `steps` biçimi; yalnızca sahibi, KAY)
 DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
 ```
 
@@ -472,6 +474,11 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   istemciler için kalır, saklanmaz; ikisi birlikte `validation_error`.
 - Konuşmayı yalnızca sahibi görür: kurum yöneticisi dahil başkası `not_found`. Başka hedefin konuşma kimliği
   `not_found`. Konuşma `conversation_messages_max` iletiye ulaşınca `conversation_full` (409).
+- **Cevabın araç adımları (KAY):** ileti yalnızca adım sayısını ve cevabın süresini (`step_count`, `steps_ms`) taşır;
+  adımlar ayrı uçtan okunur. Sonuçtan ne saklandığı araca göredir (docs/02 › Cevabın araç adımları): web aramasında
+  yalnızca `query` ve `count`, dokümanda yalnızca `found_titles` (dosya adı ve başlık; canlı cevapta da bu alan). `link`
+  saklanmaz. Adım saklanmamışsa (eski cevap, kullanıcı iletisi, `conversation_steps_chars` 0) boş liste; konuşma
+  başkasınınsa (kurum yöneticisi dahil) ya da ileti yoksa 404 `not_found`.
 - API anahtarı ve gömülü pencere durumsuz kalır (OpenAI uyumlu; geçmişi istemci yollar).
 
 ### Kişisel projeler (KPA, ADR-110; paylaşım PPY, Ek 1; yalnızca portal)
@@ -1818,7 +1825,8 @@ GET /usage/runs?start&end&assistant&channel&finish&before
                                               [{id, assistant_slug, assistant_name, channel, started_at, duration_ms,
                                               outcome, finish, error_code, error_category, guard_rule, request_id,
                                               prompt_tokens, completion_tokens, model_role, turns, retries,
-                                              fallback_used, tool_calls[{tool, ok, error?}]}]
+                                              fallback_used, tool_calls[{tool, ok, error?}]}]; `channel` koşunun
+                                              yedi kanalından biri (harness `Channel`), başkası 422
 GET /usage/end-users?start&end                (owner/admin) → son kullanıcı kırılımı (H20 adım 8d), en çok token önce,
                                               en çok 200: [{end_user, runs, prompt_tokens, completion_tokens, errors,
                                               last_at}]  (API koşuları; kimlik `metadata.user_id` / `user`)

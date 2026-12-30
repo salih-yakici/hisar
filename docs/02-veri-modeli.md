@@ -513,10 +513,26 @@ CREATE TABLE conversation_messages (
   tenant_id, conversation_id, seq int, PRIMARY KEY (tenant_id, conversation_id, seq),
   role text CHECK (role IN ('user', 'assistant')), content text (≤ 100 000), sources jsonb, created_at,
   action jsonb,   -- cevabın onay kartı {"pending": {...}} ya da uyguladığı karar {"decision": {...}} (ADR-040)
+  steps jsonb CHECK (steps IS NULL OR role = 'assistant'),   -- cevabın araç adımları (göç 0140, KAY; aşağıda)
+  step_count int, steps_ms int,                              -- adım sayısı ve cevabın süresi; adım yoksa boş
   FOREIGN KEY (tenant_id, conversation_id) REFERENCES conversations ON DELETE CASCADE
 );  -- ikisi de RLS + FORCE. İçerik müşteri verisi: hisar_ro iletileri okuyamaz, loglanmaz; UPDATE yok.
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
 ```
+
+**Cevabın araç adımları (`steps`, KAY; ADR-032 eki).** Kullanıcı eski sohbetinde asistanın adımlarını görür.
+- **Kim görür:** yalnızca sohbetin sahibi. Kurum yöneticisi, proje paylaşımı ve destek (`hisar_ro`) görmez. Adımlar modele
+  giden geçmişe, özete, geri bildirime ve soru konularına girmez.
+- **Sonuçtan ne saklanır:** araç başına izin listesi, tek yerde (`modules/conversations/contract/step_retention.py`).
+  Kod çıktısı, bağlı sistem ve hesap sonucunun başı saklanır; doküman aramasında ve okumasında yalnızca dosya adı ve
+  başlık; web aramasında yalnızca sorgu ve sayı. Listede olmayan araçta (eski sonucu yeniden okuma, alt görev ve alt
+  asistanın toplu cevabı, tarayıcı sayfası) yalnızca ad, girdi, sonuç işareti ve süre. İç adımlara da uygulanır.
+- **Maskesiz:** sohbetin kendisi gibi. Bağlı sistemden gelen veri ve koda yazılmış parola burada kalır; kişinin o sisteme
+  erişimi sonradan kalksa da eski adımını görür. Yedekte `BACKUP_KEEP` süresince durur.
+- **Yazma:** cevapla aynı INSERT'te, kendi kayıt noktasında. NUL ve eşi olmayan vekil karakterler önce temizlenir;
+  veritabanı yine reddederse cevap adımsız yazılır. Boyut `conversation_steps_chars`; aşarsa önce sonuçlar, sonra
+  girdiler düşer, adlar kalır. Göçten önceki cevaplarda boştur.
+- **Silme:** sohbetle birlikte (kişi, saklama işi, kullanıcı ya da kurum silinince CASCADE).
 
 ### Kişisel projeler (KPA, ADR-110, göç 0128; hazır prompt'lar PPY, göç 0130; paylaşım PPY, göç 0131)
 
@@ -895,7 +911,7 @@ kayıtlar var:
 | Keycloak `event_entity` | userId, IP, istemci, hata türü (90 gün, `eventsExpiration`); yazılan kullanıcı adı **tutulmaz** (26.4, canlı doğrulandı) | `DELETE FROM event_entity WHERE user_id = '<id>'` (keycloak veritabanı, `kc_user`) |
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
-| `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
+| `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), cevabın araç adımları (girdi ve izin listesindeki sonuç, maskesiz; KAY), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
 | `projects` | kişinin proje adları ve kalıcı talimatları (KPA, ADR-110) | kullanıcı kaldırılınca CASCADE (kendi sohbetleriyle; paylaştığı proje herkes için gider, başkalarının sohbetleri projesiz kalır); kişi kendisi `DELETE /projects/{id}`; saklama süresi yok (kişi silene kadar), proje sohbetleri `conversation_retention_days` ile gider |
 | `project_prompts` | kişinin projesindeki hazır prompt adları ve metinleri (PPY, ADR-110 Ek 1) | proje silinince ve kullanıcı kaldırılınca (projesiyle) CASCADE; kişi kendisi `DELETE /projects/{id}/prompts/{prompt_id}`; saklama süresi yok (kişi silene kadar) |
 | `project_shares` | projenin kiminle paylaşıldığı: kişi kimliği ya da grup yolu ve yetki (PPY, ADR-110 Ek 1) | paylaşılan kişi, proje ya da sahibi kaldırılınca CASCADE; grup silinince aynı işlemde; sahibi listeden çıkarır, kişi kendisi `DELETE /projects/{id}/shares/me` |

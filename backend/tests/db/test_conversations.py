@@ -41,6 +41,28 @@ async def test_owner_reads_tenant_isolated(app_engine, tenants):
         assert (await s.execute(text("SELECT count(*) FROM conversation_messages"))).scalar() == 0   # RLS
 
 
+async def test_answer_is_saved_without_steps_the_database_rejects(app_engine, tenants, caplog):
+    """KAY K1: jsonb'nin kabul etmediği adım (NaN, temizlenmemiş NUL ve vekil karakter) soru ve cevabın kaydını
+    düşürmez; adımın içeriği loga girmez."""
+    acme = tenants["acme"]
+    for bad in (float("nan"), "a\x00b", "a\ud800b"):
+        conv = await _new(app_engine, acme)
+        async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
+            repo = PgConversationRepository(s, acme["tenant"])
+            locked = await repo.get(acme["user"], conv.id, lock=True)
+            await repo.append(locked, [
+                StoredMessage(0, "user", "Kur?"),
+                StoredMessage(0, "assistant", "41.", steps=[{"tool": "x", "arguments": {"jql": "GİZLİ", "v": bad}, "ok": True}],
+                              step_count=1, steps_ms=5)])
+        async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
+            repo = PgConversationRepository(s, acme["tenant"])
+            saved = (await repo.messages(conv.id))[-1]
+            assert (saved.seq, saved.content, saved.step_count, saved.steps_ms) == (3, "41.", None, None)
+            assert await repo.steps(conv.id, 3) == []
+    logs = [r for r in caplog.records if r.msg == "conversation.steps_not_saved"]
+    assert len(logs) == 3 and "GİZLİ" not in caplog.text and not any(r.exc_info for r in logs)
+
+
 async def test_debug_role_cannot_read_content(ro_engine, app_engine, tenants):
     await _new(app_engine, tenants["acme"])
     with pytest.raises(DBAPIError, match="permission denied"):

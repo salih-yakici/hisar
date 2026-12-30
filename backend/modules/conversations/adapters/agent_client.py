@@ -38,6 +38,7 @@ from modules.conversations.contract import (
 from modules.harness.contract import Command, RunContext, Runs
 
 _UNAVAILABLE = ("assistant_unavailable", 502)
+TITLES_MAX = 20                  # doküman adımında en çok ad
 
 
 class AgentServiceClient:
@@ -307,7 +308,13 @@ def _step(d: dict[str, Any], tool: str) -> ChatStep:
                     d["output"][:4000] if isinstance(d.get("output"), str) else None,
                     tuple(_step(c, str(c.get("tool", ""))) for c in d.get("steps") or () if is_object(c)),
                     d["link"][:40] if isinstance(d.get("link"), str) else None,
-                    _ms(d.get("duration_ms")), _label(d.get("catalog")), _label(d.get("title")))
+                    _ms(d.get("duration_ms")), _label(d.get("catalog")), _label(d.get("title")),
+                    _titles(d.get("found_titles")))
+
+
+def _titles(v: object) -> tuple[str, ...] | None:
+    """Doküman adımının bulduğu adlar; metinden ayrıştırılmaz, alan yoksa None."""
+    return tuple(t for x in v[:TITLES_MAX] if (t := _label(x))) if is_array(v) else None
 
 
 def _label(v: object) -> str | None:

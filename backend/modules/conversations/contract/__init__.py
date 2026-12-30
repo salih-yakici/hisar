@@ -90,6 +90,7 @@ from modules.conversations.contract.services import (
     QuestionInsights,
     StorageMasker,
 )
+from modules.conversations.contract.step_retention import retained
 from modules.conversations.contract.threads import (
     METADATA_MAX_CHARS,
     THREAD_SORTS,
@@ -180,6 +181,7 @@ __all__ = [
     "owned_by",
     "person_images_prefix",
     "person_segment",
+    "retained",
     "single_answer",
     "tenant_images_prefix",
     "tenant_of",

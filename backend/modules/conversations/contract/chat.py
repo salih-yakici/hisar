@@ -48,6 +48,7 @@ class ChatStep:
     duration_ms: int | None = None    # aracın çalışma süresi
     catalog: str | None = None        # bağlı sistemin katalog kartı (okunur ad katalog etiketinden)
     title: str | None = None          # sunucunun verdiği araç adı (katalogda etiket yoksa)
+    found_titles: tuple[str, ...] | None = None     # doküman aramasının / okumasının bulduğu dosya adı ve başlıklar
 
 
 @dataclass(frozen=True)

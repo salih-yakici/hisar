@@ -9,6 +9,7 @@ from apps.portal_api.api.conversations.schemas import (
     AttachmentOut,
     ChatActionOut,
     ChatPendingActionOut,
+    ChatStepOut,
     ConversationDetailOut,
     ConversationMessageOut,
     ConversationOut,
@@ -72,6 +73,14 @@ async def get_conversation(conversation_id: UUID, principal: Principal = Depends
         ConversationMessageOut.of(m, feedback=_feedback_out(given.get(m.seq)), attachments=attached.get(m.seq, []),
                                   pending_action=_stored_pending(m.action), action=_stored_decision(m.action))
         for m in messages])
+
+
+@router.get("/{conversation_id}/messages/{seq}/steps", response_model=list[ChatStepOut])
+async def message_steps(conversation_id: UUID, seq: int, principal: Principal = Depends(current_principal),
+                        svc: Conversations = Depends(get_conversation_service)):
+    """Kendi konuşmandaki cevabın araç adımları (KAY). Web aramasında yalnızca sorgu ve sayı, dokümanda yalnızca ad;
+    saklanmamış eski cevapta boş liste. Başkasının konuşması 404."""
+    return [ChatStepOut.model_validate(s) for s in await svc.steps(principal, conversation_id, seq)]
 
 
 @router.put("/{conversation_id}/messages/{seq}/feedback", response_model=FeedbackOut)

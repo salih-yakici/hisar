@@ -41,6 +41,7 @@ from modules.conversations.contract import (
     ChatAnswer,
     ChatDelta,
     ChatProgress,
+    ChatStep,
     Conversations,
     PendingActionInfo,
     Target,
@@ -163,6 +164,41 @@ async def test_ask_saves_turns_lists_and_deletes(chat):
         assert await s.delete_all(owner) == 2 and await s.list(owner, None) == []
         assert await s.delete_all(owner) == 0
         assert (await audit_actions(side, side.acme))[-3:] == ["conversation.deleted"] * 3
+
+
+STEPS = (ChatStep("mcp:Jira/ara", {"jql": "GİZLİ-GİRDİ"}, True, count=2, output="GİZLİ-SONUÇ\x00", duration_ms=40),
+         ChatStep("web_search", {"query": "kur"}, True, count=8, output="https://ornek.com"),
+         ChatStep("sub_task:general", {"task": "özet"}, True, output="toplu cevap",
+                  children=(ChatStep("search_documents", {"query": "izin"}, True, output="doküman metni",
+                                     found_titles=("izin.md",)),)))
+
+
+async def test_own_steps_are_stored_and_read_only_by_the_owner(chat):
+    """KAY: sayı ve süre konuşmayla, adımlar ayrı okunur; başkasına (yönetici dahil) 404; konuşmayla silinir. Adımlar
+    sonraki turda modele gitmez."""
+    side, svc, gw = chat.side, chat.svc, chat.gw
+    target = Target("collection", side.collection)
+    async with made(side) as m:
+        owner, admin, other = await m.person(role=Role.MEMBER), await m.person(), await m.person(side.globex)
+        gw.next_answers = [ChatAnswer("Tamam.", (), STEPS)]
+        cid = (await svc.ask(owner, target, None, "Kaç kayıt?")).conversation_id
+        gw.next_answers = [ChatAnswer("Peki.", (), ())]
+        await svc.ask(owner, target, cid, "Devam")
+        assert "GİZLİ" not in repr(gw.calls[-1]) and "ornek.com" not in repr(gw.calls[-1])
+        _, messages = await svc.get(owner, cid)
+        assert [x.step_count for x in messages] == [None, 3, None, None]
+        assert messages[1].steps_ms is not None and "GİZLİ" not in repr(messages)
+        jira, web, sub = await svc.steps(owner, cid, 1)
+        assert jira["output"] == "GİZLİ-SONUÇ" and jira["arguments"] == {"jql": "GİZLİ-GİRDİ"}
+        assert web == {"tool": "web_search", "arguments": {"query": "kur"}, "ok": True, "count": 8}
+        assert "output" not in sub and sub["steps"][0]["found_titles"] == ["izin.md"]
+        assert "doküman metni" not in repr(sub)
+        assert await svc.steps(owner, cid, 0) == [] and await svc.steps(owner, cid, 3) == []
+        for actor in (admin, other):
+            await fails(svc.steps(actor, cid, 1), ("not_found", 404))
+        await fails(svc.steps(owner, cid, 9), ("not_found", 404))
+        await svc.delete(owner, cid)
+        await fails(svc.steps(owner, cid, 1), ("not_found", 404))
 
 
 async def test_summary_and_action_are_stored(chat):

@@ -4718,6 +4718,20 @@
             ],
             "title": "Error"
           },
+          "found_titles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found Titles"
+          },
           "link": {
             "anyOf": [
               {
@@ -5568,6 +5582,28 @@
             },
             "title": "Sources",
             "type": "array"
+          },
+          "step_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Count"
+          },
+          "steps_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps Ms"
           }
         },
         "required": [
@@ -16763,6 +16799,20 @@
             ],
             "title": "Error"
           },
+          "found_titles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found Titles"
+          },
           "link": {
             "anyOf": [
               {
@@ -24132,6 +24182,60 @@
           }
         },
         "summary": "Give Feedback"
+      }
+    },
+    "/conversations/{conversation_id}/messages/{seq}/steps": {
+      "get": {
+        "description": "Kendi konuşmandaki cevabın araç adımları (KAY). Web aramasında yalnızca sorgu ve sayı, dokümanda yalnızca ad;\nsaklanmamış eski cevapta boş liste. Başkasının konuşması 404.",
+        "operationId": "message_steps_conversations__conversation_id__messages__seq__steps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seq",
+            "required": true,
+            "schema": {
+              "title": "Seq",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatStepOut"
+                  },
+                  "title": "Response Message Steps Conversations  Conversation Id  Messages  Seq  Steps Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Message Steps"
       }
     },
     "/documents/{document_id}": {

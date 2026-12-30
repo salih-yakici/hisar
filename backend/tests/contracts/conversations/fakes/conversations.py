@@ -31,10 +31,15 @@ class FakeConversations:
 
     async def messages(self, conversation_id, last=None):
         e = self._w.conversations.get(conversation_id)
-        msgs = e["messages"] if e and e["tenant"] == self._t else []
+        msgs = [replace(m, steps=None) for m in e["messages"]] if e and e["tenant"] == self._t else []
         if last is None:
             return list(msgs)
         return list(msgs[-last:]) if last > 0 else []                       # Postgres: LIMIT :last
+
+    async def steps(self, conversation_id, seq):
+        e = self._w.conversations.get(conversation_id)
+        found = [m for m in e["messages"] if m.seq == seq] if e and e["tenant"] == self._t else []
+        return found[0].steps or [] if found else None
 
     async def create(self, user_id, target, title, conversation_id=None, project_id=None):
 

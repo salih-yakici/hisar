@@ -64,6 +64,10 @@ class StoredMessage:
     action: dict[str, Any] | None = None        # {"pending": {...}} | {"decision": {"id", "status"}} (ADR-040)
     # teslim edilen dosya kartları (ADR-042); içerik değil
     files: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+    # cevabın araç adımları (KAY): sayısı ve cevabın süresi okumada döner; adımların kendisi yalnızca yazarken dolu
+    step_count: int | None = None
+    steps_ms: int | None = None
+    steps: list[dict[str, Any]] | None = None
 
 
 # --- kişisel proje (KPA, ADR-110) -------------------------------------------------------------------------
