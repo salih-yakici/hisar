@@ -1906,10 +1906,10 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 - **Koşu ayrıntısı (KAY, ADR-112):** `steps` çizelgedeki olay ve iç adımla `id` üzerinden eşleşir; yazılmayan alan
   null, içeriği yazılmayan adım listede yok (mühürlü ajanda `steps` boş). Metnin `state`'i: `full` bütün, `cut`
   kısaltıldı, `dropped` güvenle kısaltılamadı (`text` boş). `truncated`: koşunun toplam sınırına sığmayan metinler
-  yazılmadı. Üst `state` `written` değilse `steps` boş: `pending` koşu yeni bitti, `failed` yazılamadı, `off` koşu
-  başlarken kayıt kapalıydı, `expired` saklama süresi doldu, `out_of_scope` bu kanalda tutulmaz. Her istek aynı
-  işlemde `run.detail_viewed` denetim satırı yazar (koşu kimliği ve bakan); satır yazılamazsa içerik dönmez.
-  `analytics.view` tek başına yetmez (403); olmayan ya da başka kurumun koşusu 404. Yanıt önbelleğe alınmaz.
+  yazılmadı. Üst `state` `written` değilse `steps` boş: `pending` koşu yeni bitti, `failed` yazılamadı ya da 60
+  saniyede yazılmadı (sırada olabilir), `off` koşu başlarken kayıt kapalıydı, `expired` saklama süresi doldu,
+  `out_of_scope` bu kanalda tutulmaz. Her istek aynı işlemde `run.detail_viewed` denetim satırı yazar (koşu
+  kimliği ve bakan); satır yazılamazsa içerik dönmez. `analytics.view` tek başına yetmez (403); olmayan ya da başka kurumun koşusu 404. Yanıt önbelleğe alınmaz.
 - **Model adları:** yalnızca güncel adlar (`hisar-…`, ADR-026). ADR-026 öncesi kayıtlardaki rol adları
   (`strong`, `judge`…) rolün bugünkü adına birleşir; model grubu olmayan çağrılar (MCP aracı, başarısız istek) ve
   artık olmayan adlar boş adlı tek satırdır (portalde "Diğer").

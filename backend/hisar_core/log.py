@@ -11,9 +11,11 @@ import logging
 import re
 import sys
 import traceback
+from collections.abc import Sequence
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from types import TracebackType
+from typing import cast
 
 from hisar_core.config import LogSettings
 
@@ -21,32 +23,41 @@ request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 tenant_id_var: ContextVar[str | None] = ContextVar("tenant_id", default=None)
 job_id_var: ContextVar[str | None] = ContextVar("job_id", default=None)       # kuyruk işi / iş akışı (H17: DBOS)
 
-# Sızmaması gerekenlerin biçimleri. Değer gizlenir, iz (ne olduğu) kalır. (3. tur Y6 ile genişledi)
-_SECRET_NAMES = (r"(?:password|passwd|pwd|secret|token|api[ _-]?key|code_verifier|cookie|authorization"
-                 r"|(?:parola|[şs]ifre)(?:m|n|s[ıi]|m[ıi]z|n[ıi]z)?)")
-# (desen, yerine yazılan, gizlenen değerin grubu)
-_REDACTIONS: list[tuple[re.Pattern[str], str, int]] = [
-    (re.compile(r"sk-[A-Za-z0-9_\-]{8,}"), "sk-***", 0),                                    # LiteLLM anahtarı
-    (re.compile(r"(?i)\b(bearer|basic)\s+([A-Za-z0-9._~+/=\-]+)"), r"\1 ***", 2),         # Authorization şemaları
-    (re.compile(r"eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*"), "jwt-***", 0),      # JWT
-    (re.compile(r"(?i)(\b[a-z][a-z0-9+.\-]*://[^:/\s@]+:)([^@\s]+)@"), r"\1***@", 2),      # DSN parolası
+# Sızmaması gerekenlerin biçimleri: gizlenen değer `v` grubudur. Kapanışı görünmeyen değer metnin sonuna kadar
+# gizlenir (KAY Ş2): saklanan metnin kesim noktası hiçbir değerin içine düşmez. Log satırında metin tek alandır,
+# JSON'a sonra çevrilir (`_clean`): komşu alanlar (alarmların okuduğu error_code, status) etkilenmez.
+_SECRET_NAMES = (r"(?:password|passwd|pwd|passphrase|secret|token|(?:api|access|private)[ _-]?key|code_verifier|cookie"
+                 r"|authorization|x-amz-signature|(?:parola|[şs]ifre)(?:m|n|s[ıi]|m[ıi]z|n[ıi]z)?)\d*")
+_OTHER_NAMES = r"code|state|session_state"          # yalnızca tam ad: error_code maskelenmez (alarmlar ona göre süzer)
+_FORMATS = [
+    # Özel anahtar bloğu (PKCS8, RSA, EC, OPENSSH, ENCRYPTED, PGP); PUBLIC KEY ve CERTIFICATE sır değil
+    re.compile(r"(?s)(?P<v>-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----"
+               r".*?(?:-----END [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----|\Z))"),
+    re.compile(r"(?P<v>sk-[A-Za-z0-9_\-]{8,})"),                                             # LiteLLM anahtarı
+    re.compile(r"(?i)\b(?:bearer|basic)\s+(?P<v>[A-Za-z0-9._~+/=\-]+)"),                    # Authorization şemaları
+    re.compile(r"(?i)\bauthorization\\?[\"']?\s*[:=]\s*\\?[\"']?(?:token|api-?key)[ \t]+(?P<v>[^\s\"',;{}\\]+)"),
+    re.compile(r"(?P<v>eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*)"),       # JWT
+    # DSN parolası; içinde @ geçebilir (adres, sonraki yol ve sorgudan önceki son @'ten başlar). Üst sınırlar süre için
+    re.compile(r"(?i)\b[a-z][a-z0-9+.\-]{0,30}://[^:/\s@]{1,200}:"
+               r"(?P<v>[^@\s]{1,500}(?:@[^@\s/?&;,\"'\\]{1,200}){0,5})@"),
+    re.compile(r"(?i)[?&;]sig=(?P<v>[^\s&;,{}\"'\\]+)"),                                    # imzalı adres (Azure SAS)
+    # XML öğesi; kullanım metnindeki `<password> yazın` değer sayılmaz: boşluklu değerde kapanış aranır
+    re.compile(r"(?is)<[\w.:-]*" + _SECRET_NAMES + r"(?:\s[^<>]*)?>"
+               r"(?P<v><!\[CDATA\[.*?(?:\]\]>|\Z)|[^<]+(?=</)|[^<\s]+)"),
 ]
-# anahtar=değer / "anahtar": "değer". Ad, sır adıyla BİTMELİ (refresh_token, x-api-key, accessToken) ya da tam
-# code/state olmalı — error_code, max_tokens, request_output_tokens maskelenmez (alarmlar error_code süzer).
-_KEY = r"(?i)(?<![\w-])([\w-]*" + _SECRET_NAMES + r"|code|state|session_state)(\\?[\"']?\s*[:=]\s*)"
-_BARE = r"[^\s\"&,;}]+"
-# Log satırı JSON'dur: tırnaklı değer kapanmıyorsa sonrası gizlenmez (alarmların okuduğu alanlar kalır)
-_KEY_VALUE = re.compile(_KEY + r"(\"(?:[^\"\\]|\\.)*\"|\\?\"[^\"\\]*\\?\"|'(?:[^'\"\\]|\\.)*'|" + _BARE + ")")
-# Saklanan metinde kapanmayan tırnak sona kadar gizlenir; liste ve nesne değeri de (KAY Ş2)
-_KEY_SPAN = re.compile(_KEY + r"(\\\"(?:\\\\\\\"|[^\"\\]|\\(?!\"))*(?:\\\"|(?=\")|\Z)|\"(?:[^\"\\]|\\.)*(?:\"|\\?\Z)"
-                       r"|'(?:[^'\\]|\\.)*(?:'|\\?\Z)|\[[^\]]*\]?|\{[^}]*\}?|" + _BARE + ")", re.DOTALL)
+# anahtar=değer, "anahtar": "değer", env['ANAHTAR'] = 'değer', --anahtar değer. Ad, sır adıyla BİTMELİ (refresh_token,
+# x-api-key, accessToken); max_tokens ve api_key_id maskelenmez. Liste ve nesne değerinde `v` yalnız ilk parantezdir.
+_KEY_VALUE = re.compile(
+    r"(?is)(?<![\w-])(?P<flag>--)?(?:[\w-]*" + _SECRET_NAMES + r"|(?(flag)(?!)|(?:" + _OTHER_NAMES + r")))"
+    r"(?:\\?[\"']?\]?\s*[:=]\s*|(?(flag)[ \t]+(?!-)|(?!)))"
+    r"(?P<v>\\\"(?:\\\\\\\"|[^\"\\]|\\(?!\"))*(?:\\\"|(?=\")|\Z)|\"(?:[^\"\\]|\\.)*(?:\"|\\?\Z)"
+    r"|'(?:[^'\\]|\\.)*(?:'|\\?\Z)|[\[{]|[^\s\"&,;}]+)")
+# Parantez dengesi için: tırnaklı parçalar (içlerindeki parantez sayılmaz), kapanmamış tırnak ve parantezler
+_NESTED = re.compile(r"(?s)\\\"(?:\\\\\\\"|[^\"\\]|\\(?!\"))*\\\"|\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'"
+                     r"|(?P<open>[\[{])|(?P<close>[\]}])|(?P<broken>[\"'])")
 _SECRET_NAME = re.compile(r"(?i)[\w\s.-]*" + _SECRET_NAMES)
-
-
-def _mask_value(m: re.Match[str]) -> str:
-    value = m.group(3)
-    quote = "\"" if value.startswith(("\"", '\\"')) else "'" if re.fullmatch("'.*'", value, re.DOTALL) else ""
-    return f"{m.group(1)}{m.group(2)}{quote}***{quote}"
+_MASKED_FIELD = re.compile(rf"(?i)[\w-]*{_SECRET_NAMES}|{_OTHER_NAMES}")
+MASK = "***"
 
 
 def is_secret_name(name: str) -> bool:
@@ -54,11 +65,35 @@ def is_secret_name(name: str) -> bool:
     return _SECRET_NAME.fullmatch(name.strip()) is not None
 
 
+def _closing(text: str, start: int) -> int:
+    """`start`'taki parantezin kapandığı yer; kapanmıyorsa metnin sonu."""
+    depth = 0
+    for m in _NESTED.finditer(text, start):
+        if m["broken"]:
+            break
+        depth += 1 if m["open"] else -1 if m["close"] else 0
+        if not depth:
+            return m.end()
+    return len(text)
+
+
 def secret_spans(text: str) -> tuple[tuple[int, int], ...]:
-    """`redact`'in gizlediği değerlerin ham metindeki aralıkları, sıralı (KAY Ş1): başka maskenin aralıklarıyla
-    birleştirilsin diye. Kapanmamış tırnaklı değer metnin sonuna kadar sürer."""
-    spans = [m.span(group) for pattern, _, group in _REDACTIONS for m in pattern.finditer(text)]
-    return tuple(sorted([*spans, *(m.span(3) for m in _KEY_SPAN.finditer(text))]))
+    """Metindeki sır değerlerinin aralıkları; sıralı, çakışmayan (KAY Ş1): başka maskenin aralıklarıyla
+    birleştirilsin diye. Kapanışı görünmeyen değer metnin sonuna kadar sürer."""
+    found = [m.span("v") for pattern in _FORMATS for m in pattern.finditer(text)]
+    done = 0
+    for m in _KEY_VALUE.finditer(text):
+        start, end = m.span("v")
+        if m["v"] in ("[", "{") and start >= done:          # gizlenen nesnenin içi yeniden taranmaz
+            end = done = _closing(text, start)
+        found.append((start, end))
+    out: list[tuple[int, int]] = []
+    for start, end in sorted(found):
+        if out and start < out[-1][1]:
+            out[-1] = (out[-1][0], max(end, out[-1][1]))
+        else:
+            out.append((start, end))
+    return tuple(out)
 
 
 # LogRecord'un kendi alanları; geri kalanı `extra=` ile gelen yapılandırılmış alanlardır
@@ -88,17 +123,35 @@ def safe_traceback(exc: BaseException) -> str:
     while current is not None and id(current) not in seen:
         seen.add(id(current))
         tb: TracebackType | None = current.__traceback__
-        message = HIDDEN if _carries_data(current) else str(current)
-        block = "".join(traceback.format_tb(tb)) if tb else ""
+        message = HIDDEN if _carries_data(current) else redact(str(current))
+        # Kaynak satırları tek tek: yarım kalan tırnak ya da parantez sonraki çerçeveleri gizlemesin
+        frames = traceback.format_tb(tb) if tb else []
+        block = "".join(redact(line) for frame in frames for line in frame.splitlines(keepends=True))
         parts.append(f"{type(current).__module__}.{type(current).__qualname__}: {message}\n{block}")
         current = current.__cause__ or (None if current.__suppress_context__ else current.__context__)
     return "\n-- neden --\n".join(reversed(parts))
 
 
 def redact(text: str) -> str:
-    for pattern, replacement, _ in _REDACTIONS:
-        text = pattern.sub(replacement, text)
-    return _KEY_VALUE.sub(_mask_value, text)
+    """Metindeki sır değerleri `***`; değerin adı kalır."""
+    parts: list[str] = []
+    at = 0
+    for start, end in secret_spans(text):
+        parts += (text[at:start], MASK)
+        at = end
+    return "".join((*parts, text[at:]))
+
+
+def _clean(value: object) -> object:
+    """Log alanı JSON'a çevrilmeden maskelenir: kaçış ve tırnak bozulmaz, satır hep geçerli JSON'dur."""
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if isinstance(value, dict):
+        fields = cast("dict[object, object]", value)
+        return {k: MASK if _MASKED_FIELD.fullmatch(str(k)) else _clean(v) for k, v in fields.items()}
+    if isinstance(value, (list, tuple)):
+        return [_clean(v) for v in cast("Sequence[object]", value)]
+    return redact(value if isinstance(value, str) else str(value))
 
 
 class JsonFormatter(logging.Formatter):
@@ -126,7 +179,7 @@ class JsonFormatter(logging.Formatter):
         if record.exc_info and record.exc_info[1] is not None:
             entry["exc_type"] = type(record.exc_info[1]).__name__
             entry["traceback"] = safe_traceback(record.exc_info[1])
-        return redact(json.dumps(entry, ensure_ascii=False, default=str))
+        return json.dumps(_clean(entry), ensure_ascii=False)
 
 
 def configure_logging(service: str) -> None:

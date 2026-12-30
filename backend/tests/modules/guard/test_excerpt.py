@@ -60,6 +60,33 @@ def test_no_half_value_at_any_position(text):
         assert (out.state is ExcerptState.DROPPED) == (out.text == "")
 
 
+OTHER = ('{"password":{"a":{"b":"iç, bir"},"c":"iç iki"},"x":1} passphrase="iki kelime" --password uzun-deger '
+         "<token>üç dört beş</token> postgres://u:p@rola@db/x?sig=imza%2B1&sp=r env['API_KEY'] = 'altı yedi' son")
+
+
+def test_no_half_value_in_the_other_formats():
+    whole = _whole(OTHER)
+    for value in ("iç", "kelime", "uzun-deger", "dört", "rola", "imza", "altı", "yedi"):
+        assert value not in whole
+    for limit in range(1, len(OTHER)):
+        assert whole.startswith(_cut(OTHER, limit).text), limit
+
+
+@pytest.mark.parametrize("kind", ["PRIVATE KEY", "RSA PRIVATE KEY", "OPENSSH PRIVATE KEY", "ENCRYPTED PRIVATE KEY",
+                                  "PGP PRIVATE KEY BLOCK"])
+@pytest.mark.parametrize("closed", [True, False])
+def test_private_key_is_never_half_shown(kind, closed):
+    """Anahtar gövdesi kesim payından (500) uzundur: kapanış pencerede görünmese de hiçbir sınırda parçası kalmaz."""
+    body = "\n".join(["MIIEvQIBADANBgkq+/hkiG9w0BAQEFAASC"] * 50)
+    end = f"\n-----END {kind}----- sonra gelen metin" if closed else ""
+    text = f"anahtar şöyle:\n-----BEGIN {kind}-----\n{body}{end}"
+    whole = _whole(text)
+    assert whole == "anahtar şöyle:\n***" + (" sonra gelen metin" if closed else "")
+    for limit in range(1, min(len(text), 2001)):
+        out = _cut(text, limit).text
+        assert whole.startswith(out) and "MII" not in out, limit
+
+
 def test_masking_does_not_pull_later_text_in():
     """K6: maske metni kısaltsa da sınırdan sonraki ham metin girmez (2.500'den 1.221'e inen IBAN'lı örnek)."""
     text = (IBAN + " ") * 65 + "SINIRDAN SONRA"

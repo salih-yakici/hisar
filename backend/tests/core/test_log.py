@@ -1,6 +1,7 @@
 """ADR-016: log satırı biçimi ve maskeleme (ikinci savunma hattı)."""
 import json
 import logging
+import time
 
 import pytest
 
@@ -180,11 +181,115 @@ def test_redact_joined_turkish_and_single_quoted_names(raw, leak):
     assert any(raw.find(leak) >= start and raw.find(leak) + len(leak) <= end for start, end in secret_spans(raw))
 
 
-@pytest.mark.parametrize("msg", ["token='yarım kalan", "şifre: Kale-1", "accessToken=abc", "parola: [", "it's token=x"])
-def test_new_names_keep_the_alarm_fields(msg):
-    """Alarmlar JSON satırındaki `error_code` ve `status`'u okur: yeni adlar ve kapanmamış tek tırnak onları yutmaz."""
-    line = _format(msg, error_code="invalid_login_state", status=400, max_tokens=8000)
+NESTED = '{"password": {"a": {"b": "x}"}, "c": "gizli-c"}, "sonra": "açık"}'
+
+
+@pytest.mark.parametrize(
+    ("raw", "leak"),
+    [
+        ("AWS_SECRET_ACCESS_KEY=wJalr/gizli", "wJalr/gizli"),
+        ('"access_key": "gizli-1"', "gizli-1"),
+        ("private_key: gizli-2", "gizli-2"),
+        ("passphrase = 'iki kelime'", "kelime"),
+        ("password2=gizli-3", "gizli-3"),
+        ("https://b.example/x?se=1&sig=gizli%2B4&sp=r", "gizli%2B4"),
+        ("https://s3.example/x?X-Amz-Signature=abc123def", "abc123def"),
+        ("os.environ['PASSWORD'] = 'gizli-5'", "gizli-5"),
+        ("mysql --password gizli-6 -h db", "gizli-6"),
+        ("mysql --password 'iki kelime' -h db", "kelime"),
+        ("<password>iki kelime</password>", "iki kelime"),
+        ('<ns:clientSecret type="x">gizli-7', "gizli-7"),
+        ("<token><![CDATA[a<b gizli]]></token>", "a<b gizli"),
+        ("Authorization: Token gizli-8", "gizli-8"),
+        ("postgres://u:p@rola@db:5432/x", "rola"),
+        (NESTED, "gizli-c"),
+        (NESTED.replace('"', '\\"'), "gizli-c"),
+        ('{"token": ["a]", "gizli-9"]}', "gizli-9"),
+        ('{"secret": {"a": "açık kalan, uzun', "açık kalan, uzun"),
+    ],
+)
+def test_other_secret_formats(raw, leak):
+    assert leak not in redact(raw)
+    assert any(raw.find(leak) >= start and raw.find(leak) + len(leak) <= end for start, end in secret_spans(raw))
+
+
+def test_masking_stops_where_the_value_ends():
+    assert redact(NESTED) == '{"password": ***, "sonra": "açık"}'
+    assert redact("postgres://u:p@rola@db:5432/x?mail=a@b.com") == "postgres://u:***@db:5432/x?mail=a@b.com"
+    assert redact("mysql --password gizli -h db") == "mysql --password *** -h db"
+    assert redact("https://b.example/x?sig=ab&sp=r") == "https://b.example/x?sig=***&sp=r"
+
+
+@pytest.mark.parametrize("text", [
+    "gh pr list --state open --code x", "komut <password> değerini ister", "key=5 monkey: 3 public_key=abc signature=f(x)",
+    "access_key_id=AKIA1 max_tokens=5 api_key_id=7 token_count: 3", "--password -h db", "design=2&sigma=3",
+])
+def test_harmless_fields_stay(text):
+    assert redact(text) == text
+
+
+HEADERS = {"pkcs8": "PRIVATE KEY", "rsa": "RSA PRIVATE KEY", "openssh": "OPENSSH PRIVATE KEY",
+           "encrypted": "ENCRYPTED PRIVATE KEY", "pgp": "PGP PRIVATE KEY BLOCK"}
+
+
+def _pem(kind: str, lines: int = 3) -> str:
+    return "\n".join((f"-----BEGIN {kind}-----", *["MIIEvQIBADANBgkq+/hkiG9w0"] * lines, f"-----END {kind}-----"))
+
+
+@pytest.mark.parametrize("kind", HEADERS.values(), ids=HEADERS)
+def test_private_key_block_is_one_span(kind):
+    block = _pem(kind)
+    for text in (block, block.replace("\n", "\\n"), block.replace("\n", "\r\n")):         # logda kaçışlı satır sonu
+        raw = f"önce {text} sonra"
+        assert secret_spans(raw) == ((5, 5 + len(text)),)
+        assert redact(raw) == "önce *** sonra"
+        still_open = raw[:raw.index("-----END")]
+        assert secret_spans(still_open) == ((5, len(still_open)),)
+
+
+@pytest.mark.parametrize("seed", ["a.", "sk-", "a://b:", "eyJaaaaa.", '{"password":', "token:[", "<token>", "-----BEGIN "])
+def test_masking_time_is_linear(seed):
+    """20.000 karakterlik en kötü metin: olay döngüsünde koşar (eskiden "a." 800 ms sürüyordu)."""
+    started = time.perf_counter()
+    secret_spans((seed * 20_000)[:20_000])
+    assert time.perf_counter() - started < 0.2
+
+
+@pytest.mark.parametrize("kind", ["PUBLIC KEY", "CERTIFICATE", "PGP PUBLIC KEY BLOCK"])
+def test_public_blocks_stay(kind):
+    assert redact(_pem(kind)) == _pem(kind)
+
+
+@pytest.mark.parametrize("msg", [
+    "token='yarım kalan", "şifre: Kale-1", "accessToken=abc", "parola: [", "it's token=x", 'yanıt {"password": "a',
+    _pem("RSA PRIVATE KEY"), _pem("RSA PRIVATE KEY")[:60], '{"private_key": "' + _pem("PRIVATE KEY")[:50],
+    '{\\"parola\\": \\"\\", \\"x\\": 1}', '{"password": ""}', "password=abc\\", 'password=a"b\\"c', "<password>x"])
+def test_line_stays_valid_json_and_keeps_the_alarm_fields(msg):
+    """Alarmlar `error_code` ve `status`'u okur: gizleme kendi alanında biter, tırnak ve kaçış bozulmaz."""
+    line = _format(msg, error_code="invalid_login_state", status=400, max_tokens=8000, detail=msg, parts=[msg])
     assert (line["error_code"], line["status"], line["max_tokens"]) == ("invalid_login_state", 400, 8000)
+    assert line["event"] == line["detail"] == line["parts"][0] == redact(msg)
+    assert "MIIE" not in json.dumps(line)
+
+
+def test_secret_named_fields_are_hidden_whatever_their_type():
+    line = _format("olay", password="", dbPassword=None, api_key={"a": ["gizli"]}, nested={"token": 5, "açık": (1, "b")})
+    assert (line["password"], line["dbPassword"], line["api_key"]) == ("***", "***", "***")
+    assert line["nested"] == {"token": "***", "açık": [1, "b"]}
+
+
+def test_traceback_hides_secrets_and_keeps_later_frames():
+    def _inner():
+        raise ValueError(_pem("PRIVATE KEY"))
+
+    def _outer(**_):
+        _inner()
+    try:
+        _outer(token={
+            "a": 1})
+    except ValueError as exc:
+        line = _format_exc(exc)
+    assert "MIIE" not in line["traceback"] and "in _inner" in line["traceback"]
 
 
 def test_secret_spans_run_to_the_end_when_the_quote_is_open():
@@ -194,7 +299,9 @@ def test_secret_spans_run_to_the_end_when_the_quote_is_open():
 
 
 def test_secret_names():
-    for name in ("password", "dbPassword", "accessToken", "x-api-key", "API Key", "Şifre", "ŞİFRE", "Kullanıcı parolası"):
+    for name in ("password", "dbPassword", "accessToken", "x-api-key", "API Key", "private_key", "passphrase",
+                 "password2", "AWS_SECRET_ACCESS_KEY", "Şifre", "ŞİFRE", "Kullanıcı parolası"):
         assert is_secret_name(name), name
-    for name in ("error_code", "max_tokens", "request_output_tokens", "api_key_id", "keys_per_tenant", "query", "code"):
+    for name in ("error_code", "max_tokens", "request_output_tokens", "api_key_id", "keys_per_tenant", "query", "code",
+                 "public_key", "key", "access_key_id"):
         assert not is_secret_name(name), name
