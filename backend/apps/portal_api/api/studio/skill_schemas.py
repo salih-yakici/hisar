@@ -28,7 +28,7 @@ class SkillOut(OutModel):
 
 class PlatformSkillOut(SkillOut):
     body: str
-    scripts: list[str] = []                    # H5'e (sandbox) kadar çalıştırılmayan betikler
+    scripts: list[str] = []                    # betik dosyalarının yolları (sandbox'ta çalışır)
 
 
 class SkillIn(BaseModel):
