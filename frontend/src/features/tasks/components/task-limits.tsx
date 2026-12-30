@@ -2,13 +2,10 @@
  * değiştirir (pilotta gevşetebilir); diğerleri yalnızca görür. Kapasite, bütçe ve platform kararları operatörün; burada
  * yalnızca okunur. Her değişiklik denetime yazılır; sıkılaşan eşik bir sonraki tetikte görevi bir alt kademeye
  * indirebilir. */
-import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
+import { LimitRow } from "@/components/shared/limit-row"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import type { TaskLimit } from "../api"
@@ -102,7 +99,7 @@ export function TaskLimits() {
                   <h3 className="text-sm font-semibold">{t(g.title)}</h3>
                   <ul className="flex flex-col divide-y">
                     {rows.map((r) => (
-                      <LimitRow key={r.key} row={r} />
+                      <TaskLimitRow key={r.key} row={r} />
                     ))}
                   </ul>
                 </section>
@@ -115,85 +112,27 @@ export function TaskLimits() {
   )
 }
 
-function LimitRow({ row }: { row: TaskLimit }) {
+function TaskLimitRow({ row }: { row: TaskLimit }) {
   const { t } = useTranslation()
-  const id = useId()
   const save = useUpdateTaskLimit()
   const reset = useResetTaskLimit()
-  const [draft, setDraft] = useState(String(row.value))
-  const value = Number(draft)
-  const valid =
-    draft.trim() !== "" &&
-    Number.isInteger(value) &&
-    (row.min == null || value >= row.min) &&
-    (row.max == null || value <= row.max)
-  const busy = save.isPending || reset.isPending
-  const label = t(lookup(LABELS, row.key) ?? row.key)
-  const range =
-    row.min != null && row.max != null
-      ? t("aralık {{min}}–{{max}} · varsayılan {{default}}", {
-          min: formatNumber(row.min),
-          max: formatNumber(row.max),
-          default: formatNumber(row.default),
-        })
-      : t("varsayılan {{default}}", { default: formatNumber(row.default) })
-  const submit = async () => {
-    try {
-      await save.mutateAsync({ key: row.key, value })
-    } catch (e) {
-      toast.error(errorMessage(e))
-      return
-    }
-    toast.success(t("“{{label}}” {{value}} oldu.", { label, value }))
-  }
-  const back = async () => {
-    try {
-      await reset.mutateAsync(row.key)
-    } catch (e) {
-      toast.error(errorMessage(e))
-      return
-    }
-    setDraft(String(row.default))
-    toast.success(t("“{{label}}” varsayılana döndü.", { label }))
-  }
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <label htmlFor={row.editable ? id : undefined} className="flex flex-wrap items-center gap-2 text-sm">
-          {label}
-          {row.set_by === "tenant" && <StatusBadge tone="warning">{t("Kurum değiştirdi")}</StatusBadge>}
-          {row.set_by === "operator" && <StatusBadge tone="neutral">{t("Operatör ayarladı")}</StatusBadge>}
-        </label>
-        <span id={`${id}-range`} className="text-label text-muted-foreground tabular-nums">
-          {range}
-        </span>
-      </div>
-      {row.editable ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            id={id}
-            type="number"
-            inputMode="numeric"
-            min={row.min ?? 0}
-            max={row.max ?? undefined}
-            aria-describedby={`${id}-range`}
-            aria-invalid={!valid}
-            className="w-24 tabular-nums"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <Button size="sm" disabled={busy || !valid || value === row.value} onClick={() => void submit()}>
-            {t("Kaydet")}
-          </Button>
-          {row.set_by === "tenant" && (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void back()}>
-              {t("Varsayılana dön")}
-            </Button>
-          )}
-        </div>
-      ) : (
-        <span className="text-sm font-medium tabular-nums">{formatNumber(row.value)}</span>
-      )}
-    </li>
+    <LimitRow
+      row={row}
+      label={t(lookup(LABELS, row.key) ?? row.key)}
+      hint={
+        row.min != null && row.max != null
+          ? t("aralık {{min}}–{{max}} · varsayılan {{default}}", {
+              min: formatNumber(row.min),
+              max: formatNumber(row.max),
+              default: formatNumber(row.default),
+            })
+          : t("varsayılan {{default}}", { default: formatNumber(row.default) })
+      }
+      savedText={String}
+      save={save}
+      reset={reset}
+      inputClassName="w-24"
+    />
   )
 }
