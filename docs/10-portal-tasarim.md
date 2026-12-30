@@ -121,7 +121,8 @@ derleme hatası verir, başka türün etiketine düşmez. Soru ve cevap hiçbir 
 metin, alt görevin işi, bağlı sisteme giden alanlar, üretilen dosyanın adı), tıklayınca "Sonuç" ya da "Bulunanlar"; web
 aramasında yalnız kayıt sayısı. Adımla çağrı kimliğinden eşleşir; vazgeçilen işlemin içeriği karar satırındadır. Metin maskeli
 gelir ve düz metin çizilir; kısaltılan "…" ile biter, kısaltılamayan "kısaltılamadı" yazar. İçerik yoksa adımlar yine görünür,
-alt yazı nedenini söyler (kayıt kapalı: Ayarlar'a yönlendirir; kayıt yazılamadı; saklama süresi doldu). İzin yoksa istek atılmaz.
+alt yazı nedenini söyler (kayıt kapalı: Ayarlar'a yönlendirir; kayıt yazılamadı; saklama süresi doldu;
+bu kanalda kayıt tutulmaz). İzin yoksa istek atılmaz.
 Her istek denetim kaydına yazıldığı için bir açılış bir istektir: odaklanınca, yeniden bağlanınca ya da hatadan sonra
 kendiliğinden yinelenmez; "Tekrar dene" elle.
 **Adım satırı ortaktır** (`components/shared/step-rows`; sohbet de kullanır): bütün metin düz metin, görünmeyen ve yazı yönünü

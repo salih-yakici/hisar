@@ -86,6 +86,7 @@
   "Ayarlar › Koşu ayrıntısı kaydı": "Settings › Run detail recording",
   "Bu koşunun komut kaydı yazılamadı.": "The command record of this run could not be written.",
   "Saklama süresi doldu.": "The retention period has ended.",
+  "Bu kanalda komut kaydı tutulmaz.": "Commands are not recorded for this channel.",
   "kısaltılamadı": "could not be shortened",
   "Koşu çok uzun olduğu için bazı adımlar gösterilmedi.": "Some steps are not shown because the run was very long."
 }

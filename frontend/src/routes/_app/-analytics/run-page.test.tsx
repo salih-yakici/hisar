@@ -182,6 +182,7 @@ describe("Koşu sayfası › içerik (kurum kaydı açtıysa)", () => {
   it.each([
     ["failed", "Bu koşunun komut kaydı yazılamadı."],
     ["expired", "Saklama süresi doldu."],
+    ["out_of_scope", "Bu kanalda komut kaydı tutulmaz."],
   ] as const)("%s: adımlar kalır, neden içerik olmadığı yazar", async (state, why) => {
     stubApi({ [API]: recorded, [DETAIL]: detail({ state }) })
     await renderRoute(PAGE, VIEWER)

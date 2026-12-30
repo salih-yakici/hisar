@@ -31,7 +31,7 @@ const MISSING = enumMap(runDetailStateValues)<string | null>({
   failed: k("Bu koşunun komut kaydı yazılamadı."),
   off: null,
   expired: k("Saklama süresi doldu."),
-  out_of_scope: null,
+  out_of_scope: k("Bu kanalda komut kaydı tutulmaz."),
 })
 
 /** Kartın alt yazısı: satırlarda ne göründüğü ve içerik yoksa nedeni. */
