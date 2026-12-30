@@ -72,6 +72,14 @@ def observe_recovery(retries: int, *, fallback_used: bool) -> None:
         ASSISTANT_FALLBACKS.inc()
 
 
+RUN_DETAIL = Counter("hisar_run_detail_total", "Koşu ayrıntısı kaydı (KAY; sonuca göre: written | mask_failed | "
+                     "store_failed | overloaded | gone)", ["outcome"])
+
+
+def observe_run_detail(outcome: str) -> None:
+    RUN_DETAIL.labels(outcome).inc()
+
+
 def observe_empty_answer() -> None:
     ASSISTANT_EMPTY.inc()
 
