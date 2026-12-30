@@ -22,6 +22,7 @@ from apps.agent_service.wiring.infra import (
     build_image_reader,
     build_marketplace_source,
     build_presentation,
+    build_run_detail,
     build_run_service,
     build_sandbox,
     build_scaling,
@@ -76,6 +77,7 @@ async def main() -> None:
     state.sandbox = build_sandbox(settings, state.sandbox_http, "sandbox-runs")
     state.guard_tokens = build_guard_tokens("runs-worker")                     # KS; kasa yoksa None
     build_web_search(settings, state)                                          # WA; kurulumda kapalıysa None
+    state.run_details = build_run_detail(settings, state.http, state.sessions)     # KAY; kurulumda kapalıysa None
     state.presentation = build_presentation(settings, state.http, "runs-worker")   # SM; kurulumda kapalıysa None
     build_scaling(state, settings)
     state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)   # webhook işleri kayıtla aynı transaction'da

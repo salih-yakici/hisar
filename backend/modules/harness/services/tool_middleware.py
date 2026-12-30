@@ -50,6 +50,7 @@ from modules.harness.domain.web_search import step_message as web_step_message
 from modules.harness.ports import PendingActions, TaskAutonomy, ToolCatalog
 from modules.harness.services.call_trail import ARGUMENT_CHARS, RunTrail, found_titles, tagged, without_found_page
 from modules.harness.services.code_queue import QueueNotice
+from modules.harness.services.detail_capture import capture_inputs, capture_result
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
 from modules.platform.contract import TenantLimits
 from modules.studio.contract import WaitPhrase
@@ -295,11 +296,14 @@ class ToolSteps(AgentMiddleware):
         if request.tool is None:                     # model listede olmayan bir araç uydurdu
             output, ok, error = f"Araç başarısız: Bilinmeyen araç: {name}", False, "failed"
         else:
+            capture_inputs(step, args)               # onayda düzenlenen girdi öncekinin yerine
             try:
                 response = await _reply(handler(request), limit_s, write=binding is not None and binding.write)
                 output, ok = str(response.content) if isinstance(response, ToolMessage) else str(response), True
+                capture_result(step, output, ok=True)
             except ToolError as exc:
                 output, ok = f"Araç başarısız: {exc}", False
+                capture_result(step, str(exc), ok=False)
                 error = "tool_error" if step.startswith("mcp:") else "failed"
                 message = short(str(exc)) if step.startswith("mcp:") and caller.is_portal_chat else None
                 if step == WEB_SEARCH:      # sabit Türkçe neden (sınır / yapılamıyor)
@@ -310,6 +314,7 @@ class ToolSteps(AgentMiddleware):
                 raise                                # sonucu bilinmeyen yazma: adımını yazma katmanı yazar (CY2)
             except AppError as exc:                  # alt servis (rag, MCP geçidi) hatası: döngü sürer
                 output, ok = f"Araç başarısız: {exc.message}", False
+                capture_result(step, exc.message, ok=False)
                 error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
                 message = short(exc.message) if caller.is_portal_chat else None
                 if exc.code == "mcp_user_auth_required" and binding is not None:     # ADR-072

@@ -38,6 +38,9 @@ class AgentSettings(CoreSettings):
     # Maskeleme çağrısının süresi: kısa ve ayrı (araç bütçesi `tool_call_timeout_s`'nin içinde; yavaş guard aramayı
     # bekletmez, araç "yapılamıyor" der). Varsayılan yeterli; ortamda ayrıca verilmesi gerekmez
     web_search_mask_timeout_s: float = Field(default=5.0, gt=0, le=30)
+    # Koşu ayrıntısı (KAY, ADR-112): kurulum anahtarı; kurum ayrıca açar. Maske guard-service'in adresi ve belirteciyle,
+    # web aramasından bağımsız
+    run_detail_enabled: bool = False
     sandbox_service_token: str | None = None
     # Sunum motoru (SM, ADR-108; docgen-service, iç `docgen` ağı): `create_presentation` çizimi. Kurulum bayrağı
     # (portal-api ile aynı PRESENTATIONS_ENABLED), çağıran başına servis belirteci (agent-service DOCGEN_TOKEN_AGENT,

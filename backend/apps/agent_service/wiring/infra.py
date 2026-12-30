@@ -25,6 +25,8 @@ from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS
 from modules.harness.adapters.brave_search import BraveWebSearch
 from modules.harness.adapters.http_browser_mcp import HttpBrowserMcp
 from modules.harness.adapters.http_query_masker import HttpQueryMasker
+from modules.harness.adapters.http_text_masker import HttpTextMasker
+from modules.harness.adapters.pg_run_details import PgRunDetails
 from modules.harness.adapters.pg_run_idempotency import PgRunIdempotency
 from modules.harness.adapters.pg_runs import PgRunStore
 from modules.harness.adapters.pg_task_notices import PgTaskNotices
@@ -37,6 +39,7 @@ from modules.harness.services.caller_service import CallerService
 from modules.harness.services.code_queue import CodeGates
 from modules.harness.services.local_gate import ConcurrencyGate
 from modules.harness.services.presentation_tool import PresentationPorts
+from modules.harness.services.run_detail import RunDetailRecorder
 from modules.harness.services.run_service import Handler, RunService
 from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.harness.services.webhook_service import WebhookNotifier
@@ -49,6 +52,7 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
+from modules.platform.adapters.pg_users import PgUserRepository
 from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
 from modules.sandbox.contract import JOB_TOKEN_AUDIENCE
 from modules.studio.adapters.cached_wait_phrases import CachedWaitPhrases
@@ -132,6 +136,20 @@ def build_web_search(settings: AgentSettings, state: AppState) -> None:
         BraveWebSearch(state.web_http, key),
         HttpQueryMasker(state.http, guard_url, guard_token, timeout_s=settings.web_search_mask_timeout_s),
         PgWebSearchUsage(state.sessions))
+
+
+def build_run_detail(settings: AgentSettings, client: httpx.AsyncClient,
+                     sessions: async_sessionmaker[AsyncSession]) -> RunDetailRecorder | None:
+    """Koşu ayrıntısı (KAY, ADR-112): yalnızca `RUN_DETAIL_ENABLED`'a bakar, web araması kapalıyken de çalışır. Guard
+    adresi ya da belirteci yoksa None: koşular ayrıntısız sürer. Süreç başına tek (bekleyen iş sınırı ortak)."""
+    if not settings.run_detail_enabled:
+        return None
+    url, token = settings.guard_service_url, settings.guard_service_token
+    if not (url and token):
+        log.warning("agent.run_detail_not_configured", extra={"missing": [
+            name for name, value in (("GUARD_SERVICE_URL", url), ("GUARD_SERVICE_TOKEN", token)) if not value]})
+        return None
+    return RunDetailRecorder(HttpTextMasker(client, url, token), PgRunDetails(sessions, PgUserRepository))
 
 
 CLIENT_MARGIN_S = 5      # sunum aracının katman süresi istemcininkinden uzun: süre dolunca Türkçe araç hatası

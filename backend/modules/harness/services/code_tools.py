@@ -22,6 +22,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from modules.harness.domain.gate import COMMAND_MAX_S, code_call_s
 from modules.harness.ports import ExecOutcome, GeneratedFile, Sandbox
+from modules.harness.services.call_trail import note_raw
 from modules.harness.services.code_queue import CodeQueue, unavailable
 from modules.harness.services.code_session import CodeSession
 from modules.harness.services.workspace_files import WorkspaceFiles
@@ -201,12 +202,9 @@ class CodeTools:
             if not started:
                 raise unavailable() from None
             r = TIMED_OUT
-        parts = [f"çıkış kodu: {r.exit_code}" + (" (süre doldu)" if r.timed_out else "")]
-        if r.stdout.strip():
-            parts.append("stdout:\n" + r.stdout[-self._output_chars:])
-        if r.stderr.strip():
-            parts.append("stderr:\n" + r.stderr[-self._output_chars // 2:])
-        text = "\n".join(parts)
+        head = f"çıkış kodu: {r.exit_code}" + (" (süre doldu)" if r.timed_out else "")
+        text = _outcome(head, r.stdout[-self._output_chars:], r.stderr[-self._output_chars // 2:])
+        note_raw(_outcome(head, r.stdout, r.stderr))
         if r.exit_code != 0:
             raise CodeToolError(text)
         return text if (r.stdout.strip() or r.stderr.strip()) else text + "\n(çıktı yok)", r
@@ -264,6 +262,11 @@ _TYPES = {".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.
 def content_type(name: str) -> str:
     ext = posixpath.splitext(name.lower())[1]
     return _TYPES.get(ext) or mimetypes.guess_type(name)[0] or "application/octet-stream"
+
+
+def _outcome(head: str, stdout: str, stderr: str) -> str:
+    return "\n".join([head, *(f"{name}:\n{out}" for name, out in (("stdout", stdout), ("stderr", stderr))
+                              if out.strip())])
 
 
 def _rel(path: object) -> str:

@@ -169,7 +169,8 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        web_search=getattr(state, "web_search", None),               # WA: kurulumda açıksa
                        presentation=getattr(state, "presentation", None),           # SM: docgen bağlıysa
                        saved_reasoning=PgSavedReasoning(state.sessions),            # GDS: kişinin düşünme seviyesi
-                       code_gates=getattr(state, "code_gates", None))               # CAK: kod çalıştırma sırası
+                       code_gates=getattr(state, "code_gates", None),               # CAK: kod çalıştırma sırası
+                       run_details=getattr(state, "run_details", None))             # KAY: koşu ayrıntısı, süreçte tek
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict[str, Any]],

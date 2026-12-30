@@ -474,7 +474,7 @@ async def test_drain_waits_for_open_close_jobs_and_gives_up_after_its_time():
     async def job():
         started.set()
         await go.wait()
-    task = code_session._detached(job())
+    task = code_session.detached(job())
     await started.wait()
     await code_session.drain(0.01)
     assert not task.done()

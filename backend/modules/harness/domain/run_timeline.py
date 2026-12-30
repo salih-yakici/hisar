@@ -38,11 +38,14 @@ def add_files(event: dict[str, Any], files: Sequence[Any]) -> None:
     event["file_bytes"] = event.get("file_bytes", 0) + sum(f.size for f in files)
 
 
-def add_code_files(events: Sequence[dict[str, Any]], files: Sequence[Any]) -> None:
-    """Kodun dosyaları koşu kapanırken teslim edilir: son kod çalıştıran olaya (alt görevde koştuysa onunkine)."""
+def add_code_files(events: Sequence[dict[str, Any]], files: Sequence[Any]) -> str | None:
+    """Kodun dosyaları koşu kapanırken teslim edilir: son kod çalıştıran olaya (alt görevde koştuysa onunkine).
+    Dönen: o olayın çağrı kimliği."""
     ran = next((e for e in reversed(events) if e["k"] == "tool" and _ran_code(e)), None)
-    if files and ran is not None:
-        add_files(ran, files)
+    if not files or ran is None:
+        return None
+    add_files(ran, files)
+    return ran.get("id")
 
 
 def _ran_code(event: dict[str, Any]) -> bool:

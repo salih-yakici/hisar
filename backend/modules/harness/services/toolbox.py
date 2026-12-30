@@ -21,7 +21,7 @@ from modules.harness.domain.web_search import SCHEMA as WEB_SEARCH_SCHEMA
 from modules.harness.domain.web_search import WEB_SEARCH
 from modules.harness.ports import Calculator, Library, McpTools, SearchGateway
 from modules.harness.services.browser_tools import BrowserToolError, BrowserTools
-from modules.harness.services.call_trail import note_titles
+from modules.harness.services.call_trail import note_raw, note_titles
 from modules.harness.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
 from modules.harness.services.presentation_tool import PresentationFailedError, PresentationTool
 from modules.harness.services.web_search_tool import WebSearchFailedError, WebSearchTool
@@ -227,6 +227,7 @@ class Toolbox:
                 raise
             text, failed = exc.text, True            # okumada cevapsızlık sıradan araç hatası
         if failed:
+            note_raw(text)
             raise ToolError(text[:300] or "bağlı sistem hata döndü")
         return text or "Sonuç boş."
 

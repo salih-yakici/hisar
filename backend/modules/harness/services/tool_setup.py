@@ -51,6 +51,7 @@ from modules.harness.services.browser_tools import BrowserTools
 from modules.harness.services.call_trail import RunTrail, open_call
 from modules.harness.services.code_queue import CodeGates, CodeQueue, QueueNotice, shares
 from modules.harness.services.code_tools import CodeTools
+from modules.harness.services.detail_capture import detail_share
 from modules.harness.services.presentation_tool import PresentationPorts, PresentationTool
 from modules.harness.services.token_budget import TOKEN_COUNTER
 from modules.harness.services.tool_middleware import public_args
@@ -321,7 +322,8 @@ class ToolSetup:
                  "tool_calls": [{"id": call_id, "type": "function", "function": {
                      "name": "search_documents", "arguments": json.dumps(args, ensure_ascii=False)}}]},
                 {"role": "tool", "tool_call_id": call_id, "content": output,
-                 "artifact": run_trail.pack([step], toolbox.sources[cited:], [], run)}]
+                 "artifact": {**run_trail.pack([step], toolbox.sources[cited:], [], run),
+                              **detail_share(call.run, call.id, (), run)}}]
 
 
 def fit_tool_schemas(mcp: dict[str, McpBinding], cap_tokens: int) -> tuple[dict[str, McpBinding], int]:

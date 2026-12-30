@@ -53,7 +53,8 @@ def _log_context() -> Context:
     return context
 
 
-def _detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
+def detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
+    """Koşudan bağımsız iş; süreç kapanırken `drain` bekler."""
     return _background(work, _log_context())
 
 
@@ -132,7 +133,7 @@ class CodeSession:
             return
         self._ended = True
         if self.id is not None or self._opening is not None or self._cleanups:
-            await asyncio.wait({_detached(self._end())}, timeout=ANSWER_WAIT_S)
+            await asyncio.wait({detached(self._end())}, timeout=ANSWER_WAIT_S)
 
     # --- açılış ---------------------------------------------------------------------------------------------------
 
@@ -221,7 +222,7 @@ class CodeSession:
         await self._shut(opened.id)
 
     def _cleanup(self, work: Coroutine[Any, Any, None]) -> None:
-        task = _detached(work)
+        task = detached(work)
         self._cleanups.add(task)
         task.add_done_callback(self._cleanups.discard)
 

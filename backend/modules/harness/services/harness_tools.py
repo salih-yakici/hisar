@@ -29,6 +29,7 @@ from modules.harness.ports import TenantLimits
 from modules.harness.services.answer_checks import marked_message
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.call_trail import note_running
+from modules.harness.services.detail_capture import capture_question
 from modules.harness.services.harness import hisar_tool, search_tool
 from modules.harness.services.run_result import delegate_output
 from modules.harness.services.sub_run import absorb, failure_text
@@ -190,6 +191,8 @@ class DelegateTool:
             try:
                 sub_assistant, sub_caller, sub_collections = await self.resolver.resolve(
                     caller, slug, {"metadata": {}}, ctx.channel, delegate=True, environment=ctx.environment)
+                if not sub_assistant.sealed:
+                    capture_question(str(args.get("question", "")).strip())
                 limit = float(await self.limits.get(tenant, Limit.DELEGATE_TIMEOUT_S))
                 if self.deadline is not None:
                     limit = max(1.0, min(limit, self.deadline - time.monotonic()))
@@ -202,7 +205,7 @@ class DelegateTool:
                         sub=SubRun(depth=self.depth + 1, chain=(*self.chain, assistant.slug),
                                    deadline=time.monotonic() + limit, scope=sub_scope, result=child,
                                    resuming=self.resuming, files=self.files, queue=run.queue,
-                                   trail=run.trail.child(call_id))), timeout=limit)
+                                   trail=run.trail.child(call_id, sealed=sub_assistant.sealed))), timeout=limit)
             except GraphInterrupt:
                 # Alt asistan onay bekliyor: kart bu (kök) çalıştırmanın; zincir karta yazılır, durma yukarı taşınır
                 proposed = child.pending_action

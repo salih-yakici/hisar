@@ -55,6 +55,7 @@ from modules.harness.ports import (
 )
 from modules.harness.services.agent_sources import AgentSources, StudioAgentSource
 from modules.harness.services.assistant_resolver import AssistantResolver
+from modules.harness.services.call_trail import RunTrail
 from modules.harness.services.code_queue import CodeGates
 from modules.harness.services.engine import AgentEngine
 from modules.harness.services.gate_lease import GateLease, run_limit_s
@@ -62,6 +63,7 @@ from modules.harness.services.gate_queue import enter, new_ticket, turns
 from modules.harness.services.image_input import ImageInput
 from modules.harness.services.local_gate import ConcurrencyGate
 from modules.harness.services.presentation_tool import PresentationPorts
+from modules.harness.services.run_detail import RunDetailRecorder
 from modules.harness.services.run_result import as_sse, completion, error_body, final_events, finish
 from modules.harness.services.tenant_clock import TenantClockSource
 from modules.harness.services.tool_middleware import SubRun
@@ -95,14 +97,16 @@ class AgentRunner:
                  browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None,
                  wait_phrases: WaitPhraseSource | None = None, zones: TenantTimezones | None = None,
                  web_search: WebSearchPorts | None = None, presentation: PresentationPorts | None = None,
-                 saved_reasoning: SavedReasoning | None = None, code_gates: CodeGates | None = None) -> None:
+                 saved_reasoning: SavedReasoning | None = None, code_gates: CodeGates | None = None,
+                 run_details: RunDetailRecorder | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5). `model_sampling`: rol → modelin örnekleme
         şeması (MAY); verilmezse asistanın gelişmiş değerleri gönderilmez. `model_reasoning`: rol → düşünme (RE).
         `saved_reasoning`: kişinin genel sohbet seviyesi (GDS; yoksa kurumunki). `model_vision` / `images`: rol → resim
         girdisi ve kuralı (GR; yoksa resimli istek 422). `fallback_vision`: yedek modelin adı → resim girdisi.
-        `code_gates`: kod çalıştırma sırası (CAK); verilmezse süreç içi."""
+        `code_gates`: kod çalıştırma sırası (CAK); verilmezse süreç içi. `run_details`: koşu ayrıntısı (KAY), süreç
+        başına tek; kurulumda kapalıysa None."""
         if model_context is None:
             raise TypeError("AgentRunner: model_context gerekli (models.toml)")
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -110,6 +114,7 @@ class AgentRunner:
         self._store, self._skills = store, skills or {}
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
         self._run_log = run_log              # koşu özeti (ADR-031); yoksa kaydedilmez
+        self._run_details = run_details
         self._user_tokens = user_tokens      # kişi başına aylık bütçe (KK); yoksa denetlenmez
         self._clock = TenantClockSource(now, zones)   # kurumun saat dilimi (DZ3 A5)
         self._model_context = model_context
@@ -157,6 +162,8 @@ class AgentRunner:
             caller, slug, body, ctx.channel, environment=ctx.environment, project=ctx.project_instructions)
         body, images = await self._images.for_run(resolved, body, self._model_vision(assistant.model))  # GR, rolle
         ctx = replace(ctx, caller=replace(resolved, user=ctx.caller.user), images=images)
+        if self._run_details is not None:
+            ctx = replace(ctx, details=await self._run_details.open(ctx, self._limits))
         caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id
         # Ekli dosyalar (ADR-038) yalnızca portal sohbetinden; API / gömme anahtarında yok sayılır
         attachments = read_attachments(body) if caller.is_portal_chat else []
@@ -206,7 +213,7 @@ class AgentRunner:
         try:
             result = await self._engine.run(ctx, assistant, messages, collections, body.get("max_tokens"),
                                             attachments=attachments, write=write, action=decision,
-                                            sub=SubRun(result=so_far))
+                                            sub=_root(ctx, assistant, so_far))
         except Exception as exc:
             await self._record(ctx, assistant, started, so_far, exc)
             raise
@@ -261,7 +268,7 @@ class AgentRunner:
             "cancelled" if cancelled else finish(exc, result), tuple(result.trace) if result else (),
             # thread'de devam kendi koşusudur (özet kendi satırına); /v1/runs devamı alt satır
             str(ctx.run_id) if ctx.run_id else None, ctx.resuming and ctx.thread is None, ctx.end_user,
-            caller.user if caller.acts_as_user else None)
+            caller.user if caller.acts_as_user else None, ctx.details is not None)
         if record.retries or record.fallback_used:
             metrics.observe_recovery(record.retries, fallback_used=record.fallback_used)
         metrics.observe_assistant_run(record.outcome, record.error_category, record.channel,
@@ -269,9 +276,12 @@ class AgentRunner:
         if self._run_log is None:
             return
         try:
-            await self._run_log.record(caller.tenant_id, record)
+            row = await self._run_log.record(caller.tenant_id, record)
         except Exception:
             log.warning("agent.run_record_failed", exc_info=True)
+            return
+        if ctx.details is not None and self._run_details is not None:
+            self._run_details.submit(caller.tenant_id, row, ctx.details)       # maske ve kayıt arkada (KAY)
 
     async def _stream_events(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict[str, Any]],
                              collections: tuple[uuid.UUID, ...], max_tokens: int | None,
@@ -329,7 +339,7 @@ class AgentRunner:
         so_far = AgentResult(answer="")
         try:
             result = await self._engine.run(ctx, assistant, messages, collections, max_tokens, sink=queue.put,
-                                            sub=SubRun(result=so_far), **run)
+                                            sub=_root(ctx, assistant, so_far), **run)
         except asyncio.CancelledError:
             # İstemci durdurdu ya da koptu: koşu özeti `cancelled` (hata sayılmaz), iptal sürer
             await self._record(ctx, assistant, begun, so_far, None, cancelled=True)
@@ -347,6 +357,11 @@ def _started(work: Callable[[], Coroutine[Any, Any, None]], lease: GateLease | N
     if lease is not None:
         lease.start()
     return asyncio.create_task(work())
+
+
+def _root(ctx: RunContext, assistant: AssistantDefinition, so_far: AgentResult) -> SubRun:
+    """Kök koşu; mühürlü ajanda koşu ayrıntısı hiç yakalanmaz (KAY K11)."""
+    return SubRun(result=so_far, trail=RunTrail(details=None if assistant.sealed else ctx.details))
 
 
 def _wall(started: float) -> datetime:

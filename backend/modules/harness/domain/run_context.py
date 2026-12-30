@@ -22,6 +22,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.decision import Decision
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.run import end_user_if_valid
+from modules.harness.domain.run_detail import RunDetailLog
 from modules.harness.domain.run_images import RunImages
 from modules.studio.contract import DRAFT_SLUG, RESERVED_SLUGS, SLUG_PATTERN, Environment
 
@@ -58,6 +59,7 @@ class RunContext:
     # Kök form taslağı mı (kaydedilmemiş ayarla deneme): alt görev, plan adımı ve alt asistan da bu bağlamla koşar,
     # yazma yasağı onlara da iner (`draft_write_allowed`). Addan ayrı: hiç kaydedilmemiş asistanın adı yoktur (KGD)
     draft: bool = False
+    details: RunDetailLog | None = None         # koşu ayrıntısının günlüğü (KAY); kayıt kapalıysa None
     draft_assistant: str | None = None          # denenen kayıtlı asistanın kısa adı; yalnızca `rule_slug` okur
 
     def rule_slug(self, slug: str) -> str:

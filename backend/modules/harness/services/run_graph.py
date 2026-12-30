@@ -220,7 +220,8 @@ class RunGraph:
         given = await graph_input(r, snapshot, history, action)
         if r.recovered and given is None and snapshot is not None:
             # Düşmeden önceki adımlar ve kaynaklar araç iletilerinden, teslim edilmiş dosyalar kayıttan
-            restore_trail(snapshot.values.get("messages") or [], r.result, r.toolbox, str(r.ctx.run_id))
+            restore_trail(snapshot.values.get("messages") or [], r.result, r.toolbox, r.trail,
+                          str(r.ctx.run_id))
             r.result.files.extend(saved := await self._setup.run_files(r.ctx))
             r.files.add(len(saved))
         r.run_start = partial(run_start, agent, config, [] if r.resumed else history)
@@ -244,7 +245,9 @@ class RunGraph:
                                                await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
                 r.files.add(len(delivered))
                 r.result.files.extend(delivered)
-                add_code_files(r.result.trace, delivered)
+                ran = add_code_files(r.result.trace, delivered)
+                if ran and r.trail.details is not None:
+                    r.trail.details.add_files(ran, (f.name for f in delivered))
                 r.result.sandbox = code.isolation
         finally:
             if code is not None:              # teslim kesilse de (istemci koptu) alan kaydedilir ve kapanır (CAK)
