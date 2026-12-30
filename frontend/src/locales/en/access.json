@@ -149,7 +149,7 @@
   "Bütün görevleri gör, durdur; başkasının görevine tetik kur": "View and stop all tasks; set triggers on others' tasks",
   "Görev kademesini değiştir": "Change task autonomy level",
   "Görevi tam özerk kademeye al": "Move tasks to full autonomy",
-  "Görev ayarlarını (eşikler) değiştir": "Change task settings (thresholds)",
+  "Görev, bütçe ve araç sınırlarını değiştir": "Change task, budget and tool limits",
   "İşlem onay kurallarını değiştir": "Change action approval rules",
   "Çalıştırma bildirimi adreslerini gör": "View run notification endpoints",
   "Çalıştırma bildirimi adreslerini yönet": "Manage run notification endpoints",

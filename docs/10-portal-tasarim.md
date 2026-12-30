@@ -823,7 +823,7 @@ tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar s
 
 ### Ayarlar (MA)
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
-Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları; Genel asistan tam genişlikte, altta), **Görevler** (Tam
+Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları; Genel asistan tam genişlikte, altta; Bekleme ifadeleri; Araç kullanım sınırları), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
 owner/admin), **Kurum** (Kurum logosu — IKK, PNG / JPEG / WebP, seçilince hemen yüklenir, sınırı `tenant_logo_max_bytes`; Saat dilimi ve Sohbette resim — üçü de `platform.settings.manage`, aşağıda; Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
@@ -1110,6 +1110,16 @@ penceresi skill güncellemelerini listeler ("Skill güncellendi: X v1 → v2"); 
 kurumun bütün asistanlarına uygulanan dil / hitap / üslup kuralları. Genel asistanın kendi talimatı
 kendi kartındaki "Talimat" alanındadır. **Adımlar:** bağlı sistem adımında girdiler (ör. JQL) tanım listesi olarak,
 sonuç özeti ("4 kayıt" / "sonuç boş"); boş sonuç adımlar kapalıyken de küçük notla görünür.
+
+**Araç kullanım sınırları (DYS):** Ayarlar › Asistanlar'da, en altta; `/tenants/me/tool-limits`. İki satır: bir cevapta
+toplam araç çağrısı ve aynı aracın çağrısı. Değer, varsayılan, aralık ve düzenleme izni sunucudan. Kartı
+`studio.assistants.manage` izni olan görür, `harness.tasks.limits` izni olan değiştirir; yalnız ikinci izni taşıyan özel
+rol kartı göremez. Aynı aracın sınırı toplamı geçemez: geçecek değer ve geçirecek "Varsayılana dön" istek gitmeden
+satırda söylenir, önce hangi sınırın değişeceği yazar. Operatör sırayı bozmuşsa değer olduğu gibi görünür, kurum yalnız
+sırayı düzelten değeri yazar. Rozetler: "Kurum değiştirdi" (yalnız bunda "Varsayılana dön" var) ve "Operatör ayarladı".
+Operatör sınırı kaldırmışsa (0) "Sınırsız" yazar, kutu boştur, geçerli sayı yazılınca Kaydet açılır; aralık dışındaki
+operatör değerinde satır, kurumun o değere kendisi dönemeyeceğini söyler. Satır `components/shared/limit-row.tsx`
+(görev ayarları ve kişi bütçesiyle ortak).
 
 **Onay kartı (ADR-040):** asistan yazma aracını çağırınca cevabın altında kart: "Onayın gerekiyor · <sistem> ›
 <araç>", alanlar tanım listesi (uzun değer katlanır), geri sayım, **Onayla** / **Vazgeç**. Karar kullanıcının

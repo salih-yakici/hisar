@@ -1,10 +1,11 @@
-/** Kurumun değiştirebildiği tek kısıt satırı (görev ayarları, kişi bütçesi): kurum sahibi platform aralığında yazar ya
- * da varsayılana döner, ötekiler yalnız görür. Metinler ve kaydetme kancaları kullanan özelliğin. */
-import { useId, useState } from "react"
+/** Kurumun değiştirebildiği tek kısıt satırı (görev ayarları, kişi bütçesi, araç sınırları): kurum sahibi platform
+ * aralığında yazar ya da varsayılana döner, ötekiler yalnız görür. Metinler ve kaydetme kancaları kullanan özelliğin. */
+import { useId, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { toast } from "sonner"
 
+import { InlineError } from "@/components/shared/inline-error"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -12,7 +13,7 @@ import type { components } from "@/lib/api-types.gen"
 import { errorMessage } from "@/lib/errors"
 import { formatNumber } from "@/lib/format"
 
-/** Kısıt satırlarının ortak alanları; görev ayarları ve kişi bütçesi aynı biçimi döner. */
+/** Kısıt satırlarının ortak alanları; üç ekranın ucu da aynı biçimi döner. */
 type Limit = Omit<components["schemas"]["TaskLimitOut"], "group">
 interface Mutation<TVars> {
   isPending: boolean
@@ -23,8 +24,10 @@ export function LimitRow({
   row,
   label,
   hint,
-  valueText = formatNumber(row.value),
+  zeroText,
+  valueText = zeroText && row.value === 0 ? zeroText : formatNumber(row.value),
   savedText = formatNumber,
+  check,
   save,
   reset,
   className,
@@ -32,11 +35,15 @@ export function LimitRow({
 }: {
   row: Limit
   label: string
-  hint?: string
+  hint?: ReactNode
+  /** Verilirse 0 sayı olarak değil bu yazıyla görünür, kutu boş kalır (kurumun yazamadığı "sınırsız") */
+  zeroText?: string
   /** Salt okunur satırdaki değer */
   valueText?: string
   /** Kayıt bildirimindeki değer */
   savedText?: (value: number) => string
+  /** Değer yazılamıyorsa nedeni; satırda görünür, istek gitmez. Varsayılana dönüşte de sorulur. */
+  check?: (value: number) => string | null
   save: Mutation<{ key: string; value: number }>
   reset: Mutation<string>
   className?: string
@@ -44,12 +51,14 @@ export function LimitRow({
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const [draft, setDraft] = useState(String(row.value))
+  const shown = zeroText && row.value === 0 ? "" : String(row.value)
+  const [draft, setDraft] = useState(shown)
+  const [resetTried, setResetTried] = useState(false)
   // Sunucudan yeni değer gelince kutu onu gösterir
   const [served, setServed] = useState(row.value)
   if (served !== row.value) {
     setServed(row.value)
-    setDraft(String(row.value))
+    setDraft(shown)
   }
   const value = Number(draft)
   const valid =
@@ -57,6 +66,8 @@ export function LimitRow({
     Number.isInteger(value) &&
     (row.min == null || value >= row.min) &&
     (row.max == null || value <= row.max)
+  const resetProblem = resetTried ? check?.(row.default) : null
+  const problem = draft === shown ? null : check?.(value)
   const busy = save.isPending || reset.isPending
   const submit = async () => {
     try {
@@ -68,12 +79,15 @@ export function LimitRow({
     toast.success(t("“{{label}}” {{value}} oldu.", { label, value: savedText(value) }))
   }
   const back = async () => {
+    setResetTried(true)
+    if (check?.(row.default)) return
     try {
       await reset.mutateAsync(row.key)
     } catch (e) {
       toast.error(errorMessage(e))
       return
     }
+    setResetTried(false)
     setDraft(String(row.default))
     toast.success(t("“{{label}}” varsayılana döndü.", { label }))
   }
@@ -90,6 +104,9 @@ export function LimitRow({
             {hint}
           </span>
         )}
+        <InlineError id={`${id}-problem`} className="max-w-prose text-label">
+          {problem ?? (resetProblem && t("Varsayılana dönülemedi. {{reason}}", { reason: resetProblem }))}
+        </InlineError>
       </div>
       {row.editable ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -99,13 +116,21 @@ export function LimitRow({
             inputMode="numeric"
             min={row.min ?? 0}
             max={row.max ?? undefined}
-            aria-describedby={`${id}-hint`}
-            aria-invalid={!valid}
+            placeholder={shown === "" ? zeroText : undefined}
+            aria-describedby={`${id}-hint ${id}-problem`}
+            aria-invalid={check ? Boolean(problem) : !valid}
             className={cn("tabular-nums", inputClassName)}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setResetTried(false)
+            }}
           />
-          <Button size="sm" disabled={busy || !valid || value === row.value} onClick={() => void submit()}>
+          <Button
+            size="sm"
+            disabled={busy || !valid || Boolean(problem) || value === row.value}
+            onClick={() => void submit()}
+          >
             {t("Kaydet")}
           </Button>
           {row.set_by === "tenant" && (

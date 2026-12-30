@@ -131,7 +131,7 @@
   "Değer modelin bağlam sınırından büyük olamaz. Daha küçük bir değer gir.": "The value can't exceed the model's context limit. Enter a smaller value.",
   "Bu kurumda kısıt zaten varsayılan değerde.": "This limit is already at its default for this organization.",
   "Gerekçe yaz; değişiklik denetim kaydına geçer.": "Write a reason; the change is recorded in the audit log.",
-  "Değer sıfır ya da daha büyük olmalı.": "The value must be zero or greater.",
+  "Değer izin verilen sınırların dışında.": "The value is outside the allowed limits.",
   "Herkese açık e-posta alanı (gmail.com vb.) kullanılamaz. Kurumunun kendi alan adını gir.": "Public email domains (gmail.com etc.) can't be used. Enter your organization's own domain.",
   "Meta veri adresi genel internetten erişilebilir bir https adresi olmalı. Sağlayıcının yayımladığı adresi gir.": "The metadata URL must be an https address reachable from the public internet. Enter the URL your provider publishes.",
   "Bu alan adı başka bir kurumda kayıtlı. Doğru alan adını gir ya da destekle iletişime geç.": "This domain is registered to another organization. Enter the correct domain or contact support.",

@@ -17,6 +17,7 @@ import type {
   SsoInput,
   TenantLogo,
   TenantTimezone,
+  ToolLimit,
 } from "./types"
 
 export const tenantKeys = {
@@ -28,6 +29,7 @@ export const tenantKeys = {
   waitPhrases: ["tenant", "wait-phrases"] as const,
   sso: ["tenant", "sso"] as const,
   publishRules: ["tenant", "publish-rules"] as const,
+  toolLimits: ["tenant", "tool-limits"] as const,
 }
 
 export { tenantQueryOptions } from "@/lib/tenant-limits/api"
@@ -127,3 +129,15 @@ export const publishRulesQueryOptions = queryOptions({
 
 export const savePublishRules = (body: components["schemas"]["PublishRulesIn"]) =>
   api.put<PublishRules | PendingApproval>("/tenants/me/publish-rules", body)
+
+/** Araç kullanım sınırları (DYS): `studio.assistants.manage` okur, `harness.tasks.limits` platform aralığında yazar. */
+export const toolLimitsQueryOptions = queryOptions({
+  queryKey: tenantKeys.toolLimits,
+  queryFn: ({ signal }) => api.get<ToolLimit[]>("/tenants/me/tool-limits", { signal }),
+})
+
+export const saveToolLimit = ({ key, value }: { key: string; value: number }) =>
+  api.put<void>(`/tenants/me/tool-limits/${encodeURIComponent(key)}`, { value })
+
+export const resetToolLimit = (key: string) =>
+  api.post<void>(`/tenants/me/tool-limits/${encodeURIComponent(key)}/reset`, {})

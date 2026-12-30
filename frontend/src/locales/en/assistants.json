@@ -493,7 +493,7 @@
   "Sesli": "Voice",
   "Yalnızca sesli asistanlar ({{count}})": "Voice assistants only ({{count}})",
   "Ses kanalı açık asistan yok. Ses kanalını asistanın sihirbazında Yetenekler adımından açabilirsin.": "No assistant has the voice channel on. You can turn it on in the assistant wizard's Capabilities step.",
-  "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan, bekleme ifadeleri.": "These settings apply to every assistant in your organization: the organization instruction added to each assistant, publishing and four-eyes rules, the general assistant in chat, wait phrases.",
+  "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan, bekleme ifadeleri, araç kullanım sınırları.": "These settings apply to every assistant in your organization: the organization instruction added to each assistant, publishing and four-eyes rules, the general assistant in chat, wait phrases, tool usage limits.",
   "Sessizlik süresi (sn)": "Silence timeout (s)",
   "Beklerken ara cümle söyle": "Say a filler phrase while waiting",
   "Belgelere ya da bir sisteme bakarken, cevap gecikince “Hemen bakıyorum.” gibi kısa bir cümle.": "A short phrase such as “Let me check.” while looking at documents or a system, or when the answer is late.",
