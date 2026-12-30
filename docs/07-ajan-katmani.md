@@ -1028,9 +1028,10 @@ ve görev koşularının maskeli içeriği `run_details`'e yazılır (docs/02, g
   "[alan]". Sonuç metni ajan sürecinde çözülmez: baştaki parçası guard'a gider, sır ve çiftin değeri orada `***` olur
   (`hisar_core.log.secret_spans`; kesik, önünde metin olan ve satır satır JSON'da da).
 - **Çiftin tanınmadığı biçimler** (yalnız guard'ın öteki kuralları geçerli): değerin önce gelip adın görülen metnin
-  (sınır + `CUT_PADDING`) dışında kaldığı çift; YAML; önünde, aynı satırda hem kapanmamış `{` ya da `[` hem kapanmamış
-  çift tırnak olan metin. Metin içindeki metin JSON en çok iki kat açılır; kaçışlı tırnakta (`{\"name\": …}`) tek kat
-  kaçış tanınır, birden çok kat kaçış tanınmaz.
+  (sınır + `CUT_PADDING`) dışında kaldığı çift; YAML; yapısı bozuk JSON (eksik virgül, yanlış kapanan parantez);
+  önünde, aynı satırda hem kapanmamış `{` ya da `[` hem kapanmamış tırnak olan metin. Python sözlüğü olarak yazılmış
+  metnin içindeki JSON'da değerlerden birinde çift tırnak varsa çift tanınmayabilir. Kaçışlı tırnakta
+  (`{\"name\": …}`) tek kat kaçış tanınır, birden çok kat kaçış tanınmaz.
 - **Yazma** (`services/run_detail.py`): cevap beklemez. Süreçte tek koşu maskelenir (`POST /internal/mask-batch`, 20'şer
   metin; istek 5 sn, koşu 30 sn), en çok 32 iş ve 4 milyon karakter bekler; süreç kapanırken `drain` bekler. Maske
   yapılamazsa hiçbir içerik yazılmaz. Koşu sınırına (`run_detail_run_chars`) önce girdiler, sonra ad ve başlıklar, en son
