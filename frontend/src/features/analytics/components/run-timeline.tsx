@@ -24,10 +24,10 @@ interface ContentState {
   refetch?: () => unknown
 }
 
-/** İçerik neden yok; `null`: özel cümlesi yok, yalnız adımların göründüğü yazar. */
+/** İçerik neden yok (`written`: kayıt var, adımı yok); `null`: `Scope` kendisi yazar. Yazılıyorsa yoklanmaz. */
 const MISSING = enumMap(runDetailStateValues)<string | null>({
-  written: null,
-  pending: null,
+  written: k("Bu koşuda gösterilecek ayrıntı yok."),
+  pending: k("Komut kaydı yazılıyor."),
   failed: k("Bu koşunun komut kaydı yazılamadı."),
   off: null,
   expired: k("Saklama süresi doldu."),
@@ -165,11 +165,14 @@ export function RunTimeline({
           // Süzgeç değişince satırlar yeniden kurulur: açılmış sonuç başka adımda açık kalmasın
           <StepRows key={filter} label={t("Adımlar")} steps={shown} />
         )}
-        {(dropped > 0 || content?.data?.truncated) && (
+        {dropped > 0 && (
           <p className="text-label text-muted-foreground">
-            {dropped > 0
-              ? t("Koşu çok uzun olduğu için bazı adımlar gösterilmedi ({{count}}).", { count: dropped })
-              : t("Koşu çok uzun olduğu için bazı adımlar gösterilmedi.")}
+            {t("Koşu çok uzun olduğu için bazı adımlar gösterilmedi ({{count}}).", { count: dropped })}
+          </p>
+        )}
+        {content?.data?.truncated && (
+          <p className="text-label text-muted-foreground">
+            {t("Koşu çok uzun olduğu için bazı adımların ayrıntısı yazılmadı.")}
           </p>
         )}
       </section>

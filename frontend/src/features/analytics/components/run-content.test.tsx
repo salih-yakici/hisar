@@ -145,7 +145,39 @@ describe("koşu ekranı: içerik (KAY Aşama 2)", () => {
     expect(item(0).getByText("kısaltılamadı")).toBeInTheDocument()
     expect(item(0).getByText("uzun çıktı…")).toBeInTheDocument()
     expect(item(1).getByText("uzun arama…")).toBeInTheDocument()
-    expect(card().getByText("Koşu çok uzun olduğu için bazı adımlar gösterilmedi.")).toBeInTheDocument()
+    expect(card().getByText("Koşu çok uzun olduğu için bazı adımların ayrıntısı yazılmadı.")).toBeInTheDocument()
+    expect(card().queryByText(/bazı adımlar gösterilmedi/)).toBeNull()
+  })
+
+  it("düşen adım ve sığmayan metin ayrı cümle; ikisi birden olabilir", () => {
+    show(
+      [
+        { k: "tool", id: "c1", tool: "run_code", ok: true },
+        { k: "model", dropped: 12 },
+      ],
+      [step("c1", { output: full("bir") })],
+      { truncated: true }
+    )
+    expect(card().getByText("Koşu çok uzun olduğu için bazı adımlar gösterilmedi (12).")).toBeInTheDocument()
+    expect(card().getByText("Koşu çok uzun olduğu için bazı adımların ayrıntısı yazılmadı.")).toBeInTheDocument()
+  })
+
+  it("asistanda olmayan araç: Tanımsız araç, iç adımda da", () => {
+    show(
+      [
+        { k: "tool", id: "c1", tool: "undefined_tool", ok: false, error: "failed" },
+        {
+          k: "tool",
+          id: "c2",
+          tool: "sub_task:general",
+          ok: true,
+          steps: [{ id: "c2/w1", tool: "undefined_tool", ok: false }],
+        },
+      ],
+      []
+    )
+    expect(card().getAllByText("Tanımsız araç")).toHaveLength(2)
+    expect(card().queryByText(/undefined_tool/)).toBeNull()
   })
 
   it("süzgeç değişince açılmış sonuç başka satırda açık kalmaz", async () => {

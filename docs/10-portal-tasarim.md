@@ -122,7 +122,9 @@ metin, alt görevin işi, bağlı sisteme giden alanlar, üretilen dosyanın ad�
 aramasında yalnız kayıt sayısı. Adımla çağrı kimliğinden eşleşir; vazgeçilen işlemin içeriği karar satırındadır. Metin maskeli
 gelir ve düz metin çizilir; kısaltılan "…" ile biter, kısaltılamayan "kısaltılamadı" yazar. İçerik yoksa adımlar yine görünür,
 alt yazı nedenini söyler (kayıt kapalı: Ayarlar'a yönlendirir; kayıt yazılamadı; saklama süresi doldu;
-bu kanalda kayıt tutulmaz). İzin yoksa istek atılmaz.
+bu kanalda kayıt tutulmaz; kayıt yazılıyor; gösterilecek ayrıntı yok). Yazılan kayıt yoklanmaz, sayfa yeniden açılınca
+görünür. Toplam sınıra sığmayan metin için altta "bazı adımların ayrıntısı yazılmadı" yazar (düşen adım cümlesinden ayrı).
+Asistanda olmayan bir araç çağrıldıysa satır "Tanımsız araç" der; modelin yazdığı ad kayda girmez. İzin yoksa istek atılmaz.
 Her istek denetim kaydına yazıldığı için bir açılış bir istektir: odaklanınca, yeniden bağlanınca ya da hatadan sonra
 kendiliğinden yinelenmez; "Tekrar dene" elle.
 **Adım satırı ortaktır** (`components/shared/step-rows`; sohbet de kullanır): bütün metin düz metin, görünmeyen ve yazı yönünü

@@ -33,6 +33,7 @@ const TITLES: Record<string, string> = {
   read_skill: k("Skill yükledi"), // sınıra takılan çağrı: hangi skill, asistan ya da alt görev olduğu adda yok
   sub_task: k("Alt görev açtı"),
   ask_assistant: k("Asistana sordu"),
+  undefined_tool: k("Tanımsız araç"), // koşu kaydında: modelin uydurduğu ad yerine (sunucuda UNDEFINED_TOOL)
   [PLAN_TOOL]: k("Planı güncelledi"),
   [CLARIFY_TOOL]: k("Netleştirme sorusu sordu"),
 }

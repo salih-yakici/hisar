@@ -183,10 +183,13 @@ describe("Koşu sayfası › içerik (kurum kaydı açtıysa)", () => {
     ["failed", "Bu koşunun komut kaydı yazılamadı."],
     ["expired", "Saklama süresi doldu."],
     ["out_of_scope", "Bu kanalda komut kaydı tutulmaz."],
+    ["pending", "Komut kaydı yazılıyor."],
+    ["written", "Bu koşuda gösterilecek ayrıntı yok."],
   ] as const)("%s: adımlar kalır, neden içerik olmadığı yazar", async (state, why) => {
-    stubApi({ [API]: recorded, [DETAIL]: detail({ state }) })
+    const fetch = stubApi({ [API]: recorded, [DETAIL]: detail({ state }) })
     await renderRoute(PAGE, VIEWER)
     expect(await screen.findByText("Web'de aradı")).toBeInTheDocument()
     expect(await card()).toHaveTextContent(`${NEUTRAL} ${why}`)
+    expect(asked(fetch)).toBe(1)
   })
 })

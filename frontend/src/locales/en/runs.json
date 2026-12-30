@@ -88,5 +88,7 @@
   "Saklama süresi doldu.": "The retention period has ended.",
   "Bu kanalda komut kaydı tutulmaz.": "Commands are not recorded for this channel.",
   "kısaltılamadı": "could not be shortened",
-  "Koşu çok uzun olduğu için bazı adımlar gösterilmedi.": "Some steps are not shown because the run was very long."
+  "Koşu çok uzun olduğu için bazı adımların ayrıntısı yazılmadı.": "Details of some steps were not recorded because the run was very long.",
+  "Komut kaydı yazılıyor.": "The command record is being written.",
+  "Bu koşuda gösterilecek ayrıntı yok.": "There are no details to show for this run."
 }
