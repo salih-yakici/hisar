@@ -31,6 +31,7 @@ import { ImageInputSwitch } from "@/features/tenant/components/image-input-switc
 import { PublishRulesSettings } from "@/features/tenant/components/publish-rules-settings"
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
 import { TenantLogoSettings } from "@/features/tenant/components/tenant-logo-settings"
+import { ToolLimitsSettings } from "@/features/tenant/components/tool-limits-settings"
 import { TimezoneSettings } from "@/features/tenant/components/timezone-settings"
 import { getRouteApi } from "@tanstack/react-router"
 import { SearchResults } from "./search-results"
@@ -187,7 +188,7 @@ function Section({
       <>
         <p className="max-w-3xl text-sm text-muted-foreground">
           {t(
-            "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan, bekleme ifadeleri."
+            "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan, bekleme ifadeleri, araç kullanım sınırları."
           )}
         </p>
         <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -209,6 +210,11 @@ function Section({
         <Anchor id="wait-phrases">
           <WaitPhrasesSettings canEdit={allowed("studio.assistants.manage")} />
         </Anchor>
+        {allowed("studio.assistants.manage") && (
+          <Anchor id="tool-limits">
+            <ToolLimitsSettings />
+          </Anchor>
+        )}
       </>
     )
   else if (section === "tasks")

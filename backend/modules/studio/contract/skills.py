@@ -39,7 +39,7 @@ FORMAT_BODY_MAX = 1500             # biçim skill'i her turda talimata girer: k�
 PLATFORM_BODY_MAX = 20_000
 FILE_EXTENSIONS = (".md", ".txt", ".json", ".yaml", ".yml", ".csv", ".xml", ".html", ".sql",
                    ".py", ".sh", ".js", ".ts")
-SCRIPT_EXTENSIONS = (".py", ".sh", ".js", ".ts")   # H5'e (sandbox) kadar çalıştırılmaz
+SCRIPT_EXTENSIONS = (".py", ".sh", ".js", ".ts")   # betik: sandbox'ta çalışır
 FILE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}(?:/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,2}$")
 
 

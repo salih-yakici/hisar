@@ -76,6 +76,14 @@ export const SETTINGS: SettingEntry[] = [
     keywords: ["general assistant", "sohbet", "chat", "varsayılan", "default", "ad", "name", "simge", "icon", "avatar"],
   },
   {
+    id: "tool-limits",
+    perm: "studio.assistants.manage",
+    section: "assistants",
+    title: k("Araç kullanım sınırları"),
+    description: k("Bir cevapta toplam araç çağrısı ve aynı aracın kaç kez çağrılabileceği."),
+    keywords: ["tool limits", "tool calls", "araç çağrısı", "sınır", "limit", "tekrar", "kod çalıştırma", "arama"],
+  },
+  {
     id: "full-autonomy",
     perm: "harness.tasks.create",
     section: "tasks",

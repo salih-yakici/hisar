@@ -225,7 +225,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   limit_above_model_context: k("Değer modelin bağlam sınırından büyük olamaz. Daha küçük bir değer gir."),
   limit_not_overridden: k("Bu kurumda kısıt zaten varsayılan değerde."),
   limit_reason_required: k("Gerekçe yaz; değişiklik denetim kaydına geçer."),
-  limit_invalid_value: k("Değer sıfır ya da daha büyük olmalı."),
+  limit_invalid_value: k("Değer izin verilen sınırların dışında."),
   // yalnızca istemcide oluşanlar
   network_error: k("Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene."),
   service_unavailable: k("Portal servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),

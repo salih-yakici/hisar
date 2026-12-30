@@ -345,6 +345,11 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     # CAK: sohbet dosyaları arşivi sandbox-service'in tek dosya sınırını (25 MB) ve "en çok 24 saat" sözünü aşamaz
     Limit.SANDBOX_WORKSPACE_MB: (0, 25), Limit.SANDBOX_WORKSPACE_TTL_MIN: (60, 1440),
 }
+# Yalnızca kurumun kendi yazmasında geçerli aralık (DYS, ADR-076 eki): operatör dışına çıkabilir (0 = sınırsız, üst
+# sınırdan büyüğü iki kat kuralıyla). Bir anahtar iki listede birden bulunmaz
+TENANT_BOUNDS: dict[Limit, tuple[int, int]] = {
+    Limit.AGENT_TOOL_CALLS_PER_RUN: (5, 100), Limit.AGENT_CALLS_PER_TOOL: (2, 50),
+}
 # Aralıktan önce kaydedilmiş kurum değeri okurken de aralığa kısılır (CAK); satır değişmez
 _CLAMPED = frozenset({Limit.SANDBOX_WORKSPACE_MB, Limit.SANDBOX_WORKSPACE_TTL_MIN})
 
@@ -353,6 +358,11 @@ KNOWN_KEYS = frozenset(limit.value for limit in Limit)
 
 def scope_of(limit: Limit) -> Scope:
     return Scope.GLOBAL if limit in _GLOBAL else Scope.TENANT
+
+
+def tenant_range(limit: Limit) -> tuple[int, int] | None:
+    """Kurumun yazabileceği aralık; yoksa anahtarı kurum değiştiremez."""
+    return BOUNDS.get(limit) or TENANT_BOUNDS.get(limit)
 
 
 def applied(limit: Limit, stored: int) -> int:

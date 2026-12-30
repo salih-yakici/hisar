@@ -836,7 +836,7 @@ tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar s
 
 ### Ayarlar (MA)
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
-Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları; Genel asistan tam genişlikte, altta), **Görevler** (Tam
+Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları; Genel asistan tam genişlikte, altta; Bekleme ifadeleri; Araç kullanım sınırları), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
 owner/admin), **Kurum** (Kurum logosu — IKK, PNG / JPEG / WebP, seçilince hemen yüklenir, sınırı `tenant_logo_max_bytes`; Saat dilimi ve Sohbette resim — üçü de `platform.settings.manage`, aşağıda; Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
@@ -1107,7 +1107,13 @@ dokunmaz). Düzenleyici (`/skills/new`, `/skills/$slug`): ad → kısa ad
 önerisi, tür seçimi (Görev / Biçim, açıklamalı), açıklama ("model bu metne bakıp ne zaman kullanacağına karar
 verir"), yönerge (karakter sayacı), ek dosyalar (görevde), yaşam döngüsü şeridi + Yayınla penceresi (istem
 enjeksiyonu uyarıları, yayındakine göre fark, sürüm notu), Sürümler (fark + "Bu sürüme dön"), Kullanan asistanlar,
-Sil. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında, tek satır; ad, açıklama ve kategoride
+Sil. **Ek dosyalar (DYS):** metin dosyaları sürüklenip bırakılır ya da "Dosya seç" ile çoklu seçilir; "Boş dosya yaz"
+elle yazılacak satır açar. Yol addan üretilir (betikler `scripts/`, ötekiler `references/`; Türkçe harf karşılığına,
+öteki karakter tireye döner) ve satırda değiştirilir. Satır: boyut, satır sayısı, İçerik, Değiştir (yol korunur), kaldır.
+Aynı yol var olan satırın yerine geçer ("Yeni içerikle değişti"). Metin olmayan, UTF-8 olmayan, sayıyı
+(`skill_files_max`) ya da toplam boyutu (`skill_total_max_bytes`, sunucuyla aynı sayım) aşan, `SKILL.md` adlı ya da aynı
+seçimde ikinci kez aynı yola düşen dosya adı ve nedeniyle reddedilir, ötekiler eklenir. Yönergede adı geçen
+`scripts/…` / `references/…` dosyası ekli değilse sarı uyarı çıkar; kaydı engellemez, modele gitmez. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında, tek satır; ad, açıklama ve kategoride
 arama ("N sonuç", eşleşme yoksa yönlendiren metin); açılıştaki seçili ve bağlantının önerdiği üstte, sonra ada göre
 (sıra tıklamayla kaymaz); kategori rozeti; kurum skill'inde "Kurum · vN",
 seçili bağlantının önerdiğinde "Önerilen" rozeti; silinmiş skill seçiliyse uyarı + "Seçimden çıkar". Yayın
@@ -1117,6 +1123,16 @@ penceresi skill güncellemelerini listeler ("Skill güncellendi: X v1 → v2"); 
 kurumun bütün asistanlarına uygulanan dil / hitap / üslup kuralları. Genel asistanın kendi talimatı
 kendi kartındaki "Talimat" alanındadır. **Adımlar:** bağlı sistem adımında girdiler (ör. JQL) tanım listesi olarak,
 sonuç özeti ("4 kayıt" / "sonuç boş"); boş sonuç adımlar kapalıyken de küçük notla görünür.
+
+**Araç kullanım sınırları (DYS):** Ayarlar › Asistanlar'da, en altta; `/tenants/me/tool-limits`. İki satır: bir cevapta
+toplam araç çağrısı ve aynı aracın çağrısı. Değer, varsayılan, aralık ve düzenleme izni sunucudan. Kartı
+`studio.assistants.manage` izni olan görür, `harness.tasks.limits` izni olan değiştirir; yalnız ikinci izni taşıyan özel
+rol kartı göremez. Aynı aracın sınırı toplamı geçemez: geçecek değer ve geçirecek "Varsayılana dön" istek gitmeden
+satırda söylenir, önce hangi sınırın değişeceği yazar. Operatör sırayı bozmuşsa değer olduğu gibi görünür, kurum yalnız
+sırayı düzelten değeri yazar. Rozetler: "Kurum değiştirdi" (yalnız bunda "Varsayılana dön" var) ve "Operatör ayarladı".
+Operatör sınırı kaldırmışsa (0) "Sınırsız" yazar, kutu boştur, geçerli sayı yazılınca Kaydet açılır; aralık dışındaki
+operatör değerinde satır, kurumun o değere kendisi dönemeyeceğini söyler. Satır `components/shared/limit-row.tsx`
+(görev ayarları ve kişi bütçesiyle ortak).
 
 **Onay kartı (ADR-040):** asistan yazma aracını çağırınca cevabın altında kart: "Onayın gerekiyor · <sistem> ›
 <araç>", alanlar tanım listesi (uzun değer katlanır), geri sayım, **Onayla** / **Vazgeç**. Karar kullanıcının

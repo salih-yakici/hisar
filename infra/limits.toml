@@ -34,7 +34,7 @@ request_output_tokens = 8000         # modelin tek cevapta üretebileceği en ç
 chat_history_tokens = 12000          # ADR-032: sohbet geçmişi penceresi (token); eskisi modele gitmez, KV cache korunur
 agent_max_turns = 64                 # koşu başına araç turu (kod çalıştırma, çok adımlı iş); bağlam bütçesi ayrıca korur
 agent_tool_calls_per_run = 30        # AM: koşu başına araç çağrısı (aynı turdaki paralel çağrılar da sayılır); aşan çağrı reddedilir, model elindekiyle cevap verir; 0 = sınırsız
-agent_calls_per_tool = 6             # AM: koşuda aynı aracın çağrısı (döngüyü tur sınırından önce keser); plan aracı sayılmaz; 0 = sınırsız
+agent_calls_per_tool = 15            # AM: koşuda aynı aracın çağrısı (döngüyü tur sınırından önce keser); plan aracı sayılmaz; 0 = sınırsız. 6 → 15 iki kat kuralının TL onaylı, tek seferlik istisnası (ADR-076 eki, 2026-12-30)
 agent_concurrency = 30               # kurumda aynı anda kök koşu (kapı doluysa sırada bekler); alt görevler koşunun payından; önerilen varsayılan
 agent_queue_wait_s = 60              # ADR-087: kapı doluysa sohbet / API en çok bu kadar sırada bekler (ilk gelen ilk girer); 0 = beklemez
 agent_queue_wait_background_s = 600  # ADR-087: arka plan ve görev koşusu sırada bekler; dolarsa agent_busy

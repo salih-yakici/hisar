@@ -3896,6 +3896,10 @@ koşularında kalır, günlük bütçe yok (K3); `TaskFullAutonomyEnabled` `warn
 `harness/domain/task_limits.py`'de, servis `TaskLimitsService`; uçlar `GET /tasks/limits`, `PUT /tasks/limits/{key}`,
 `POST /tasks/limits/{key}/reset`; portal Görevler › Görev ayarları; e2e `tasks-limits.spec.ts` iki boyutta.
 
+**Ek — kurumun araç sınırları (DYS, 2026-12-30).** Kurum sahibi `agent_tool_calls_per_run` (5–100) ve `agent_calls_per_tool` (2–50) değerlerini Ayarlar › Asistanlar'dan değiştirir; mekanizma ve izin görev ayarlarınınkiyle aynı. Fark: aralık yalnız kurumun yazmasında geçerlidir (`TENANT_BOUNDS`); operatör 0 (sınırsız) ve daha büyük değer verebilir, iki kat kuralı operatörde sürer. Kurum aynı aracın sınırını toplamın üstüne çıkaramaz. Toplam, kesin tavan değildir: koşu sayacı kalıcı tutulmaz ve süren paralel alt görevler anlık sayılmaz.
+
+Varsayılan `agent_calls_per_tool` 6 → 15. Bu, "tek seferde en çok iki kat" kuralının (docs/11 › Gevşetme süreci) TL onaylı, tek seferlik istisnasıdır. Dayanak: 6 hakkı teklif asistanı denemesinde yetmedi (TL gözlemi, 2026-12-30: "Araç kullanma hakkım doldu"); nedenin bu sınır olduğu ölçülmedi. Geri dönüş: 15 ile asistanların aynı aracı sonuç almadan art arda çağırdığı ya da jeton harcamasının bu yüzden arttığı görülürse varsayılan 6'ya döner; kurumların kendi yazdığı değerler değişmez.
+
 
 ## ADR-077 — Süreç boşlukları: otomatik kapı denetimi, acil durum, anayasa değişikliğinin yürürlüğü (TB5.5, 2026-10-24)
 

@@ -10,6 +10,7 @@ DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AG
             Limit.MARKETPLACE_ENABLED: 0, Limit.TASK_FAILURES_TO_PAUSE: 3,
             Limit.TASK_FULL_MIN_DAYS: 30, Limit.TASK_TPM: 20000, Limit.WEB_SEARCH_ALLOWED: 0,
             Limit.PRESENTATIONS_ALLOWED: 1, Limit.IMAGE_INPUT_ALLOWED: 1,
+            Limit.AGENT_TOOL_CALLS_PER_RUN: 30, Limit.AGENT_CALLS_PER_TOOL: 6,
             Limit.SANDBOX_WORKSPACE_MB: 25, Limit.SANDBOX_WORKSPACE_TTL_MIN: 1440}
 T = uuid.uuid4()
 
@@ -176,6 +177,40 @@ async def test_within_bounds_skips_double_rule_but_needs_platform_range():
         await svc.change(T, Limit.TASK_TPM, 1, "kurum:u", "pilot", within_bounds=True)
     assert exc.value.code == "limit_not_tenant_scoped"
     assert svc.default(Limit.TASK_FULL_MIN_DAYS) == 30
+
+
+@pytest.mark.parametrize(("limit", "good", "bad"), [
+    (Limit.AGENT_TOOL_CALLS_PER_RUN, (5, 100), (0, 4, 101)), (Limit.AGENT_CALLS_PER_TOOL, (2, 50), (0, 1, 51)),
+])
+async def test_tenant_range_applies_only_to_the_tenants_own_write(limit, good, bad):
+    """DYS (ADR-076 eki): kurum araç sınırını kendi aralığında değiştirir; 0 (sınırsız) ve üstü yalnızca operatörün."""
+    svc, store = _svc()
+    for value in good:
+        await svc.change(T, limit, value, "kurum:u", "kurum ayarı", within_bounds=True)
+        assert await svc.get(T, limit) == value
+    saved = list(store.saved)
+    for value in bad:
+        with pytest.raises(AppError) as exc:
+            await svc.change(T, limit, value, "kurum:u", "kurum ayarı", within_bounds=True)
+        assert exc.value.code == "limit_invalid_value"
+    assert store.saved == saved
+
+
+async def test_operator_exceeds_the_tenant_range_step_by_step():
+    """Operatörde yalnızca iki kat kuralı: adım adım 100'ü aşar, 0 verir; 0'dan yükseltemez, önce varsayılana döner."""
+    svc, _ = _svc()
+    limit = Limit.AGENT_TOOL_CALLS_PER_RUN
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, limit, 61, "ops", "ölçüm")
+    assert exc.value.code == "limit_increase_too_large"
+    for value in (60, 120, 0):
+        await svc.change(T, limit, value, "ops", "ölçüm")
+        assert await svc.get(T, limit) == value
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, limit, 1, "ops", "ölçüm")
+    assert exc.value.code == "limit_increase_too_large"
+    await svc.reset(T, limit, "ops", "varsayılana dön")
+    assert await svc.change(T, limit, 60, "ops", "ölçüm") == 30
 
 
 async def test_tenant_decided_flag_is_read_only_for_the_operator():

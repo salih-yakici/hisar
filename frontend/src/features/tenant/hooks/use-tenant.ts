@@ -7,7 +7,9 @@ import {
   generalAssistantQueryOptions,
   publishRulesQueryOptions,
   questionInsightsQueryOptions,
+  resetToolLimit,
   resetWaitPhrase,
+  saveToolLimit,
   saveWaitPhrase,
   saveAgentSettings,
   saveGeneralAssistant,
@@ -22,6 +24,7 @@ import {
   ssoQueryOptions,
   submitSso,
   tenantQueryOptions,
+  toolLimitsQueryOptions,
   verifySsoDomain,
   waitPhrasesQueryOptions,
   withdrawSso,
@@ -193,3 +196,19 @@ function useWaitPhraseMutation<V>(fn: (vars: V) => Promise<unknown>) {
 
 export const useUpdateWaitPhrase = () => useWaitPhraseMutation(saveWaitPhrase)
 export const useResetWaitPhrase = () => useWaitPhraseMutation(resetWaitPhrase)
+
+export function useToolLimits() {
+  return useQuery(toolLimitsQueryOptions)
+}
+
+/** Hata da tazeler: iki sınır birbirine bağlı, ret başkasının arada değiştirdiği değerden gelebilir. */
+function useToolLimitMutation<V>(fn: (vars: V) => Promise<void>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: toolLimitsQueryOptions.queryKey }),
+  })
+}
+
+export const useUpdateToolLimit = () => useToolLimitMutation(saveToolLimit)
+export const useResetToolLimit = () => useToolLimitMutation(resetToolLimit)

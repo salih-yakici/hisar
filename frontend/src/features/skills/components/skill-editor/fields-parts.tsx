@@ -1,18 +1,14 @@
-/** Skill düzenleyici alanları (ADR-045): tür, gövde (SKILL.md), ek dosyalar. */
-import { Controller, useFieldArray, useWatch } from "react-hook-form"
+/** Skill düzenleyici alanları (ADR-045): tür, gövde (SKILL.md), araç kapsamı. */
+import { Controller, useWatch } from "react-hook-form"
 import type { UseFormReturn } from "react-hook-form"
-import { CheckIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { CheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { FormField } from "@/components/shared/form-field"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { TOOL_SCOPES, bodyMaxOf } from "@/features/skills/schemas"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import type { SkillValues } from "@/features/skills/schemas"
-import { InlineError } from "@/components/shared/inline-error"
 import { formatNumber } from "@/lib/format"
 import { skillInTool_scopeValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
@@ -146,75 +142,5 @@ export function ToolScopeField({ form }: { form: Form }) {
         )}
       />
     </fieldset>
-  )
-}
-export function FilesField({ form }: { form: Form }) {
-  const { t } = useTranslation()
-  const limits = useTenantLimits()
-  const kind = useWatch({ control: form.control, name: "kind" })
-  const files = useFieldArray({ control: form.control, name: "files" })
-  const errors = form.formState.errors.files
-  if (kind === "format" && files.fields.length === 0) return null
-  return (
-    <section className="flex flex-col gap-3" aria-labelledby="sk-files">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 id="sk-files" className="text-sm font-medium">
-            {t("Ek dosyalar (isteğe bağlı)")}
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              "Uzun örnekler, kontrol listeleri, şablonlar. Yönergede adını geçir; asistan gerektiğinde okur. Betikler sandbox gelene kadar çalıştırılmaz."
-            )}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={kind === "format" || files.fields.length >= limits.skill_files_max}
-          onClick={() => files.append({ path: `references/dosya-${files.fields.length + 1}.md`, text: "" })}
-        >
-          <PlusIcon aria-hidden /> {t("Dosya ekle")}
-        </Button>
-      </div>
-      {errors?.message && <InlineError className="text-xs">{t(errors.message)}</InlineError>}
-      {files.fields.map((field, i) => (
-        <div key={field.id} className="flex flex-col gap-2 rounded-lg border p-3">
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <FormField id={`sk-file-${i}`} label={t("Yol")} error={errors?.[i]?.path?.message}>
-                {(aria) => (
-                  <Input
-                    id={`sk-file-${i}`}
-                    className="font-mono text-label"
-                    {...aria}
-                    {...form.register(`files.${i}.path`)}
-                  />
-                )}
-              </FormField>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("Dosyayı kaldır")}
-              onClick={() => files.remove(i)}
-            >
-              <Trash2Icon aria-hidden />
-            </Button>
-          </div>
-          <Label htmlFor={`sk-file-text-${i}`} className="sr-only">
-            {t("İçerik")}
-          </Label>
-          <Textarea
-            id={`sk-file-text-${i}`}
-            rows={6}
-            className="font-mono text-label"
-            {...form.register(`files.${i}.text`)}
-          />
-        </div>
-      ))}
-    </section>
   )
 }

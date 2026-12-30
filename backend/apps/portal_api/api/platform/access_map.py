@@ -244,6 +244,10 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "PUT /tenants/me/presentations": (Perm.DOCGEN_TEMPLATES_MANAGE,),
     # GR (K4): kurumun sohbette resim anahtarı (okuma `/tenants/me` kısıtlarından); kurum ayarlarının izni
     "PUT /tenants/me/image-input": (Perm.SETTINGS_MANAGE,),
+    # DYS (ADR-076 eki): kurumun araç sınırları; okuma asistan düzenleyenin, değiştirme görev ayarlarının izniyle
+    "GET /tenants/me/tool-limits": (Perm.ASSISTANTS_MANAGE,),
+    "PUT /tenants/me/tool-limits/{key}": (Perm.TASK_LIMITS,),
+    "POST /tenants/me/tool-limits/{key}/reset": (Perm.TASK_LIMITS,),
     "GET /tenants/me/wait-phrases": (Perm.VOICE_USE,),
     "DELETE /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),
     "PUT /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),

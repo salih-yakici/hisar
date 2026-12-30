@@ -67,6 +67,7 @@ metadata:
 ```
 
 - `format`: gövde ≤ 1500 karakter, ek dosya yok. `task`: gövde ≤ 20 000; ek dosyalar yalnızca metin.
-- Betik dosyaları sandbox (H5) gelene kadar çalıştırılmaz, yalnızca okunur. Skill araç vermez.
+- Betik dosyaları kod çalıştırma sandbox'ında çalışır (`skills/<ad>/…`). Skill araç vermez: kod aracı kapalı asistanda
+  betik yalnızca okunur.
 - Bağlantı kartı skill önerebilir: `mcp/catalog.yaml` › `skills: [...]` (bilinmeyen skill servisi başlatmaz).
 - portal-api ve agent-service açılışta okur ve doğrular; hatalı skill servisi başlatmaz.

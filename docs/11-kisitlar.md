@@ -62,8 +62,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `chat_attachments_per_hour` | tenant | 30 | portal-api: kişi başına saatlik ek yükleme (`rate_limited`) | **ADR-038 — uygulanıyor** |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
 | `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu tavanı; asistanın kendi sınırı (sihirbaz › Davranış › Araç turu sınırı, 1–64, varsayılan 8) bunun altında kalır (TB1.3); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
-| `agent_tool_calls_per_run` | tenant | 30 | Koşu başına araç çağrısı (kök ve alt görevlerin toplamı; süren paralel alt görevler anlık sayılmaz); tur sınırı aynı turdaki paralel çağrıları saymaz. Aşan çağrı reddedilir, model elindekiyle cevap verir (çerçevenin `ToolCallLimitMiddleware`'i); 0 = sınırsız | **AM — uygulanıyor** |
-| `agent_calls_per_tool` | tenant | 6 | Koşuda aynı aracın çağrısı; döngüyü tur sınırından önce keser, aşan çağrı reddedilir, plan aracı sayılmaz; 0 = sınırsız. Çok sayfa ya da çok hesap isteyen kurum yükseltir | **AM — uygulanıyor** |
+| `agent_tool_calls_per_run` | tenant | 30 | Koşu başına araç çağrısı (kök ve alt görevlerin toplamı; süren paralel alt görevler anlık sayılmaz); tur sınırı aynı turdaki paralel çağrıları saymaz. Aşan çağrı reddedilir, model elindekiyle cevap verir (çerçevenin `ToolCallLimitMiddleware`'i); 0 = sınırsız (yalnızca operatör). Kurumun kendi aralığı 5–100 (`TENANT_BOUNDS`) | **AM — uygulanıyor** |
+| `agent_calls_per_tool` | tenant | 15 | Koşuda aynı aracın çağrısı; döngüyü tur sınırından önce keser, aşan çağrı reddedilir, plan aracı sayılmaz; 0 = sınırsız. Çok sayfa ya da çok hesap isteyen kurum yükseltir | **AM — uygulanıyor** |
 | `agent_queue_wait_s` | tenant | 60 | ADR-087: kapı doluysa sohbet / API sırada bekler (sn); 0 = beklemez, hemen `agent_busy` | **uygulanıyor** |
 | `agent_queue_wait_background_s` | tenant | 600 | ADR-087: arka plan ve görev koşusu sırada bekler (sn) | **uygulanıyor** |
 | `agent_concurrency` | tenant | 30 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`). Önerilen varsayılan; sunucu yük denemesiyle kesinleşir | **1.5 — uygulanıyor** |
@@ -265,6 +265,19 @@ yukarıdaki aralıkta değiştirir; iki kat kuralı uygulanmaz, geçmişte `by =
 (`tasks_per_tenant`, `tasks_per_user`, `task_runs_per_day`, `task_triggers_per_hour`), `task_approval_ttl_s`,
 `task_full_autonomy_allowed`, `task_tpm` ve `task_run_max_spend_cents` yalnızca operatörün.
 
+**Kurumun araç sınırları (DYS, ADR-076 eki):** `agent_tool_calls_per_run` (5–100) ve `agent_calls_per_tool` (2–50) aynı
+mekanizmayla kurumundur (`PUT /tenants/me/tool-limits/{key}`). Aralık yalnızca kurumun yazmasında
+geçerlidir (`catalog.TENANT_BOUNDS`; `BOUNDS` ise operatöre de uygulanır). Operatör 0 (sınırsız) ve üst sınırdan büyük
+değer verebilir, iki kat kuralına uyar. Aynı kurum satırıdır, son yazan geçerlidir.
+
+`agent_calls_per_tool` 6 → 15, iki kat kuralının TL onaylı, tek seferlik istisnasıdır; dayanak ve geri dönüş koşulu ADR-076 ekindedir (DYS, 2026-12-30).
+
+Toplam bir frendir, kesin tavan değildir: koşu sayacı kalıcı tutulmaz (`ToolCallLimitMiddleware`), onayda durup süren
+koşuda hem toplam hem aynı araç sayacı baştan başlar; süren paralel alt görevler de anlık sayılmaz. Kurumun
+değiştiremediği, operatörün elindeki frenler ayrıca geçerlidir: tur tavanı (`agent_max_turns`), eşzamanlı koşu
+(`agent_concurrency`), model geçidinin dakikalık sınırları (`team_tpm`, `team_rpm`) ve aylık web araması
+(`web_searches_per_month`).
+
 Araç yetkisi (kaynak `builtin`, yazma kapalı) sayısal kısıt değildir; ADR-007
 otonomi kademesine tabidir, bu tabloda yer almaz.
 
@@ -355,6 +368,9 @@ Kısıt değiştirmek yapılandırma işidir ama keyfi değil:
 4. Bir hafta izlenir, geri alınabilir olsun
 
 Azaltma her zaman serbesttir; gerekçe yine zorunludur.
+
+Değer 0 iken iki katı da 0 olduğundan operatör (bayraklar dışında) yükseltemez: önce `make limit-reset` ile varsayılana
+döner, sonra yükseltir.
 
 ## Olay: paylaşılan projede zararlı içerik (PPY)
 

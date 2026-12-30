@@ -23,7 +23,7 @@ from hisar_core.ratelimit import RedisRateLimiter
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers
-from modules.harness.domain.task_limits import USAGE_GROUPS, WEB_GROUPS, WEB_PLATFORM
+from modules.harness.domain.task_limits import TOOL_GROUPS, USAGE_GROUPS, WEB_GROUPS, WEB_PLATFORM
 from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
@@ -73,6 +73,11 @@ def get_task_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsServ
 def get_usage_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsService:
     """Kişi başına aylık bütçe (KK): görev ayarlarıyla aynı mekanizma, kendi kısıtları."""
     return TaskLimitsService(scope, USAGE_GROUPS, (), count_autonomous=False)
+
+
+def get_tool_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsService:
+    """Kurumun araç sınırları (DYS): görev ayarlarıyla aynı mekanizma, kendi kısıtları."""
+    return TaskLimitsService(scope, TOOL_GROUPS, (), count_autonomous=False)
 
 
 def get_web_search_settings(scope: PgTenantScope = Depends(get_scope)) -> WebSearchSettingsService:

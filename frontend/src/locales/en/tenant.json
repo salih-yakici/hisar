@@ -226,5 +226,18 @@
   "Asistanın kimliği, görevi ve üslubu burada yazar.": "The assistant's identity, role and tone go here.",
   "Menünün üstünde, kurum adının yanında görünür.": "Appears at the top of the menu, next to your organization's name.",
   "Logo yok": "No logo",
-  "PNG, JPEG ya da WebP, en fazla {{max}}. Yüklenince hemen görünür.": "PNG, JPEG or WebP, up to {{max}}. Appears as soon as it's uploaded."
+  "PNG, JPEG ya da WebP, en fazla {{max}}. Yüklenince hemen görünür.": "PNG, JPEG or WebP, up to {{max}}. Appears as soon as it's uploaded.",
+  "Araç kullanım sınırları": "Tool usage limits",
+  "Bir cevapta toplam araç çağrısı ve aynı aracın kaç kez çağrılabileceği.": "Total tool calls per answer and how many times the same tool can be called.",
+  "Bir cevap hazırlanırken asistanın araçları kaç kez kullanabileceği. Kurumundaki bütün asistanlar için geçerli, bir sonraki mesajda etkili olur. Kurum sahibi platformun izin verdiği aralıkta değiştirir. Onayından sonra süren işte sayım yeniden başlar.": "How many times an assistant can use its tools while preparing an answer. Applies to every assistant in your organization from the next message on. The organization owner changes it within the range the platform allows. When work continues after your approval, the count starts over.",
+  "Bir cevapta toplam araç çağrısı": "Total tool calls per answer",
+  "Sınır dolunca asistan elindekiyle cevap verir.": "When the limit is reached, the assistant answers with what it has.",
+  "Aynı aracın bir cevapta çağrısı": "Calls to the same tool per answer",
+  "Asistanın aynı aramayı ya da kodu tekrar tekrar denemesini durdurur. Kod çalıştıran ve çok sayfa okuyan işlerde yüksek tut.": "Stops the assistant from retrying the same search or code over and over. Keep it high for work that runs code or reads many pages.",
+  "Gösterilecek araç sınırı yok. Platform yöneticine sor.": "No tool limits to show. Ask your platform administrator.",
+  "Her asistanın ayrıca kendi araç turu sınırı vardır (varsayılan 8). Hangisi önce dolarsa o geçerlidir. Değiştirmek için: Asistanı düzenle › Davranış › Araç turu sınırı.": "Each assistant also has its own tool step limit (default 8). Whichever is reached first applies. To change it: Edit agent › Behavior › Tool step limit.",
+  "Toplam çağrı sınırından ({{limit}}) büyük olamaz; önce toplamı yükselt.": "Can't be greater than the total call limit ({{limit}}); raise the total first.",
+  "Aynı aracın sınırından ({{limit}}) küçük olamaz; önce aynı aracın sınırını düşür.": "Can't be less than the same-tool limit ({{limit}}); lower the same-tool limit first.",
+  "Bu değeri platform verdi. Değiştirirsen {{min}}–{{max}} arasında kalır; bu değere kendin dönemezsin.": "The platform set this value. If you change it, it stays within {{min}}–{{max}}; you can't return to this value yourself.",
+  "Varsayılana dönülemedi. {{reason}}": "Couldn't reset to default. {{reason}}"
 }

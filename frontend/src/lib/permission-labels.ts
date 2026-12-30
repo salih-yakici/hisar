@@ -54,7 +54,7 @@ const PERMISSION_LABELS: Record<Perm, string> = {
   "harness.tasks.manage_all": k("Bütün görevleri gör, durdur; başkasının görevine tetik kur"),
   "harness.tasks.autonomy": k("Görev kademesini değiştir"),
   "harness.tasks.full_autonomy": k("Görevi tam özerk kademeye al"),
-  "harness.tasks.limits": k("Görev ayarlarını (eşikler) değiştir"),
+  "harness.tasks.limits": k("Görev, bütçe ve araç sınırlarını değiştir"),
   "harness.actions.manage": k("İşlem onay kurallarını değiştir"),
   "harness.webhooks.view": k("Çalıştırma bildirimi adreslerini gör"),
   "harness.webhooks.manage": k("Çalıştırma bildirimi adreslerini yönet"),

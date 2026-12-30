@@ -1593,6 +1593,19 @@ GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, 
   kaynak). Görüşme sonucu olayını harness tüketir (voice'un iç olayı `voice.call_outcome_recorded`, B4).
 
 ```
+GET  /tenants/me/tool-limits               (studio.assistants.manage) → [{key, value, default, min, max, editable,
+                                                                          set_by: tenant|operator|null}]
+PUT  /tenants/me/tool-limits/{key} {value, reason? (≤ 300)}   (harness.tasks.limits; varsayılan owner) → 204
+POST /tenants/me/tool-limits/{key}/reset {reason? (≤ 300)}    (harness.tasks.limits; varsayılan owner) → 204
+```
+
+- Kurumun araç sınırları (DYS, ADR-076 eki): `key` `agent_tool_calls_per_run` (bir cevapta toplam) ya da
+  `agent_calls_per_tool` (aynı araç). `min` / `max` kurumun aralığıdır; operatör dışına çıkabilir (0 = sınırsız). Aralık dışı değer ve aynı aracın sınırını toplamın
+  üstüne çıkaran yazma ya da varsayılana dönüş `limit_invalid_value` (400); iki sınırdan biri 0 ise sıra aranmaz.
+  Operatörün koyduğu değerin sıfırlanması ve başka kısıt anahtarı 403, bilinmeyen anahtar 404. Değişiklik "kurum:" izli
+  `limit.changed` olarak `audit_log`'da, sonraki mesajda geçerli. Sınırın kapsamı: docs/07 › Alt görev.
+
+```
 GET /tenants/me/web-search                (asistan gören herkes) → {allowed, editable, set_by: tenant|operator|null, monthly_limit}
 PUT /tenants/me/web-search {allowed, reason?}   (harness.tasks.limits; varsayılan owner) → aynı gövde
 ```
@@ -2205,7 +2218,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `limit_above_model_context` | 400 | Token kısıtı modelin bağlamından büyük olamaz (ADR-032) |
 | `limit_not_overridden` | 400 | Kuruma özel değer yok; varsayılana dönülecek bir şey yok |
 | `limit_reason_required` | 400 | Kısıt değişikliğinde gerekçe zorunlu |
-| `limit_invalid_value` | 400 | Kısıt değeri negatif olamaz |
+| `limit_invalid_value` | 400 | Kısıt değeri izin verilen sınırların dışında: negatif, aralık dışı, bayrakta 0 / 1 değil ya da araç sınırlarında aynı aracın sınırı toplamı geçiyor |
 | `queue_unavailable` | 502 | İndeksleme kuyruğu okunamadı (yalnızca sıra bilgisi; liste yine döner). Yüklemede iş doküman satırıyla aynı transaction'da kuyruğa girer (H17); `/v1/runs` arka plan işi kuyruğa (DBOS) yazılamadı |
 | `queue_disabled` | 503 | Arka plan kuyruğu bu kurulumda kapalı: toplu ses işi (`voice` kovası ya da şifreleme yok) ya da `/v1/runs` arka plan çalıştırması (kasa ya da `RUNS_KEY_SECRET` yok) |
 | `call_records_disabled` | 503 | Sesli görüşme kaydı bu kurulumda kapalı (voice-agent iç ucu) |

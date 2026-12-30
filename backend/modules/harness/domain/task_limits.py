@@ -3,6 +3,8 @@ operatörün. Değer, aralık ve geçmiş platformun kısıt mekanizmasında (`l
 yalnızca ürün kararı (TL K1)."""
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from hisar_core.limits import Limit
 
 # Kurum sahibinin değiştirdikleri (hepsi BOUNDS'ta: kurum aralığın dışına çıkamaz)
@@ -28,7 +30,18 @@ USAGE_GROUPS: dict[str, tuple[Limit, ...]] = {"user_budget": (Limit.USER_MONTHLY
 # Web araması (WA, ADR-107): açma kurumun kararı (kurum sahibi, varsayılan kapalı); aylık sınır operatörün, kurum görür
 WEB_GROUPS: dict[str, tuple[Limit, ...]] = {"web_search": (Limit.WEB_SEARCH_ALLOWED,)}
 WEB_PLATFORM: tuple[Limit, ...] = (Limit.WEB_SEARCHES_PER_MONTH,)
+# Araç sınırları (DYS): bir cevapta toplam, aynı araç (sıra önemli: `breaks_tool_order`). Aralıkları `TENANT_BOUNDS`'ta
+TOOL_GROUPS: dict[str, tuple[Limit, ...]] = {"tools": (Limit.AGENT_TOOL_CALLS_PER_RUN, Limit.AGENT_CALLS_PER_TOOL)}
 
 
 def group_of(limit: Limit, groups: dict[str, tuple[Limit, ...]] = TENANT_GROUPS) -> str:
     return next((g for g, keys in groups.items() if limit in keys), "platform")
+
+
+def breaks_tool_order(effective: Mapping[Limit, int], limit: Limit, value: int) -> bool:
+    """`limit` bu değeri alırsa aynı aracın sınırı toplamı geçer mi. Yalnız araç sınırlarında; 0 = sınırsız."""
+    pair = TOOL_GROUPS["tools"]
+    if limit not in pair:
+        return False
+    total, each = (value if k is limit else effective[k] for k in pair)
+    return 0 < total < each

@@ -443,7 +443,8 @@ sözleşmesi (`modules/studio/contract/skills.py`; platform skill'lerini diskten
 Kaynak: platform (`catalog/skills/<slug>/`, repo) ya da kurum (portalda yazılır, owner/admin yayınlar; yalnızca
 yayınlanmış sürüm seçilebilir ve çalışır). Yayındaki asistan sürümü skill'in o anki içeriğini kopyalar
 (`skills_snapshot`): skill sonra değişse de yayın değişmez; taslak (önizleme, değerlendirme) skill'in son
-yayınlanmış sürümüyle çalışır. Betikli skill'ler sandbox (H5) gelene kadar çalıştırılmaz.
+yayınlanmış sürümüyle çalışır. Betikler kod çalıştırma sandbox'ında (`skills/<slug>/…`) çalışır; kod aracı kapalı
+asistanda yalnızca okunur.
 Bilinmeyen slug tanımı geçersiz kılar (portal 422).
 Skill eklemek veya talimatı değiştirmek asistanı "özel asistan" yapar; değerlendirme seti şablonun
 kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = Araçlar kartı (bağlı sistemler ve yerleşik araçlar) + skill'ler.
@@ -792,9 +793,15 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
   `asyncio.Semaphore`, `RunGraph.graph` kurar). Alt asistanın kendi alt koşuları kendi seviyesinde sayılır.
 - **Araç çağrısı sınırı:** `agent_tool_calls_per_run` (çerçevenin `ToolCallLimitMiddleware`'i) koşu toplamıdır: alt görev
   kalan hakkı alır, hak bitince yeni alt görev reddedilir; tur sınırından farklı olarak paralel çağrıları da sayar.
-- **Araç başına sınır:** `agent_calls_per_tool` aynı aracın döngüye girmesini tur sınırından önce keser. Tur sınırında
+  Kesin tavan değil, frendir: süren paralel alt görevler anlık sayılmaz; çerçevenin koşu sayacı kalıcı değildir, onayda
+  durup süren koşuda toplam ve aynı araç sayaçları baştan başlar (`tests/modules/harness/test_tool_call_limits.py`).
+  Yazma onayı sayaçtan bağımsızdır.
+- **Araç başına sınır:** `agent_calls_per_tool` aynı aracın döngüye girmesini tur sınırından önce keser; kökte ve her
+  alt görevde ayrı sayılır. Tur sınırında
   model denemelere rağmen boş dönerse kullanıcıya dürüst ileti gider, 502 değil. `tool_choice` model geçidine
   gönderilmez: çerçevenin tipli sonuç değeri geçitte reddedildi (ölçüm 2026-10-31).
+- **Bu iki sınırı kurum da koyar** (DYS; Ayarlar › Asistanlar, `PUT /tenants/me/tool-limits/{key}`, aralık docs/11):
+  aynı aracın sınırı toplamı geçemez, değişiklik sonraki mesajda geçerlidir. Operatör 0 (sınırsız) verebilir.
 - **Seçim:** orkestratör asistan ayarıdır (sihirbaz › Davranış, "İşi alt görevlere böl"), varsayılan kapalı. Ölçüm
   2026-10-31: kısa işlerde doğruluk aynı, jeton yaklaşık %24 fazla; güçlü modelle ve uzun işte yeniden ölçülür.
 - **Bilinçli sınırlar:** sıra garantisi yok (model güdümlü; sıralı yürütme planla-yürütte); onaydan sonra `ara/` dosyaları görev ve API'de kalıcı
