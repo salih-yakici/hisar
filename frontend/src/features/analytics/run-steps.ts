@@ -1,5 +1,12 @@
 /** Koşu olayı → ortak adım satırı (KAY): içerik yok (ANAYASA §7.7), yalnız ad, sonuç, süre, sayı ve kişi. */
-import { connectedTool, joined, toolTitle, toolView } from "@/components/shared/chat/step-view"
+import {
+  APPROVAL_TITLES,
+  connectedTool,
+  innerApproval,
+  joined,
+  toolTitle,
+  toolView,
+} from "@/components/shared/chat/step-view"
 import type { StepView } from "@/components/shared/step-rows"
 import { runEventOutDecisionAnyOf0Values, runEventOutKValues } from "@/lib/api-types.gen"
 import type { components } from "@/lib/api-types.gen"
@@ -40,7 +47,7 @@ const WRITE: ApprovalText = {
   }),
 }
 const PLAN: ApprovalText = {
-  title: k("Plan onayı"),
+  title: APPROVAL_TITLES.plan,
   decisions: enumMap(runEventOutDecisionAnyOf0Values)<string>({
     approve: k("Plan onaylandı"),
     edit: k("Plan düzenlenip onaylandı"),
@@ -49,7 +56,7 @@ const PLAN: ApprovalText = {
   }),
 }
 const MEMORY: ApprovalText = {
-  title: k("Bellek notu onayı"),
+  title: APPROVAL_TITLES.memory,
   decisions: enumMap(runEventOutDecisionAnyOf0Values)<string>({
     approve: k("Bellek notu onaylandı"),
     edit: k("Bellek notu düzenlenip onaylandı"),
@@ -57,12 +64,7 @@ const MEMORY: ApprovalText = {
     respond: k("Bellek notu onaylanmadı, not iletildi"),
   }),
 }
-/** Bağlı sistem olmayan onaylar, tam adla (sunucuda `write_gate.py` INNER_CARDS): kurum "Plan" adlı bağlantı açabilir. */
-const INNER_APPROVALS: Record<string, ApprovalText> = {
-  "mcp:Plan/write_todos": PLAN,
-  "mcp:Belleğim/remember_user": MEMORY,
-  "mcp:Asistan belleği/propose_memory": MEMORY,
-}
+const INNER = { plan: PLAN, memory: MEMORY } as const
 
 const LIMIT_NAMES: Record<string, string> = { run_code: k("Kod çalıştırma"), web_search: k("Web araması") }
 
@@ -142,8 +144,8 @@ const EVENTS = enumMap(runEventOutKValues)<(e: RunEvent, timeline: RunEvent[]) =
   approval: (e) => {
     const approved = e.decision === "approve" || e.decision === "edit"
     const name = personOf(e.approver)
-    const inner = lookup(INNER_APPROVALS, e.tool)
-    const { title, decisions } = inner ?? WRITE
+    const inner = innerApproval(e.tool)
+    const { title, decisions } = inner ? INNER[inner] : WRITE
     return [
       {
         tool: true,

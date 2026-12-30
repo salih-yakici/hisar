@@ -178,6 +178,22 @@ describe("koşu ekranı: satırlar", () => {
     ).toEqual([...memory, ...memory])
   })
 
+  it("vazgeçilen işlem yapılmış gibi yazılmaz; öteki hatalarda başlık değişmez", () => {
+    expect(
+      rows([
+        { k: "tool", tool: "mcp:Plan/write_todos", ok: false, error: "rejected" },
+        { k: "tool", tool: "mcp:Belleğim/remember_user", ok: false, error: "rejected" },
+        { k: "tool", tool: "mcp:Jira/create_issue", ok: false, error: "rejected" },
+        { k: "tool", tool: "mcp:Jira/create_issue", ok: false, error: "tool_error" },
+      ])
+    ).toEqual([
+      "Plan onayıkullanıcı vazgeçti",
+      "Bellek notu onayıkullanıcı vazgeçti",
+      "Yazma işlemi yapılmadıJira › create_issue · kullanıcı vazgeçti",
+      "Bağlı sistemde işlem yaptıJira › create_issue · hata döndü",
+    ])
+  })
+
   it("adı gizlenen (mühürlü) bağlı sistemin onayında ham ad yok; kurumun Plan adlı bağlantısı yazma işlemi kalır", () => {
     expect(
       rows([
@@ -259,14 +275,14 @@ describe("koşu ekranı: süzgeç", () => {
   const filter = (name: string) =>
     within(screen.getByRole("group", { name: "Adım süzgeci" })).getByRole("button", { name })
   const titles = () =>
-    shown().map((x) => /^(Düşündü|Hesap yaptı|Alt görev|Bağlı|Yeniden|Araç sınırı)/.exec(x ?? "")?.[1])
+    shown().map((x) => /^(Düşündü|Hesap yaptı|Alt görev|Yazma|Yeniden|Araç sınırı)/.exec(x ?? "")?.[1])
 
   it("Araçlar model turunu, Sorunlar sorunsuz satırı gizler; iç adımdaki sorun üst adımı gösterir", async () => {
     render(<RunTimeline run={run(timeline)} />)
     expect(filter("Hepsi")).toHaveAttribute("aria-pressed", "true")
     expect(titles()).toHaveLength(6)
     await userEvent.click(filter("Araçlar"))
-    expect(titles()).toEqual(["Hesap yaptı", "Alt görev", "Bağlı", "Araç sınırı"])
+    expect(titles()).toEqual(["Hesap yaptı", "Alt görev", "Yazma", "Araç sınırı"])
     await userEvent.click(filter("Sorunlar"))
     expect(filter("Sorunlar")).toHaveAttribute("aria-pressed", "true")
     expect(filter("Hepsi")).toHaveAttribute("aria-pressed", "false")

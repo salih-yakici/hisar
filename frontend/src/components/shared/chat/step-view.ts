@@ -44,6 +44,27 @@ export const connectedTool = (tool: string) => {
   return system ? `${system} › ${name}` : name
 }
 
+/**
+ * Bağlı sistem olmayan onay kartları, tam adla (sunucuda `write_gate.py` INNER_CARDS): kurum "Plan" adlı bağlantı
+ * açabilir. Araç adları ekranda yazılmaz.
+ */
+const INNER_APPROVALS: Record<string, "plan" | "memory"> = {
+  "mcp:Plan/write_todos": "plan",
+  "mcp:Belleğim/remember_user": "memory",
+  "mcp:Asistan belleği/propose_memory": "memory",
+}
+export const innerApproval = (tool?: string | null) => lookup(INNER_APPROVALS, tool)
+export const APPROVAL_TITLES = { plan: k("Plan onayı"), memory: k("Bellek notu onayı") } as const
+
+/** Kullanıcının vazgeçtiği yazma: işlem yapılmadı. */
+const declinedWrite = (s: { tool: string; ok: boolean; error?: string | null }) =>
+  !s.ok && s.error === "rejected" && s.tool.startsWith("mcp:")
+
+function declinedTitle(tool: string): [title: string, subject?: string] {
+  const inner = innerApproval(tool)
+  return inner ? [translate(APPROVAL_TITLES[inner])] : [translate("Yazma işlemi yapılmadı"), connectedTool(tool)]
+}
+
 /** Aracın yaptığı işin adı ve öznesi (skill, asistan, bağlı sistem); içerik yok. */
 export function toolTitle(tool: string): [title: string, subject?: string] {
   if (tool.startsWith("skill:")) return [translate("Skill yükledi"), tool.slice(6)]
@@ -72,7 +93,7 @@ interface ToolOutcome {
 
 /** Satırın içeriksiz kısmı: ne yaptı, nasıl bitti, süresi. `reason`: hata nedeninin yazılışı ekrandan. */
 export function toolView(s: ToolOutcome, steps: StepView[], reason: (error?: string | null) => string): StepView {
-  const [title, subject] = toolTitle(s.tool)
+  const [title, subject] = declinedWrite(s) ? declinedTitle(s.tool) : toolTitle(s.tool)
   const code = s.tool === "run_code"
   const failed = !s.ok && !s.pending
   const about = [
@@ -162,8 +183,8 @@ export function chatStepView(step: ChatStepRef, documents?: DocumentNames): Step
       : undefined
   return {
     ...view,
-    // Katalogdaki okunur ad, onay ve kuru çalıştırma cümlesiyle
-    ...(s.tool.startsWith("mcp:") && { title: stepLabel(s) }),
+    // Katalogdaki okunur ad, onay ve kuru çalıştırma cümlesiyle; vazgeçilen yapılmış gibi yazılmaz
+    ...(s.tool.startsWith("mcp:") && !declinedWrite(s) && { title: stepLabel(s) }),
     detail: joined([s.dry_run && translate("KURU"), view.detail, !s.ok && s.message && `“${s.message}”`]),
     ...(what && { what: { text: what, code: s.tool === "run_code" || s.tool.startsWith("mcp:") } }),
     ...(result && { result }),
