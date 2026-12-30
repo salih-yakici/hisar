@@ -62,7 +62,7 @@ class RunDetailLog:
         self._put(call_id, "inputs", fields)
 
     def set_result(self, call_id: str, text: str, *, ok: bool) -> None:
-        self._put(call_id, "output" if ok else "message", self._kept(text))
+        self._put(call_id, "output" if ok else "message", self._kept(_without_pairs(text, self._is_secret)))
 
     def set_titles(self, call_id: str, titles: Iterable[str]) -> None:
         self._put(call_id, "titles", [self._kept(t) for t in titles])
@@ -165,13 +165,41 @@ def _fields(value: Any, is_secret: Callable[[str], bool],
             yield None, None
             return
         items: Iterable[tuple[str | int, Any]] = value.items() if is_object(value) else enumerate(value)
+        paired = is_object(value) and _names_secret(value, is_secret)
         for key, inner in items:
-            if isinstance(key, str) and (len(key) > KEY_CHARS or is_secret(key)):
+            if isinstance(key, str) and (len(key) > KEY_CHARS or is_secret(key) or paired and _is_value(key)):
                 yield [*path, clean_text(key)[:NAME_CHARS + 1]], None
             else:
                 yield from _fields(inner, is_secret, (*path, clean_text(key) if isinstance(key, str) else key))
     elif path:
         yield [*path], value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+
+
+def _names_secret(pair: Mapping[str, Any], is_secret: Callable[[str], bool]) -> bool:
+    """`{"name": "password", "value": "…"}`: sırrın adı alan adında değil, `name` ya da `key` alanının değerinde."""
+    return any(k.casefold() in ("name", "key") and isinstance(v, str) and is_secret(v) for k, v in pair.items())
+
+
+def _is_value(key: str) -> bool:
+    return key.casefold() == "value"
+
+
+def _without_pairs(text: str, is_secret: Callable[[str], bool]) -> str:
+    """Sonuç bütünüyle JSON ise aynı çiftin değeri gizli; çift yoksa metin olduğu gibi."""
+    def hidden(value: Any) -> Any:
+        if is_object(value):
+            paired = _names_secret(value, is_secret)
+            return {k: HIDDEN_VALUE if paired and _is_value(k) else hidden(v) for k, v in value.items()}
+        return [hidden(v) for v in value] if is_array(value) else value
+
+    if not text.lstrip().startswith(("{", "[")):
+        return text
+    try:
+        parsed = json.loads(text)
+        shown = hidden(parsed)
+    except (ValueError, RecursionError):
+        return text
+    return text if shown == parsed else json.dumps(shown, ensure_ascii=False)
 
 
 def _named(part: str | int) -> bool:

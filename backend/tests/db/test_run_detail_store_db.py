@@ -47,13 +47,23 @@ async def test_detail_is_written_for_a_member_only(sessions, tenants, person):  
     assert not {stranger, nobody} & await stored(sessions, acme)
 
 
+async def test_recovered_run_keeps_the_first_record(sessions, tenants, person):  # noqa: F811
+    """Süreç yazdıktan sonra düştü, kurtarılan koşu yeniden yazıyor: hata değil, ilk kayıt durur."""
+    acme, store = tenants["acme"]["tenant"], PgRunDetails(sessions, PgUserRepository)
+    run = await new_run(sessions, acme, user_subject=person)
+    assert await store.save(acme, run, STEPS, truncated=False)
+    assert await store.save(acme, run, [], truncated=True)
+    async with tenant_session(sessions, acme) as s:
+        row = (await s.execute(text("SELECT steps, truncated FROM run_details WHERE run_id = :r"), {"r": run})).one()
+    assert (row.steps, row.truncated) == (STEPS, False)
+
+
 async def test_store_error_has_no_content(sessions, tenants, person):  # noqa: F811
     acme, store = tenants["acme"]["tenant"], PgRunDetails(sessions, PgUserRepository)
     run = await new_run(sessions, acme, user_subject=person)
-    await store.save(acme, run, STEPS, truncated=False)
-    with pytest.raises(RunDetailStoreError) as info:                                   # ikinci satır: tekillik hatası
-        await store.save(acme, run, STEPS, truncated=False)
-    assert str(info.value) == "IntegrityError" and info.value.__context__ is None and info.value.__cause__ is None
+    with pytest.raises(RunDetailStoreError) as info:                                   # jsonb NUL almaz
+        await store.save(acme, run, [{"id": "c1", "output": {"text": "gizli\x00", "state": "full"}}], truncated=False)
+    assert "gizli" not in repr(info.value) and info.value.__context__ is None and info.value.__cause__ is None
 
 
 @pytest.mark.parametrize("first", ["write", "removal"])

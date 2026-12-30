@@ -71,7 +71,8 @@ async def _abort(attempt: asyncio.Task[None]) -> None:
 
 
 async def drain(wait_s: float = DRAIN_S) -> None:
-    """Süreç kapanışı: süren kaydet + kapat işleri süreli beklenir; yetişmeyen alan ömrü dolunca düşer."""
+    """Süreç kapanışı: süren kaydet + kapat işleri ve koşu ayrıntısı yazımları (KAY) süreli beklenir. Yetişmeyen alan
+    ömrü dolunca düşer, yetişmeyen ayrıntı yazılmaz."""
     if _RUNNING:
         _, late = await asyncio.wait(set(_RUNNING), timeout=wait_s)
         if late:

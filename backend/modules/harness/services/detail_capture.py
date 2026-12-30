@@ -15,7 +15,7 @@ from modules.harness.domain.subtask import SUB_TASK_TOOL
 from modules.harness.services.call_trail import ARGUMENT_CHARS, FROM_SEARCH, RunTrail, current_call
 
 DETAIL_KEY = "hisar_detail"           # araç iletisinin `artifact`'ında ayrı pay; thread dökümünde yok
-_TASK_INPUTS = frozenset({"task", "expected_output"})
+_TASK_INPUTS = frozenset({"task"})      # beklenen çıktı ekranda gösterilmez, saklanmaz
 
 
 def capture_inputs(step: str, args: Mapping[str, Any]) -> None:

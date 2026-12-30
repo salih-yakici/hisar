@@ -1425,7 +1425,7 @@ Yalnızca portal sohbeti ve görev koşusu; koşu başına tek satır, cevaptan 
 yazılır. **Yazılmaz:** soru, cevap, sistem talimatı, plan ve bellek notu metni, düşünme metni, mühürlü ajanın içeriği,
 parola gibi alanların değeri, izin listesinde olmayan aracın girdisi ve sonucu. İçerik loga, metriğe, `runs`
 satırına ve webhook'a girmez. Okuma `RunStats.get_run_detail`; satır yoksa nedeni: `pending` (koşu en çok 60 sn önce
-bitti), `failed`, `off`, `expired`, `out_of_scope`.
+bitti), `failed` (yazılamadı ya da 60 saniyede yazılmadı; sırada olabilir), `off`, `expired`, `out_of_scope`.
 
 **Göç 0084 (KK-C):** `assistants.value_minutes integer CHECK (0–600)` — değer raporunda bir işin tahmini kazancı;
 NULL = `value_minutes_per_run`. Tanımın (sürüm, parmak izi) parçası değil.

@@ -1016,14 +1016,15 @@ ve görev koşularının maskeli içeriği `run_details`'e yazılır (docs/02, g
 
 - **Ne yakalanır** (`services/detail_capture.py`): sonuç yalnız `conversations.contract` › `step_retention` listesindeki
   araçta; doküman aracında dosya adı ve başlık. Girdi: listedeki araçta bütün alanlar, web aramasında ifade, tarayıcıda
-  adres (web sonucuyla aynıysa "aramadan gelen sayfa"), alt görevde görev metni ve beklenen çıktı, alt asistanda soru.
-  Yazılmaz: kullanıcının sorusu (ön aramanın ifadesi dahil), cevap, plan ve bellek notu metni, listede olmayan aracın
-  girdisi, modelin uydurduğu araç.
+  adres (web sonucuyla aynıysa "aramadan gelen sayfa"), alt görevde görev metni, alt asistanda soru.
+  Yazılmaz: alt görevin beklenen çıktısı, kullanıcının sorusu (ön aramanın ifadesi dahil), cevap, plan ve bellek notu
+  metni, listede olmayan aracın girdisi, modelin uydurduğu araç.
 - **Taşıyıcı** (`domain/run_detail.py` `RunDetailLog`): ham metin `Step`'e girmez; cevap, akış, webhook, `runs` ve
   thread dökümü değişmez. Kurtarılan koşu için araç iletisinin `artifact`'ında ayrı anahtardadır (`hisar_detail`, yalnız
   aynı koşu geri alır). Metin araç kısaltmadan önce alınır, sınır + `CUT_PADDING` kadar taşınır.
 - **Mühürlü ajan:** izinde günlük yoktur, içerik hiç yakalanmaz. Mühürlü alt asistana sorulan soru da yazılmaz.
-- **Sır ve ad:** adı sır anlatan alanın değeri (iç içe nesnede de) maskeye bile gitmez, "[gizlendi]". Ad biçiminde
+- **Sır ve ad:** adı sır anlatan alanın değeri (iç içe nesnede de) maskeye bile gitmez, "[gizlendi]";
+  `{"name": "password", "value": …}` çiftindeki değer de (bütünüyle JSON olan sonuçta da). Ad biçiminde
   olmayan ya da maskeden değişerek çıkan alan adı "[alan]".
 - **Yazma** (`services/run_detail.py`): cevap beklemez. Süreçte tek koşu maskelenir (`POST /internal/mask-batch`, 20'şer
   metin; istek 5 sn, koşu 30 sn), en çok 32 iş ve 4 milyon karakter bekler; süreç kapanırken `drain` bekler. Maske

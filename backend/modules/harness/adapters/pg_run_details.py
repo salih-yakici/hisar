@@ -1,7 +1,8 @@
 """`RunDetailStore`'un Postgres uygulaması (KAY, göç 0141 `run_details`): tenant_session (RLS) + açık tenant_id.
 
 K9: koşu satırı kilitlenir, kimliği duruyor mu ve kişi hâlâ üye mi aynı işlemde bakılır. Kişi çıkarma işi de aynı satırı
-günceller (`_forget_user_memory`): hangisi önce gelirse gelsin geride ayrıntı kalmaz."""
+günceller (`_forget_user_memory`): hangisi önce gelirse gelsin geride ayrıntı kalmaz.
+Kurtarılan koşu ikinci kez yazarsa ilk kayıt korunur."""
 from __future__ import annotations
 
 import json
@@ -19,7 +20,7 @@ from modules.platform.contract import Members
 
 _PERSON = text("SELECT user_subject FROM runs WHERE tenant_id = :t AND id = :r FOR UPDATE")
 _INSERT = text("INSERT INTO run_details (tenant_id, run_id, steps, truncated) "
-               "VALUES (:t, :r, CAST(:steps AS jsonb), :truncated)")
+               "VALUES (:t, :r, CAST(:steps AS jsonb), :truncated) ON CONFLICT (run_id) DO NOTHING")
 
 
 class PgRunDetails:

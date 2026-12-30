@@ -183,6 +183,23 @@ def test_odd_field_names_are_hidden(name):
     assert step["inputs"][0]["name"] == "[alan]"
 
 
+def test_value_of_a_named_secret_is_never_carried():
+    """`{"name": "password", "value": …}`: iç içe, listede, sıra ve harf büyüklüğü ne olursa olsun; sonuç JSON ise de."""
+    data = {"headers": [{"name": "Authorization", "value": "sır-1"}, {"name": "Accept", "value": "json"}],
+            "ayar": {"iç": {"value": {"a": ["sır-2"]}, "key": "password"}}, "x": [{"Name": "api_key", "Value": "sır-3"}]}
+    log = RunDetailLog(2000, 60000, is_secret_name)
+    log.set_inputs("c1", data)
+    for call, text in (("c2", json.dumps(data, ensure_ascii=False)), ("c3", '{"a":  1}'), ("c4", '[{"name": "x"'), ("c5", "[" * 7000)):
+        log.set_result(call, text, ok=True)
+    entries, _ = log.fitted()
+    assert "sır-" not in str(entries) and "Accept" in entries["c2"]["output"]
+    assert (entries["c3"]["output"], entries["c4"]["output"]) == ('{"a":  1}', '[{"name": "x"')     # olduğu gibi
+    (step, *_) = stored_steps(entries, full(mask_texts(entries)))
+    found = {i["name"]: i["text"] for i in step["inputs"]}
+    assert (found["headers.0.value"], found["headers.1.value"], found["ayar.iç.value"], found["x.0.Value"]) == (
+        "[gizlendi]", "json", "[gizlendi]", "[gizlendi]")
+
+
 def test_deep_and_wide_inputs_are_bounded():
     deep: dict = {"x": "son"}
     for _ in range(20):

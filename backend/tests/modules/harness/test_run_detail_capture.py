@@ -161,7 +161,7 @@ async def test_sub_task_text_and_inner_steps():
     store, _ = recording(runner)
     await runner.handle(PORTAL, mcp.ask())
     found = await steps(store)
-    assert inputs(found["c1"]) == {"task": "Oku", "expected_output": "liste"} and "output" not in found["c1"]
+    assert inputs(found["c1"]) == {"task": "Oku"} and "output" not in found["c1"]
     assert inputs(found["c1/w1"]) == {"jql": "x=1"} and set(found) == {"c1", "c1/w1"}
 
 
