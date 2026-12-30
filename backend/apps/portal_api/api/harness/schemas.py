@@ -203,6 +203,18 @@ class TaskLimitResetIn(BaseModel):
     reason: str | None = Field(default=None, max_length=300)
 
 
+class ToolLimitOut(OutModel):
+    """Kurumun araç sınırı (DYS): bir cevapta toplam ya da aynı araç. `min` / `max` kurumun aralığı; operatör dışına
+    çıkabilir (0 = sınırsız)."""
+    key: str
+    value: int
+    default: int
+    min: int
+    max: int
+    editable: bool
+    set_by: Literal["tenant", "operator"] | None
+
+
 class WebSearchSettingsOut(OutModel):
     """Kurumun web araması ayarı (WA, ADR-107): açık mı, bu kişi değiştirebilir mi, kimin koyduğu; aylık sınır
     operatörün (0 = sınırsız). Kurulumda açık olup olmadığı `/auth/me` `features.web_search`."""
