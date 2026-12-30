@@ -575,6 +575,55 @@ tests:
         alertname: GuardJudgeUnavailable
         exp_alerts: []
 
+  # --- RunDetailWriteFailing (KAY): 1 sa'te %50 yazılamadı → alarm; `gone` paydaya girmez (girse oran %4 olurdu)
+  - interval: 5m
+    input_series:
+      - series: 'hisar_run_detail_total{job="app", service="agent-service", outcome="mask_failed"}'
+        values: "0+1x24"
+      - series: 'hisar_run_detail_total{job="app", service="runs-worker", outcome="overloaded"}'
+        values: "0+1x24"
+      - series: 'hisar_run_detail_total{job="app", service="agent-service", outcome="written"}'
+        values: "0+2x24"
+      - series: 'hisar_run_detail_total{job="app", service="agent-service", outcome="gone"}'
+        values: "0+50x24"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: RunDetailWriteFailing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Koşu ayrıntılarının 50% yazılamadı"
+              description: "Son 1 saatte kaydı açık kurumların koşu ayrıntılarının %10'undan fazlası yazılamadı; cevaplar etkilenmez, koşu ekranı \"yazılamadı\" der. Loki: {service=~\"agent-service|runs-worker\"} |= \"agent.run_detail_failed\" (stage, reason). mask: guard-service (docker compose ps, ServiceDown); store: Postgres; queue: bekleyen iş sınırı dolu. Sürerse RUN_DETAIL_ENABLED=false (docs/08 › Koşu ayrıntısı kaydı)."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+  # az trafik: tek kayıt, o da hatalı (oran %100) → yok
+  - interval: 5m
+    input_series:
+      - series: 'hisar_run_detail_total{job="app", service="agent-service", outcome="store_failed"}'
+        values: "0 0 0 1x21"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RunDetailWriteFailing
+        exp_alerts: []
+  # yoğun trafikte %3 hata (saatte 12) ve yalnızca `gone` → yok
+  - interval: 5m
+    input_series:
+      - series: 'hisar_run_detail_total{job="app", service="agent-service", outcome="mask_failed"}'
+        values: "0+1x24"
+      - series: 'hisar_run_detail_total{job="app", service="agent-service", outcome="written"}'
+        values: "0+30x24"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: RunDetailWriteFailing
+        exp_alerts: []
+  - interval: 5m
+    input_series:
+      - series: 'hisar_run_detail_total{job="app", service="agent-service", outcome="gone"}'
+        values: "0+10x24"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: RunDetailWriteFailing
+        exp_alerts: []
+
   # --- ModelCatalogDrift: katalog dışı model silindiyse → alarm; yalnızca güncelleme → yok
   - interval: 5m
     input_series:

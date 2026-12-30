@@ -194,6 +194,21 @@ groups:
           summary: "Koruma yargıcı 10 dakikada {{ $value | humanize }} kez yanıt vermedi (istekler anlamsal denetimsiz geçiyor)"
           description: "Kural katmanı (maske, engel) sürer; anlamsal denetim yapılamıyor. Operatör konsolunda seçili yargıç modeline ve LiteLLM'e bak (GPU'da make gpu-check). Loki: {service=\"guard-service\"} |= \"guard.unavailable\" (reason, tenant_id)."
           runbook: docs/08-dagitim.md#izleme-adr-016
+      # KAY (ADR-112): koşu ayrıntısı yazılamıyor (maske, depo ya da dolu sıra). `gone` (koşu, kişi ya da kurum bu arada
+      # silindi) hata değildir, payda da sayılmaz. En az 5 hata: az trafikte tek hata alarm değil.
+      - alert: RunDetailWriteFailing
+        expr: |
+          (
+            sum(increase(hisar_run_detail_total{outcome=~"mask_failed|store_failed|overloaded"}[1h]))
+            / sum(increase(hisar_run_detail_total{outcome=~"mask_failed|store_failed|overloaded|written"}[1h]))
+          ) > 0.1
+          and sum(increase(hisar_run_detail_total{outcome=~"mask_failed|store_failed|overloaded"}[1h])) >= 5
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Koşu ayrıntılarının {{ $value | humanizePercentage }} yazılamadı"
+          description: "Son 1 saatte kaydı açık kurumların koşu ayrıntılarının %10'undan fazlası yazılamadı; cevaplar etkilenmez, koşu ekranı \"yazılamadı\" der. Loki: {service=~\"agent-service|runs-worker\"} |= \"agent.run_detail_failed\" (stage, reason). mask: guard-service (docker compose ps, ServiceDown); store: Postgres; queue: bekleyen iş sınırı dolu. Sürerse RUN_DETAIL_ENABLED=false (docs/08 › Koşu ayrıntısı kaydı)."
+          runbook: docs/08-dagitim.md#izleme-adr-016
       - alert: DanglingReferences
         expr: max by (reference) (hisar_dangling_references) > 0
         for: 30m
