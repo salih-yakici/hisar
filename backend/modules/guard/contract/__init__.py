@@ -4,7 +4,7 @@ sözleşmesini içe aktarmaz (döngü yok; bağlama bileşimde).
 """
 from modules.guard.contract.checks import GuardChecks, GuardServiceUnavailableError
 from modules.guard.contract.excerpt import CUT_PADDING, Excerpt, ExcerptState, masked_excerpt
-from modules.guard.contract.masking import Masker, TenantMasking
+from modules.guard.contract.masking import Excerpter, Masker, TenantExcerpts, TenantMasking
 from modules.guard.contract.profiles import GuardProfiles, GuardTablesFor
 from modules.guard.contract.rules import (  # koruma kurallarının saf ilkeleri ve kural motoru
     ACTIONS,
@@ -75,6 +75,8 @@ __all__ = [
     "CUT_PADDING",
     "Excerpt",
     "ExcerptState",
+    "Excerpter",
+    "TenantExcerpts",
     "masked_excerpt",
     "GUARD_ENABLED_CLAIM",
     "GUARD_INPUT_CLAIM",

@@ -51,6 +51,7 @@ from modules.guard.ports import (
 )
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
+from modules.guard.services.excerpts import ExcerptService
 from modules.guard.services.gateway import GatewayService, TeamTenants
 from modules.guard.services.image_gate import ImageGate
 from modules.guard.services.public_api import GuardApi
@@ -157,6 +158,7 @@ class GuardServices:
     api_keys: ApiKeys
     status: ServiceStatusReporter
     masking: TenantMasking        # web araması sorgusu (WA, `/internal/mask`): saklama maskesiyle aynı kural
+    excerpts: ExcerptService      # koşu ayrıntısı (KAY, `/internal/mask-batch`)
 
 
 def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], redis: Redis,
@@ -176,6 +178,7 @@ def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], r
                              RedisStreamStates(redis), RedirectStage(RedisRedirectMemory(redis), marks),
                              ImageGate(scope))
     checks = ChecksService(scope, pack, the_judge, activity)
+    masking = StorageMasker(sessions, pack)
     return GuardServices(gateway, checks, verifier,
                          GuardApi(scope, checks, RedisRateLimiter(redis, REDIS_PREFIX)), LiteLLMApiKeys(http, tenants),
-                         ServiceStatusReporter(model.current, health), StorageMasker(sessions, pack))
+                         ServiceStatusReporter(model.current, health), masking, ExcerptService(masking))

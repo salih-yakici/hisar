@@ -14,10 +14,13 @@ from modules.guard.contract import (
     Category,
     CustomRule,
     EntityRule,
+    Excerpt,
+    ExcerptState,
     GuardProfiles,
     Policy,
     RuleAction,
     Rules,
+    TenantExcerpts,
     TenantMasking,
 )
 from modules.guard.services.floor import FloorService
@@ -62,6 +65,11 @@ async def test_tenant_masking_masks_everything_with_default_profile_and_floor(gu
     assert mask("x" * 50, 10) == "x" * 10
     plain = await masking.masker(guard.globex)
     assert plain(f"Kartal {TCKN}", 1000) == "Kartal [TCKN_REDACTED]"                   # kuralsız kurum: yalnızca paket
+    excerpts: TenantExcerpts = guard.masking()                      # koşu ayrıntısı (KAY): aynı kurallar + sırlar
+    excerpt = await excerpts.excerpter(guard.acme)
+    assert excerpt(f"Kartal PRJ-1234 {TCKN} token=abc", 1000) == Excerpt(
+        "[KEYWORD_REDACTED] [KOD_REDACTED] [TCKN_REDACTED] token=***", ExcerptState.FULL)
+    assert (await excerpts.excerpter(guard.globex))("Kartal", 1000).text == "Kartal"
 
 
 async def test_tenant_masking_still_masks_when_protection_is_off(guard):

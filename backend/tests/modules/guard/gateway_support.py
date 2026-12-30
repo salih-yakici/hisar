@@ -36,6 +36,7 @@ from modules.guard.contract import (
 from modules.guard.ports import StreamState
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
+from modules.guard.services.excerpts import ExcerptService
 from modules.guard.services.gateway import GatewayService, TeamTenants
 from modules.guard.services.image_gate import ImageGate
 from modules.guard.services.profiles import ProfilesService
@@ -211,7 +212,8 @@ def world(judge: Any = None, limits: Any = DEFAULTS, model: str | None = "hisar-
     services = GuardServices(GatewayService(TeamTenants(guard), v.verify_claims, loader, PACK, judge, activity,
                                             MemoryStreams(), RedirectStage(redirects, judge_keys), ImageGate(scope)),
                              checks, v, GuardApi(scope, checks, MemoryLimiter()), keys,
-                             ServiceStatusReporter(model_name, health), FakeTenantMasking(store, PACK))
+                             ServiceStatusReporter(model_name, health), FakeTenantMasking(store, PACK),
+                             ExcerptService(FakeTenantMasking(store, PACK)))
     app = FastAPI()
     errors.install(app, "guard-service", None)
     app.include_router(internal.router)

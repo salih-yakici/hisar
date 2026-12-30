@@ -101,18 +101,20 @@ def test_service_token_callers():
 def _settings(**kw) -> GuardSettings:
     base = {"guard_gateway_secret": secrets.token_urlsafe(32), "guard_token_portal": secrets.token_urlsafe(32),
             "guard_token_ops": secrets.token_urlsafe(32), "guard_token_agent": None, "guard_token_runs": None,
-            "web_search_enabled": False}
+            "web_search_enabled": False, "run_detail_enabled": False}
     return GuardSettings(**{**base, **kw})
 
 
-def test_agent_and_runs_tokens_required_only_when_web_search_is_on():
-    """WA teslim notu: `WEB_SEARCH_ENABLED` açıkken iki belirteç açılışta zorunlu, kapalıyken isteğe bağlı; tanımlıysa
+def test_agent_and_runs_tokens_required_only_when_a_mask_feature_is_on():
+    """WA teslim notu: `WEB_SEARCH_ENABLED` ya da `RUN_DETAIL_ENABLED` (KAY) açıkken iki belirteç açılışta zorunlu, kapalıyken isteğe bağlı; tanımlıysa
     iki ayrı değer (SG F1.4)."""
     agent, runs = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     assert _settings().token_problems() == []
     assert _settings(guard_token_agent=agent, guard_token_runs=runs).token_problems() == []
     assert _settings(web_search_enabled=True).token_problems() == ["GUARD_TOKEN_AGENT tanımlı değil",
                                                                    "GUARD_TOKEN_RUNS tanımlı değil"]
+    assert _settings(run_detail_enabled=True).token_problems() == _settings(web_search_enabled=True).token_problems()
+    assert _settings(run_detail_enabled=True, guard_token_agent=agent, guard_token_runs=runs).token_problems() == []
     assert _settings(web_search_enabled=True, guard_token_agent=agent).token_problems() == \
         ["GUARD_TOKEN_RUNS tanımlı değil"]
     assert _settings(web_search_enabled=True, guard_token_agent=agent, guard_token_runs=runs).token_problems() == []

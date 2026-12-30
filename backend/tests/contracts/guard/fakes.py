@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from modules.guard.contract import Category, Pack, Side, evaluate_rules
+from modules.guard.contract import Category, Pack, Side, evaluate_rules, masked_excerpt
 from modules.guard.domain.engine import Judgement
 from modules.guard.domain.floor import floor_semantic, storage_rules
 from modules.guard.domain.policy import EMPTY_FLOOR, floor_from_json, policy_from_json
@@ -200,11 +200,18 @@ class FakeTenantMasking:
         self._s, self._pack = store, pack
 
     async def masker(self, tenant_id):
+        rules = self._rules(tenant_id)
+        return lambda text, limit: evaluate_rules(rules, self._pack, text[:limit], Side.INPUT).text[:limit]
+
+    async def excerpter(self, tenant_id):
+        rules = self._rules(tenant_id)
+        return lambda text, limit: masked_excerpt(rules, self._pack, text, limit)
+
+    def _rules(self, tenant_id):
         profile = next((p for t, p in self._s.profiles.values() if t == tenant_id and p.is_default), None)
         floor = self._s.floors.get(tenant_id)
-        rules = storage_rules(policy_from_json(profile.policy).rules if profile else None,
-                              floor_from_json(floor.rules) if floor else EMPTY_FLOOR, self._pack)
-        return lambda text, limit: evaluate_rules(rules, self._pack, text[:limit], Side.INPUT).text[:limit]
+        return storage_rules(policy_from_json(profile.policy).rules if profile else None,
+                             floor_from_json(floor.rules) if floor else EMPTY_FLOOR, self._pack)
 
 
 class FakeJudge:

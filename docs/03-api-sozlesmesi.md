@@ -2826,8 +2826,29 @@ POST /internal/mask {tenant_id, text (1–400)} → {text}
 - Gövde katı: bilinmeyen alan ya da 400 karakteri aşan metin `validation_error` (422; girdi yansıtılmaz).
 - Metin saklanmaz, loglanmaz, sayılmaz (`guard_activity` ve metrik yok).
 - Hata (kurallar okunamadı) `internal_error` 500; maskesiz metin dönmez. Çağıran bu durumda aramayı yapmaz (fail-closed).
-- guard-service açılışta `WEB_SEARCH_ENABLED` açıksa iki belirteci ister; kapalıyken isteğe bağlı (tanımsız belirteç
-  hiçbir çağrıyı geçirmez).
+- guard-service açılışta `WEB_SEARCH_ENABLED` ya da `RUN_DETAIL_ENABLED` açıksa iki belirteci ister; ikisi de kapalıyken
+  isteğe bağlı (tanımsız belirteç hiçbir çağrıyı geçirmez).
+
+### İç uç: koşu ayrıntısının toplu maskesi (KAY, ADR-112)
+
+İç ağ; çağıranlar ve belirteçler `/internal/mask` ile aynı (başkası ve belirteçsiz istek `not_authenticated` 401).
+
+```
+POST /internal/mask-batch {tenant_id, limit (1–2000), texts: [1–20 metin, her biri en çok 2500 karakter]}
+  → {items: [{text, state: "full" | "cut" | "dropped"}]}          # metinlerle aynı sırada
+```
+
+- Çağıran ham metni gönderir; `limit`'ten uzun metnin ilk `limit` + 500 karakteri yeter (fazla 500 yalnızca sınırda
+  yarım kalan değeri tanımak için okunur, dönmez).
+- Kurumun saklama maskesi (`/internal/mask` ile aynı kurallar) ve sır desenleri (`hisar_core.log`: anahtar, belirteç,
+  parola alanı, bağlantı adresindeki parola) aynı ham metinde bulunur; çakışan aralıklar birleşir, tamamı gizlenir.
+- Kesim ham metindedir ve hiçbir değeri bölmez: nokta bir değerin ya da sözcüğün içindeyse başına çekilir (sözcük
+  ayıracı boşluk ve `, ; { }`). `cut`: metin kısaltıldı. `dropped`: güvenli kesim noktası yok, `text` boş. Etiketler
+  metni uzatabilir: dönen metin `limit`'ten uzun olabilir.
+- Yük: süreçte aynı anda tek toplu maske; istek, sıra beklemesi dahil 5 saniyede bitmezse `internal_error` 500. Çağıran
+  bağlantıyı kapatırsa kalan metinler işlenmez.
+- Gövde katı (`validation_error` 422; girdi yansıtılmaz). Metin saklanmaz, loglanmaz, sayılmaz; hata olursa hiçbir
+  metin dönmez.
 
 ## docgen-service
 
