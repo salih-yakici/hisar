@@ -8,18 +8,12 @@ import { toast } from "sonner"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import type { components } from "@/lib/api-types.gen"
 import { errorMessage } from "@/lib/errors"
 import { formatNumber } from "@/lib/format"
 
-interface Limit {
-  key: string
-  value: number
-  default: number
-  min: number | null
-  max: number | null
-  editable: boolean
-  set_by: "tenant" | "operator" | null
-}
+/** Kısıt satırlarının ortak alanları; görev ayarları ve kişi bütçesi aynı biçimi döner. */
+type Limit = Omit<components["schemas"]["TaskLimitOut"], "group">
 interface Mutation<TVars> {
   isPending: boolean
   mutateAsync: (vars: TVars) => Promise<void>
