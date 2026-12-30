@@ -24,6 +24,16 @@ describe("izin etiketi", () => {
     )
     expect(moduleOf("conversations.projects.share_org")).toBe("conversations")
   })
+
+  it("koşu ayrıntısı: görme izni grup kısıtını aşan içeriği söyler, kaydı açma ayrı izin (KAY)", () => {
+    expect(permissionLabel("analytics.run_detail.view")).toBe(
+      "Koşu ayrıntısını görür (erişemediği bağlantı ve koleksiyonların içeriği dahil)"
+    )
+    expect(permissionLabel("analytics.run_detail.manage")).toBe(
+      "Koşu ayrıntısı kaydını açar, saklama süresini değiştirir"
+    )
+    expect(moduleOf("analytics.run_detail.view")).toBe("analytics")
+  })
 })
 
 describe("K4 arayüz karşılığı (karar sunucuda)", () => {

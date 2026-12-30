@@ -63,6 +63,8 @@ const PERMISSION_LABELS: Record<Perm, string> = {
   "harness.files.view_all": k("Başkasının ürettiği dosyaları gör"),
   "analytics.view": k("Analitik, kullanım, sağlık ve koşu izini kişi adlarıyla gör"),
   "analytics.value.manage": k("Değer raporunun dakika değerlerini düzenle"),
+  "analytics.run_detail.view": k("Koşu ayrıntısını görür (erişemediği bağlantı ve koleksiyonların içeriği dahil)"),
+  "analytics.run_detail.manage": k("Koşu ayrıntısı kaydını açar, saklama süresini değiştirir"),
   "voice.use": k("Ses özelliklerini kullan: konuşma, deşifre, toplu iş, sesli ajan"),
   "voice.calls.view": k("Sesli görüşmeleri ve analizlerini gör"),
   "voice.lexicon.manage": k("Kurum telaffuz sözlüğünü yönet"),

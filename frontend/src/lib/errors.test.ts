@@ -89,6 +89,20 @@ describe("hata kodu eşlemesi", () => {
     expect(messageForCode("image_store_disabled")).toBe("Resim şu an kaydedilemiyor; biraz sonra tekrar dene.")
   })
 
+  it("koşu ayrıntısı kaydı kurulumda kapalı (KAY): kaynak docs/03'e eklemeden önce karşılığı var, İngilizcesi var", async () => {
+    expect(messageForCode("run_detail_disabled")).toBe(
+      "Koşu ayrıntısı kaydı bu kurulumda kapalı. Açılması için operatöre başvur."
+    )
+    await setLanguage("en")
+    try {
+      expect(messageForCode("run_detail_disabled")).toBe(
+        "Run detail recording is off in this installation. Ask the operator to enable it."
+      )
+    } finally {
+      await setLanguage("tr")
+    }
+  })
+
   it("bilinmeyen kod genel mesaja düşer, ham kod gösterilmez", () => {
     const msg = errorMessage(new ApiError(500, "yeni_bir_hata", "rid-1"))
     expect(msg).toBe(UNEXPECTED)

@@ -170,6 +170,19 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("plan_escalate_after_calls", 0)).toBe("kapalı")
   })
 
+  it("koşu ayrıntısı kaydı: bayrak, saklama ve uzunluk; kurum ayarları özetine kaynak gelmeden girmez (KAY)", () => {
+    expect(limitLabel("run_detail_allowed")).toBe("Koşu ayrıntısı kaydı açık")
+    expect(formatLimit("run_detail_allowed", 1)).toBe("açık")
+    expect(formatLimit("run_detail_allowed", 0)).toBe("kapalı")
+    expect(limitLabel("run_detail_retention_days")).toBe("Koşu ayrıntısı saklama")
+    expect(formatLimit("run_detail_retention_days", 30)).toBe("30 gün")
+    expect(limitLabel("run_detail_text_chars")).toBe("Koşu ayrıntısında bir metnin uzunluğu (karakter)")
+    expect(formatLimit("run_detail_text_chars", 2000)).toBe("2.000")
+    expect(limitLabel("run_detail_run_chars")).toBe("Koşu başına saklanan ayrıntı (karakter)")
+    expect(formatLimit("run_detail_run_chars", 60000)).toBe("60.000")
+    expect(customerLimits({ run_detail_allowed: 1, run_detail_retention_days: 30 })).toEqual([])
+  })
+
   it("bağlantı sağlığı kısıtlarının panel adı ve birimi var; aralık 0 = kapalı (ARC)", () => {
     for (const key of [
       "connection_health_interval_min",

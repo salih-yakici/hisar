@@ -176,6 +176,11 @@ const LIMIT_LABELS = {
   connection_slow_ms: { label: k("Bağlı sistem bundan geç cevap verirse yavaş sayılır (ms)"), unit: "count" },
   connection_check_timeout_s: { label: k("Bağlantı denetiminde tek çağrının üst süresi"), unit: "seconds" },
   connection_checks_per_hour: { label: k("Kurumun saatte bağlantı denetimi"), unit: "per_hour" },
+  // Koşu ayrıntısı kaydı (KAY): ilk ikisi kurumun kararı; kurulum anahtarı ayrı (RUN_DETAIL_ENABLED)
+  run_detail_allowed: { label: k("Koşu ayrıntısı kaydı açık"), unit: "flag" },
+  run_detail_retention_days: { label: k("Koşu ayrıntısı saklama"), unit: "days" },
+  run_detail_text_chars: { label: k("Koşu ayrıntısında bir metnin uzunluğu (karakter)"), unit: "count" },
+  run_detail_run_chars: { label: k("Koşu başına saklanan ayrıntı (karakter)"), unit: "count" },
 } as const
 
 export type LimitKey = keyof typeof LIMIT_LABELS

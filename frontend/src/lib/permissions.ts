@@ -54,6 +54,8 @@ type PermissionCatalog = readonly [
   "harness.files.view_all",
   "analytics.view",
   "analytics.value.manage",
+  "analytics.run_detail.view",
+  "analytics.run_detail.manage",
   "voice.use",
   "voice.calls.view",
   "voice.lexicon.manage",

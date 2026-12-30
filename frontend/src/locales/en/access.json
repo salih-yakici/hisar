@@ -158,6 +158,8 @@
   "Başkasının ürettiği dosyaları gör": "View files produced by others",
   "Analitik, kullanım, sağlık ve koşu izini kişi adlarıyla gör": "View analytics, usage, health and run traces with people's names",
   "Değer raporunun dakika değerlerini düzenle": "Edit minute values of the value report",
+  "Koşu ayrıntısını görür (erişemediği bağlantı ve koleksiyonların içeriği dahil)": "See run details (including content from connections and collections they can't access)",
+  "Koşu ayrıntısı kaydını açar, saklama süresini değiştirir": "Turn on run detail recording and change its retention period",
   "Ses özelliklerini kullan: konuşma, deşifre, toplu iş, sesli ajan": "Use voice features: speech, transcription, batch jobs, voice agent",
   "Sesli görüşmeleri ve analizlerini gör": "View voice calls and their analyses",
   "Kurum telaffuz sözlüğünü yönet": "Manage the organization pronunciation lexicon",

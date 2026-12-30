@@ -198,6 +198,7 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Bu ayki kullanım sınırın doldu. Yeni ay başında açılır; acilse kurum yöneticinden sınırı artırmasını iste."
   ),
   queue_unavailable: k("Arka plan kuyruğuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
+  run_detail_disabled: k("Koşu ayrıntısı kaydı bu kurulumda kapalı. Açılması için operatöre başvur."),
   queue_disabled: k("Bu arka plan işi bu kurulumda kapalı. Açılması için operatöre başvur."),
   user_limit_reached: k("Kurumun kullanıcı sınırına ulaştı. Ayrılan birini çıkar veya destekle iletişime geç."),
   idempotency_key_reused: k("Bu istek farklı bilgilerle zaten gönderildi. Sayfayı yenileyip tekrar dene."),
