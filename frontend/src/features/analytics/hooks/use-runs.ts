@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 
-import { runQueryOptions, runsPage, usageKeys, type RunFilters } from "../api"
+import { runContentQueryOptions, runQueryOptions, runsPage, usageKeys, type RunFilters } from "../api"
 
 const PAGE = 50
 
@@ -14,3 +14,6 @@ export function useRuns(filters: RunFilters) {
 }
 
 export const useRun = (id: string) => useQuery(runQueryOptions(id))
+
+/** İçerik; izin yoksa ya da koşu okunamadıysa istenmez. */
+export const useRunContent = (id: string, enabled: boolean) => useQuery({ ...runContentQueryOptions(id), enabled })

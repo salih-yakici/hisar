@@ -85,7 +85,9 @@ describe("Ayarlar › Kurum › Koşu ayrıntısı kaydı", () => {
     const days = await screen.findByRole("spinbutton", DAYS)
     expect(screen.getByText(/izni olan roller\. Başlangıçta yalnız kurum sahibi\./)).toBeInTheDocument()
     expect(await screen.findByText(/görev kaydıyla birlikte silinir \(şu an 45 gün\)/)).toBeInTheDocument()
-    expect(screen.getByText(/var olan kayıtlar süresi dolana kadar görülebilir/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/yeni kayıt yazılmaz; var olanlar süresi dolana kadar görülebilir, sonra silinir\.$/)
+    ).toBeInTheDocument()
 
     const events = userEvent.setup()
     for (const bad of ["6", "91", ""]) {

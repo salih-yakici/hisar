@@ -10,7 +10,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { RunTimeline } from "@/features/analytics/components/run-timeline"
-import { useRun } from "@/features/analytics/hooks/use-runs"
+import { useRun, useRunContent } from "@/features/analytics/hooks/use-runs"
 import { FINISHES, finishOf, runIntro } from "@/features/analytics/runs"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
@@ -26,6 +26,9 @@ function RunPage() {
   const me = useMe()
   const canManage = can(me, "analytics.view")
   const run = useRun(runId)
+  const canSeeContent = can(me, "analytics.run_detail.view")
+  // Her istek denetim kaydına yazılır: koşu ekranda görünecekse istenir
+  const content = useRunContent(runId, canManage && canSeeContent && run.isSuccess)
   const back = (
     <Button asChild variant="ghost" size="sm">
       <Link to="/analytics/runs">
@@ -63,7 +66,11 @@ function RunPage() {
           <ErrorState error={run.error} onRetry={() => run.refetch()} />
         )
       ) : (
-        <RunTimeline run={run.data} />
+        <RunTimeline
+          run={run.data}
+          content={canSeeContent ? content : undefined}
+          canOpenSettings={can(me, "analytics.run_detail.settings")}
+        />
       )}
     </div>
   )

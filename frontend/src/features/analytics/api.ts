@@ -6,6 +6,7 @@ import { API_BASE } from "@/lib/auth-urls"
 import type {
   AssistantHealthReport,
   EndUserUsage,
+  RunContent,
   RunDetail,
   RunSummary,
   Usage,
@@ -23,6 +24,7 @@ export const usageKeys = {
   range: (start: string, end: string) => ["usage", start, end] as const,
   health: (start: string, end: string) => ["usage", "assistant-health", start, end] as const,
   runs: (filters: RunFilters) => ["usage", "runs", filters] as const,
+  runContent: (id: string) => ["run-content", id] as const,
   run: (id: string) => ["usage", "runs", "one", id] as const,
   users: (start: string, end: string) => ["usage", "users", start, end] as const,
   endUsers: (start: string, end: string) => ["usage", "end-users", start, end] as const,
@@ -60,6 +62,21 @@ export const runQueryOptions = (id: string) =>
     queryKey: usageKeys.run(id),
     queryFn: ({ signal }) => api.get<RunDetail>(`/usage/runs/${encodeURIComponent(id)}`, { signal }),
     staleTime: STALE.catalog, // koşu satırı değişmez
+  })
+
+/** Koşunun maskeli içeriği (KAY, `analytics.run_detail.view`). Sunucu her isteği denetim kaydına yazar: bir açılış bir
+ * istek. Kendiliğinden yenilenmez ve yeniden denenmez; ekran kapanınca unutulur, yeniden açılınca yeniden istenir.
+ * Anahtar `usage` dışında (onu geçersizleyen işlem tazelemesin); `signal` yok (yarıda kesilip ikinci kez istenmesin). */
+export const runContentQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: usageKeys.runContent(id),
+    queryFn: () => api.get<RunContent>(`/usage/runs/${encodeURIComponent(id)}/detail`),
+    staleTime: STALE.immutable,
+    gcTime: 0,
+    retry: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 
 /** LiteLLM verisi dakikalar içinde güncellenir; panelde sık yenilemeye gerek yok. */

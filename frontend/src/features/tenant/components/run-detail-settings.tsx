@@ -161,9 +161,8 @@ function SettingsForm({ titleId, saved, installed }: { titleId: string; saved: S
           <div className="flex flex-col gap-1 text-label text-muted-foreground">
             <p>
               {t(
-                "Kayıt açıldığı andan sonraki koşuları kapsar. Kapatırsan yeni kayıt yazılmaz, var olanlar süresi dolunca silinir."
-              )}{" "}
-              {t("Kapatırsan var olan kayıtlar süresi dolana kadar görülebilir.")}
+                "Kayıt açıldığı andan sonraki koşuları kapsar. Kapatırsan yeni kayıt yazılmaz; var olanlar süresi dolana kadar görülebilir, sonra silinir."
+              )}
             </p>
             <p>
               {t("Görev koşularının ayrıntısı, görev kaydıyla birlikte silinir (şu an {{days}} gün).", {

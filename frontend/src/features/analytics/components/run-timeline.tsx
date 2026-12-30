@@ -1,24 +1,92 @@
 import { useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
+import { ErrorState } from "@/components/shared/error-state"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StepRows } from "@/components/shared/step-rows"
 import { Button } from "@/components/ui/button"
+import { runDetailStateValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { formatNumber, formatSeconds } from "@/lib/format"
+import { k } from "@/lib/i18n"
 import { RUN_FILTERS, runSteps, type RunFilter } from "../run-steps"
-import type { RunDetail } from "../types"
+import type { RunContent, RunDetail } from "../types"
 
 const FILTERS: readonly RunFilter[] = ["all", "tools", "problems"]
 
+/** İçerik isteğinin durumu (TanStack Query sonucu bu biçimi karşılar) */
+interface ContentState {
+  data?: RunContent
+  isPending?: boolean
+  error?: Error | null
+  refetch?: () => unknown
+}
+
+/** İçerik neden yok; `null`: özel cümlesi yok, yalnız adımların göründüğü yazar. */
+const MISSING = enumMap(runDetailStateValues)<string | null>({
+  written: null,
+  pending: null,
+  failed: k("Bu koşunun komut kaydı yazılamadı."),
+  off: null,
+  expired: k("Saklama süresi doldu."),
+  out_of_scope: null,
+})
+
+/** Kartın alt yazısı: satırlarda ne göründüğü ve içerik yoksa nedeni. */
+function Scope({ content, canOpenSettings }: { content?: RunContent; canOpenSettings: boolean }) {
+  const { t } = useTranslation()
+  if (content?.state === "written" && content.steps.length > 0)
+    return t("Komutlar ve sonuçlar maskelenmiş ve kısaltılmıştır. Soru ve cevap burada yer almaz.")
+  if (content?.state === "off") {
+    const setting = t("Ayarlar › Koşu ayrıntısı kaydı")
+    return (
+      <>
+        {t("Adımların adı ve sonucu görünür. Komut ve sonuçları da saklamak için:")}{" "}
+        {canOpenSettings ? (
+          <Link
+            to="/settings"
+            search={{ section: "org" }}
+            hash="run-detail"
+            className="text-primary underline underline-offset-4"
+          >
+            {setting}
+          </Link>
+        ) : (
+          setting
+        )}
+        .
+      </>
+    )
+  }
+  const why = content && MISSING[content.state]
+  return (
+    <>
+      {t("Adımların adı ve sonucu görünür. Soru ve cevap burada yer almaz.")}
+      {why && ` ${t(why)}`}
+    </>
+  )
+}
+
 /**
  * Tek koşu (ADR-050, KAY): özet sayılar ve "Ne yaptı" — model turları, araç adımları (alt görevin iç adımlarıyla), onay,
- * araç sınırı, üretilen dosya, yeniden deneme, yedek model ve ön kontrol. Soru, cevap, araç girdisi / çıktısı yok
- * (ANAYASA §7.7). Veri çekmez.
+ * araç sınırı, üretilen dosya, yeniden deneme, yedek model ve ön kontrol. Soru ve cevap yok (ANAYASA §7.7). Kurum kaydı
+ * açtıysa komut ve sonuçlar `content` ile (Aşama 2; izin yoksa verilmez). Veri çekmez.
  */
-export function RunTimeline({ run }: { run: RunDetail }) {
+export function RunTimeline({
+  run,
+  content,
+  canOpenSettings = false,
+}: {
+  run: RunDetail
+  content?: ContentState
+  /** Kaydı açabilen kişi: kapalıyken cümle ayara bağlanır */
+  canOpenSettings?: boolean
+}) {
   const { t } = useTranslation()
   const [filter, setFilter] = useState<RunFilter>("all")
-  const { steps, problems, files, dropped } = runSteps(run)
+  const { steps, problems, files, dropped } = runSteps(run, content?.data)
   const shown = steps.filter(RUN_FILTERS[filter].keep)
   const facts: [string, string][] = [
     [t("Süre"), t("{{n}} sn", { n: formatSeconds(run.duration_ms) })],
@@ -63,7 +131,7 @@ export function RunTimeline({ run }: { run: RunDetail }) {
               {t("Ne yaptı")}
             </h2>
             <p className="text-label text-muted-foreground">
-              {t("Adımların adı ve sonucu görünür. Soru ve cevap burada yer almaz.")}
+              <Scope content={content?.data} canOpenSettings={canOpenSettings} />
             </p>
           </div>
           {steps.length > 0 && (
@@ -84,18 +152,24 @@ export function RunTimeline({ run }: { run: RunDetail }) {
             </div>
           )}
         </div>
-        {steps.length === 0 ? (
+        {content?.error && <ErrorState error={content.error} onRetry={content.refetch} />}
+        {content?.isPending ? (
+          <LoadingSkeleton rows={4} />
+        ) : steps.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("Bu koşu için ayrıntı yok (koşu izi eklenmeden önce kaydedilmiş).")}
           </p>
         ) : shown.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("Gösterilecek adım yok.")}</p>
         ) : (
-          <StepRows label={t("Adımlar")} steps={shown} />
+          // Süzgeç değişince satırlar yeniden kurulur: açılmış sonuç başka adımda açık kalmasın
+          <StepRows key={filter} label={t("Adımlar")} steps={shown} />
         )}
-        {dropped > 0 && (
+        {(dropped > 0 || content?.data?.truncated) && (
           <p className="text-label text-muted-foreground">
-            {t("Koşu çok uzun olduğu için bazı adımlar gösterilmedi ({{count}}).", { count: dropped })}
+            {dropped > 0
+              ? t("Koşu çok uzun olduğu için bazı adımlar gösterilmedi ({{count}}).", { count: dropped })
+              : t("Koşu çok uzun olduğu için bazı adımlar gösterilmedi.")}
           </p>
         )}
       </section>

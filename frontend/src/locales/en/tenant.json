@@ -250,10 +250,9 @@
   "Her açılış denetim kaydına yazılır.": "Every view is written to the audit log.",
   "Açmadan önce": "Before you turn it on",
   "TC kimlik no, IBAN, kart no, telefon ve e-posta maskelenir. Metnin içinde geçen kişi adları ya da koda yazılmış parolalar maskeden kaçabilir. Komut ve aramalar, çalışanın ne sorduğunu dolaylı olarak gösterebilir; çalışanlarını bilgilendirmen gerekir.": "Turkish ID numbers, IBANs, card numbers, phone numbers and email addresses are masked. Names of people in the text or passwords written in code can escape masking. Commands and searches can indirectly reveal what an employee asked; you need to inform your employees.",
-  "Kayıt açıldığı andan sonraki koşuları kapsar. Kapatırsan yeni kayıt yazılmaz, var olanlar süresi dolunca silinir.": "Recording covers runs from the moment it is turned on. If you turn it off, nothing new is recorded and existing records are deleted when their period ends.",
-  "Kapatırsan var olan kayıtlar süresi dolana kadar görülebilir.": "If you turn it off, existing records can still be viewed until their period ends.",
   "Görev koşularının ayrıntısı, görev kaydıyla birlikte silinir (şu an {{days}} gün).": "Details of task runs are deleted together with the task record (currently {{days}} days).",
   "Saklama süresi kaydedildi.": "Retention period saved.",
   "Koşu ayrıntısı kaydı açıldı.": "Run detail recording turned on.",
-  "Koşu ayrıntısı kaydı kapatıldı.": "Run detail recording turned off."
+  "Koşu ayrıntısı kaydı kapatıldı.": "Run detail recording turned off.",
+  "Kayıt açıldığı andan sonraki koşuları kapsar. Kapatırsan yeni kayıt yazılmaz; var olanlar süresi dolana kadar görülebilir, sonra silinir.": "Recording covers runs from the moment it is turned on. If you turn it off, nothing new is recorded; existing records can be viewed until their period ends, then they are deleted."
 }

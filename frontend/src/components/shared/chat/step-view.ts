@@ -122,17 +122,29 @@ export function toolView(s: ToolOutcome, steps: StepView[], reason: (error?: str
 }
 
 /** Girdiden satırda görünen alan; öteki araçlarda girdi satıra yazılmaz. */
-const INPUTS: Record<string, string> = {
-  run_code: "code",
-  web_search: "query",
-  search_documents: "query",
-  search_tools: "query",
-  calculate: "expression",
-  write_file: "path",
-  read_file: "path",
-  remember_user: "note",
-  propose_memory: "note",
+const INPUTS: Record<string, readonly string[]> = {
+  run_code: ["code"],
+  web_search: ["query"],
+  search_documents: ["query"],
+  search_tools: ["query"],
+  calculate: ["expression"],
+  write_file: ["path"],
+  read_file: ["path"],
+  remember_user: ["note"],
+  propose_memory: ["note"],
+  create_presentation: ["title", "deck.title"],
 }
+/** Satırda görünen alanın yolu (ilk dolu olan); koşu ekranı da kullanır. Yoksa araca özgü alan yok. */
+export function mainInputs(tool: string): readonly string[] {
+  if (tool.startsWith("sub_task:")) return ["task"]
+  if (tool.startsWith("assistant:")) return ["question"]
+  if (tool.startsWith("skill:")) return ["file"]
+  return lookup(INPUTS, tool) ?? []
+}
+const at = (value: unknown, path: string) =>
+  path.split(".").reduce<unknown>((v, part) => (isRecord(v) ? v[part] : undefined), value)
+/** Girdisi eş aralıklı yazılan araçlar: komut ve bağlı sisteme giden alanlar. */
+export const isCode = (tool: string) => tool === "run_code" || tool.startsWith("mcp:")
 
 const textOf = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value))
 
@@ -146,15 +158,9 @@ function whatOf({ tool, arguments: a }: ChatStepRef, documents?: DocumentNames):
       .map((q) => q.question)
       .join("\n")
   if (tool === "get_document") return documents?.get(String(a.document_id ?? ""))
-  const value = tool.startsWith("sub_task:")
-    ? a.task
-    : tool.startsWith("assistant:")
-      ? a.question
-      : tool.startsWith("skill:")
-        ? a.file
-        : tool === "create_presentation"
-          ? (a.title ?? (isRecord(a.deck) ? a.deck.title : undefined))
-          : a[lookup(INPUTS, tool) ?? ""]
+  const value = mainInputs(tool)
+    .map((path) => at(a, path))
+    .find((v) => v != null)
   return value == null ? undefined : textOf(value)
 }
 
@@ -187,7 +193,7 @@ export function chatStepView(step: ChatStepRef, documents?: DocumentNames): Step
     // Katalogdaki okunur ad, onay ve kuru çalıştırma cümlesiyle; vazgeçilen yapılmış gibi yazılmaz
     ...(s.tool.startsWith("mcp:") && !declinedWrite(s) && { title: stepLabel(s) }),
     detail: joined([s.dry_run && translate("KURU"), view.detail, !s.ok && s.message && `“${s.message}”`]),
-    ...(what && { what: { text: what, code: s.tool === "run_code" || s.tool.startsWith("mcp:") } }),
+    ...(what && { what: { text: what, code: isCode(s.tool) } }),
     ...(result && { result }),
   }
 }

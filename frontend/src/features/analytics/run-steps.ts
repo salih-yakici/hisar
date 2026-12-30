@@ -15,7 +15,8 @@ import { formatBytes, formatNumber } from "@/lib/format"
 import { k, translate } from "@/lib/i18n"
 import { lookup } from "@/lib/lookup"
 import { PROBLEMS, TOOL_ERRORS } from "./runs"
-import type { RunDetail, RunEvent } from "./types"
+import { contentById, contentView, filesWhat, type ContentById } from "./run-content"
+import type { RunContent, RunDetail, RunEvent } from "./types"
 
 type InnerStep = components["schemas"]["RunInnerStepOut"]
 
@@ -31,7 +32,14 @@ const personOf = (person: RunEvent["approver"]) => person?.email ?? translate("K
 /** Ön kontrol karar veremediyse (zaman aşımı, hata, okunamayan cevap) arama yapılmıştır. */
 const undecided = (e: RunEvent) => e.reason != null && e.reason !== "model"
 
-const innerView = (s: InnerStep): StepView => toolView(s, (s.steps ?? []).map(innerView), errorOf)
+const innerView = (s: InnerStep, content: ContentById): StepView => ({
+  ...toolView(
+    s,
+    (s.steps ?? []).map((c) => innerView(c, content)),
+    errorOf
+  ),
+  ...contentView(content.get(s.id ?? ""), s.tool),
+})
 
 interface ApprovalText {
   title: string
@@ -88,7 +96,8 @@ function limitDetail(e: RunEvent, timeline: RunEvent[]): string {
     : joined([tool, missed])
 }
 
-const filesView = (e: RunEvent): RunStep => ({
+const filesView = (e: RunEvent, content: ContentById): RunStep => ({
+  ...filesWhat(content.get(e.id ?? "")),
   tool: true,
   title: translate("Dosya üretti"),
   detail: joined([
@@ -103,7 +112,7 @@ const filesView = (e: RunEvent): RunStep => ({
  * Olay türü başına satırlar (S18): değer kümesi üretilen `runEventOutKValues`'tan; yeni tür eksik satır olarak derleme
  * hatası verir, başka bir türün etiketine sessizce düşmez (AKK).
  */
-const EVENTS = enumMap(runEventOutKValues)<(e: RunEvent, timeline: RunEvent[]) => RunStep[]>({
+const EVENTS = enumMap(runEventOutKValues)<(e: RunEvent, timeline: RunEvent[], content: ContentById) => RunStep[]>({
   model: (e) => [
     {
       tool: false,
@@ -117,12 +126,17 @@ const EVENTS = enumMap(runEventOutKValues)<(e: RunEvent, timeline: RunEvent[]) =
       ...(e.problem && { tone: "warning" as const }),
     },
   ],
-  tool: (e) => [
+  tool: (e, _timeline, content) => [
     {
       tool: true,
-      ...toolView({ ...e, tool: e.tool ?? "", ok: e.ok ?? false }, (e.steps ?? []).map(innerView), errorOf),
+      ...toolView(
+        { ...e, tool: e.tool ?? "", ok: e.ok ?? false },
+        (e.steps ?? []).map((s) => innerView(s, content)),
+        errorOf
+      ),
+      ...contentView(content.get(e.id ?? ""), e.tool ?? ""),
     },
-    ...(e.file_count ? [filesView(e)] : []),
+    ...(e.file_count ? [filesView(e, content)] : []),
   ],
   retry: (e) => [{ tool: false, title: translate("Yeniden istendi"), detail: reasonOf(e.reason), tone: "warning" }],
   fallback: (e) => [
@@ -141,7 +155,7 @@ const EVENTS = enumMap(runEventOutKValues)<(e: RunEvent, timeline: RunEvent[]) =
       ...(undecided(e) && { tone: "warning" as const }),
     },
   ],
-  approval: (e) => {
+  approval: (e, _timeline, content) => {
     const approved = e.decision === "approve" || e.decision === "edit"
     const name = personOf(e.approver)
     const inner = innerApproval(e.tool)
@@ -155,6 +169,7 @@ const EVENTS = enumMap(runEventOutKValues)<(e: RunEvent, timeline: RunEvent[]) =
           approved ? translate("onaylayan: {{name}}", { name }) : translate("kararı veren: {{name}}", { name }),
         ]),
         ms: e.ms,
+        ...contentView(content.get(e.id ?? ""), e.tool ?? ""),
       },
     ]
   },
@@ -173,20 +188,26 @@ export const RUN_FILTERS = {
 export type RunFilter = keyof typeof RUN_FILTERS
 
 /** Vazgeçilen işlem tek satır: karar satırı aracı ve kararı vereni taşır, ardından gelen aynı aracın "rejected" adımı
- * yazılmaz. Kararı çizelgede olmayan ret kendi satırında kalır. */
+ * yazılmaz; içeriği karar satırında görünsün diye kimliği oraya geçer. Kararı çizelgede olmayan ret kendi satırında kalır. */
 function withoutDeclined(timeline: RunEvent[]): RunEvent[] {
-  const declined: RunEvent["tool"][] = []
-  return timeline.filter((e) => {
-    if (e.k === "approval" && (e.decision === "reject" || e.decision === "respond")) declined.push(e.tool)
-    const at = e.k === "tool" && e.error === "rejected" ? declined.indexOf(e.tool) : -1
-    if (at >= 0) declined.splice(at, 1)
-    return at < 0
-  })
+  const out: RunEvent[] = []
+  for (const e of timeline) {
+    const at =
+      e.k === "tool" && e.error === "rejected"
+        ? out.findIndex(
+            (d) => (d.decision === "reject" || d.decision === "respond") && d.id == null && d.tool === e.tool
+          )
+        : -1
+    if (at < 0) out.push(e)
+    else out[at] = { ...out[at], id: e.id ?? "" }
+  }
+  return out
 }
 
 /** Koşunun satırları ve özet sayıları; `dropped`: tavanı aşınca yazılmayan olay sayısı (son olayda). */
-export function runSteps({ timeline }: RunDetail) {
-  const steps = withoutDeclined(timeline).flatMap((e) => EVENTS[e.k](e, timeline))
+export function runSteps({ timeline }: RunDetail, recorded?: RunContent) {
+  const content = contentById(recorded)
+  const steps = withoutDeclined(timeline).flatMap((e) => EVENTS[e.k](e, timeline, content))
   return {
     steps,
     problems: steps.filter(hasProblem).length,

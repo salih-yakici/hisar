@@ -9,6 +9,8 @@ export type AssistantHealth = components["schemas"]["AssistantHealthOut"]
 export type RecentError = components["schemas"]["RecentErrorOut"]
 export type RunSummary = components["schemas"]["RunSummaryOut"]
 export type RunDetail = components["schemas"]["RunDetailOut"]
+/** Koşunun maskeli içeriği (KAY Aşama 2): çizelgeyle adım kimliğinden eşleşir */
+export type RunContent = components["schemas"]["RunDetailContentOut"]
 export type RunEvent = components["schemas"]["RunEventOut"]
 export type UsersUsage = components["schemas"]["UsersUsageOut"]
 export type UserUsage = components["schemas"]["UserUsageOut"]

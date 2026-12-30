@@ -116,7 +116,14 @@ sınırına takılan çağrı, yeniden istendi, yedek modele geçildi, arama ön
 tek satırdır: karar satırı aracı ve kararı vereni yazar, aynı aracın adımı ayrıca yazılmaz (kararı çizelgede olmayan ret kendi
 satırında kalır). Çok uzun koşuda düşen adım sayısı
 altta yazar. Kişi adları `analytics.view` izniyle görünür (izin adı bunu söyler). Olay türü listesi kesin karşılıklı: yeni tür
-derleme hatası verir, başka türün etiketine düşmez. Soru, cevap, komut, arama ifadesi, sonuç ve dosya adı yok.
+derleme hatası verir, başka türün etiketine düşmez. Soru ve cevap hiçbir durumda yok.
+**İçerik (KAY Aşama 2):** `analytics.run_detail.view` izni olan için, kurum kaydı açtıysa satırda ne yaptığı (komut, aranan
+metin, alt görevin işi, bağlı sisteme giden alanlar, üretilen dosyanın adı), tıklayınca "Sonuç" ya da "Bulunanlar"; web
+aramasında yalnız kayıt sayısı. Adımla çağrı kimliğinden eşleşir; vazgeçilen işlemin içeriği karar satırındadır. Metin maskeli
+gelir ve düz metin çizilir; kısaltılan "…" ile biter, kısaltılamayan "kısaltılamadı" yazar. İçerik yoksa adımlar yine görünür,
+alt yazı nedenini söyler (kayıt kapalı: Ayarlar'a yönlendirir; kayıt yazılamadı; saklama süresi doldu). İzin yoksa istek atılmaz.
+Her istek denetim kaydına yazıldığı için bir açılış bir istektir: odaklanınca, yeniden bağlanınca ya da hatadan sonra
+kendiliğinden yinelenmez; "Tekrar dene" elle.
 **Adım satırı ortaktır** (`components/shared/step-rows`; sohbet de kullanır): bütün metin düz metin, görünmeyen ve yazı yönünü
 değiştiren karakter `[U+202E]` gibi işaretle görünür (`lib/visible-text`).
 

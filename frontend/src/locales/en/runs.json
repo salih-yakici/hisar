@@ -80,5 +80,12 @@
   "onaylayan: {{name}}": "approved by: {{name}}",
   "kararı veren: {{name}}": "decided by: {{name}}",
   "{{tool}} bu cevapta {{used}} kez kullanıldı, {{count}} çağrı yapılmadı_one": "{{tool}} was used {{used}} times in this answer, {{count}} call was not made",
-  "{{tool}} bu cevapta {{used}} kez kullanıldı, {{count}} çağrı yapılmadı_other": "{{tool}} was used {{used}} times in this answer, {{count}} calls were not made"
+  "{{tool}} bu cevapta {{used}} kez kullanıldı, {{count}} çağrı yapılmadı_other": "{{tool}} was used {{used}} times in this answer, {{count}} calls were not made",
+  "Komutlar ve sonuçlar maskelenmiş ve kısaltılmıştır. Soru ve cevap burada yer almaz.": "Commands and results are masked and shortened. The question and the answer are not shown here.",
+  "Adımların adı ve sonucu görünür. Komut ve sonuçları da saklamak için:": "Step names and outcomes are shown. To keep commands and results too:",
+  "Ayarlar › Koşu ayrıntısı kaydı": "Settings › Run detail recording",
+  "Bu koşunun komut kaydı yazılamadı.": "The command record of this run could not be written.",
+  "Saklama süresi doldu.": "The retention period has ended.",
+  "kısaltılamadı": "could not be shortened",
+  "Koşu çok uzun olduğu için bazı adımlar gösterilmedi.": "Some steps are not shown because the run was very long."
 }
