@@ -304,4 +304,16 @@ describe("Sohbet › Verilerin nasıl saklanır", () => {
       "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz.",
     ])
   })
+
+  it("koşu ayrıntısı kaydediliyorsa genel hedefte de not ve geçmiş çekmecesinde aynı cümle (KAY)", async () => {
+    stubApi({ ...routes(GENERAL), "/tenants/me": { ...TENANT, run_detail: true } })
+    await renderRoute("/chat?assistant=general", MEMBER)
+    const text = /^Kurumun, asistanların çalıştırdığı komut ve aramaları maskeleyerek denetim için saklıyor/
+    expect(within(await openNotes()).getAllByRole("listitem")[0]).toHaveTextContent(text)
+    await userEvent.keyboard("{Escape}")
+    await userEvent.click(screen.getByRole("button", { name: "Geçmişi aç" }))
+    expect(await screen.findByRole("dialog", { name: "Sohbetler" })).toHaveAccessibleDescription(
+      /^Sohbetlerini yalnızca sen görürsün\. Kurumun, asistanların çalıştırdığı komut/
+    )
+  })
 })

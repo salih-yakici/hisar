@@ -3,7 +3,6 @@
   "Toplantı notlarımı maddeler hâlinde özetle": "Summarize my meeting notes as bullet points",
   "Bir müşteriye gecikme için özür e-postası taslağı yaz": "Draft an apology email to a customer for a delay",
   "Koleksiyon: {{name}}": "Collection: {{name}}",
-  "Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.": "Only you can see your chats; your organization's admins cannot.",
   "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir.": "The document agent searches this collection and answers with source numbers.",
   "{{name}}, kurumunun dokümanlarına dayanarak cevap verir.": "{{name}} answers based on your organization's documents.",
   "Mesajın": "Your message",

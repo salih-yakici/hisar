@@ -15,6 +15,7 @@ import { rememberSelection, restoreSelection } from "@/lib/chat/last-selection"
 import { can } from "@/lib/permissions"
 import { useSessionOwner } from "@/lib/session-state"
 import { STORAGE_KEYS } from "@/lib/storage"
+import { useRunDetailNotice } from "@/lib/tenant-limits/hooks"
 
 // Eski `?mod=` bağlantıları (düz model kipi UX1'de kalktı) şemada olmadığı için yok sayılır
 const searchSchema = z.object({
@@ -41,6 +42,7 @@ function PlaygroundPage() {
   const me = useMe()
   const canManage = can(me, "studio.assistants.manage")
   const tenant = useTenant()
+  const runDetailNotice = useRunDetailNotice()
   const sessionOwner = useSessionOwner()
   useEffect(
     () => rememberSelection(STORAGE_KEYS.playgroundLast, { assistant, conversation }, sessionOwner),
@@ -73,7 +75,9 @@ function PlaygroundPage() {
         canManage={canManage}
         onSelect={(id) => navigate({ search: { assistant: id }, replace: true })}
         onConversation={(id) => navigate({ search: (s) => ({ ...s, conversation: id ?? undefined }), replace: true })}
-        chatNotice={tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined}
+        chatNotices={[tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined, runDetailNotice].filter(
+          (n): n is string => !!n
+        )}
         attachmentMax={tenant.data?.limits.chat_attachments_per_message ?? 3}
         voiceRetentionDays={tenant.data?.limits.voice_call_retention_days ?? 30}
       />

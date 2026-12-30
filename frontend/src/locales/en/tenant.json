@@ -239,5 +239,21 @@
   "Toplam çağrı sınırından ({{limit}}) büyük olamaz; önce toplamı yükselt.": "Can't be greater than the total call limit ({{limit}}); raise the total first.",
   "Aynı aracın sınırından ({{limit}}) küçük olamaz; önce aynı aracın sınırını düşür.": "Can't be less than the same-tool limit ({{limit}}); lower the same-tool limit first.",
   "Bu değeri platform verdi. Değiştirirsen {{min}}–{{max}} arasında kalır; bu değere kendin dönemezsin.": "The platform set this value. If you change it, it stays within {{min}}–{{max}}; you can't return to this value yourself.",
-  "Varsayılana dönülemedi. {{reason}}": "Couldn't reset to default. {{reason}}"
+  "Varsayılana dönülemedi. {{reason}}": "Couldn't reset to default. {{reason}}",
+  "Koşu ayrıntısı kaydı": "Run detail recording",
+  "Asistanların çalıştırdığı komut ve aramaların maskelenerek saklanması; saklama süresi.": "Keeping the commands and searches that assistants run, masked; retention period.",
+  "Açıkken asistanların çalıştırdığı komut, yaptığı arama, bağlı sisteme gönderdiği bilgi ve sonucun başı saklanır. Kullanıcının sorusu ve asistanın cevabı bu kayda yazılmaz.": "When on, the commands assistants run, the searches they make, the information they send to connected systems and the beginning of each result are kept. The user's question and the assistant's answer are not written to this record.",
+  "Saklama süresi (gün)": "Retention period (days)",
+  "{{min}}–{{max}} arası, varsayılan {{default}}. Süre dolunca silinir.": "Between {{min}} and {{max}}, default {{default}}. Deleted when the period ends.",
+  "Kim görebilir": "Who can see it",
+  "\"Koşu ayrıntısını görür\" izni olan roller. Başlangıçta yalnız kurum sahibi.": "Roles with the “See run details” permission. At first, only the organization owner.",
+  "Her açılış denetim kaydına yazılır.": "Every view is written to the audit log.",
+  "Açmadan önce": "Before you turn it on",
+  "TC kimlik no, IBAN, kart no, telefon ve e-posta maskelenir. Metnin içinde geçen kişi adları ya da koda yazılmış parolalar maskeden kaçabilir. Komut ve aramalar, çalışanın ne sorduğunu dolaylı olarak gösterebilir; çalışanlarını bilgilendirmen gerekir.": "Turkish ID numbers, IBANs, card numbers, phone numbers and email addresses are masked. Names of people in the text or passwords written in code can escape masking. Commands and searches can indirectly reveal what an employee asked; you need to inform your employees.",
+  "Kayıt açıldığı andan sonraki koşuları kapsar. Kapatırsan yeni kayıt yazılmaz, var olanlar süresi dolunca silinir.": "Recording covers runs from the moment it is turned on. If you turn it off, nothing new is recorded and existing records are deleted when their period ends.",
+  "Kapatırsan var olan kayıtlar süresi dolana kadar görülebilir.": "If you turn it off, existing records can still be viewed until their period ends.",
+  "Görev koşularının ayrıntısı, görev kaydıyla birlikte silinir (şu an {{days}} gün).": "Details of task runs are deleted together with the task record (currently {{days}} days).",
+  "Saklama süresi kaydedildi.": "Retention period saved.",
+  "Koşu ayrıntısı kaydı açıldı.": "Run detail recording turned on.",
+  "Koşu ayrıntısı kaydı kapatıldı.": "Run detail recording turned off."
 }

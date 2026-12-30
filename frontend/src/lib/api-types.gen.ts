@@ -4482,6 +4482,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usage/runs/{run_id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Detail Content
+         * @description Koşunun maskeli ayrıntısı (KAY; `analytics.run_detail.view`): aranan metin, komut, giden alanlar, sonuçlar.
+         *     Her istek denetimde bir satır (`run.detail_viewed`).
+         */
+        get: operations["run_detail_content_usage_runs__run_id__detail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/usage/users": {
         parameters: {
             query?: never;
@@ -10265,6 +10286,31 @@ export interface components {
              */
             rule: "min_eval_score" | "require_eval";
         };
+        /**
+         * RunDetailContentOut
+         * @description Koşunun maskeli ayrıntısı (KAY, ADR-112): `state` `written` değilse `steps` boş.
+         */
+        RunDetailContentOut: {
+            /** Created At */
+            created_at: string | null;
+            state: components["schemas"]["RunDetailState"];
+            /** Steps */
+            steps: components["schemas"]["RunDetailStepOut"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** RunDetailInputOut */
+        RunDetailInputOut: {
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "full" | "cut" | "dropped";
+            /** Text */
+            text: string;
+        };
         /** RunDetailOut */
         RunDetailOut: {
             /** Api Run Id */
@@ -10341,6 +10387,40 @@ export interface components {
             retention_max: number;
             /** Retention Min */
             retention_min: number;
+        };
+        /**
+         * RunDetailState
+         * @enum {string}
+         */
+        RunDetailState: "written" | "pending" | "failed" | "off" | "expired" | "out_of_scope";
+        /**
+         * RunDetailStepOut
+         * @description Çizelgedeki adımın ayrıntısı; `id` olayın ya da iç adımın `id`'si. Yazılmayan alan null.
+         */
+        RunDetailStepOut: {
+            /** Files */
+            files: components["schemas"]["RunDetailTextOut"][] | null;
+            /** Id */
+            id: string;
+            /** Inputs */
+            inputs: components["schemas"]["RunDetailInputOut"][] | null;
+            message: components["schemas"]["RunDetailTextOut"] | null;
+            output: components["schemas"]["RunDetailTextOut"] | null;
+            /** Titles */
+            titles: components["schemas"]["RunDetailTextOut"][] | null;
+        };
+        /**
+         * RunDetailTextOut
+         * @description Maskeli metin: bütün, kısaltılmış ya da güvenle kısaltılamadığı için atılmış (`text` boş).
+         */
+        RunDetailTextOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "full" | "cut" | "dropped";
+            /** Text */
+            text: string;
         };
         /**
          * RunEventOut
@@ -21801,6 +21881,37 @@ export interface operations {
             };
         };
     };
+    run_detail_content_usage_runs__run_id__detail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetailContentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     users_usage_users_get: {
         parameters: {
             query?: {
@@ -23727,6 +23838,9 @@ export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schema
 export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "redirect", "block"];
 export const ruleOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleOutcome"]> = ["moved", "disabled", "unmatched"];
 export const ruleResultOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleResultOut"]["rule"]> = ["min_eval_score", "require_eval"];
+export const runDetailInputOutStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunDetailInputOut"]["state"]> = ["full", "cut", "dropped"];
+export const runDetailStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunDetailState"]> = ["written", "pending", "failed", "off", "expired", "out_of_scope"];
+export const runDetailTextOutStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunDetailTextOut"]["state"]> = ["full", "cut", "dropped"];
 export const runEventOutDecisionAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["decision"]> = ["approve", "reject", "edit", "respond"];
 export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route", "approval", "limit"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["answered", "not_found", "error", "cancelled"];

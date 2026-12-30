@@ -46,4 +46,7 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   project_instructions_chars: 20000,
   project_prompts_max: 20,
   project_shares_max: 50,
+  // Koşu ayrıntısı kaydı (KAY): Ayarlar kartında önerilen süre ve görev kaydının süresi; yanıtta ek alan
+  run_detail_retention_days: 30,
+  api_run_retention_days: 30,
 }

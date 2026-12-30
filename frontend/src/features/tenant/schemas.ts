@@ -2,7 +2,7 @@
 import { z } from "zod"
 import { ssoInProtocolValues, ssoInProviderValues } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
-import { limitError } from "@/lib/form-errors"
+import { limitError, rangeError } from "@/lib/form-errors"
 import { reasoningField } from "@/lib/models/reasoning"
 import type { GeneralAssistant, GeneralAssistantInput } from "./types"
 
@@ -187,4 +187,10 @@ export const METADATA_HINTS: Record<string, string> = {
   "saml/okta": "https://<kurum>.okta.com/app/<uygulama>/sso/saml/metadata",
   "oidc/other": "https://<sağlayıcı>/.well-known/openid-configuration",
   "saml/other": "https://<sağlayıcı>/saml/metadata",
+}
+
+/** Koşu ayrıntısı kaydı (KAY): süre aralığı sunucudan. */
+export function runDetailSchemaFor(min: number, max: number) {
+  const range = rangeError(k("{{min}} ile {{max}} arasında bir sayı yaz."), min, max)
+  return z.object({ allowed: z.boolean(), retention_days: z.number(range).int(range).min(min, range).max(max, range) })
 }

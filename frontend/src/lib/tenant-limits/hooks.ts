@@ -38,6 +38,25 @@ export function useProjectsEnabled(): boolean {
   return generalAssistant === true && max > 0
 }
 
+/** Kurum koşu ayrıntısını kaydediyorsa (KAY, ADR-112) çalışana not; kaydetmiyorsa undefined. */
+export function useRunDetailNotice(): string | undefined {
+  const { t } = useTranslation()
+  return useQuery(tenantQueryOptions).data?.run_detail
+    ? t(
+        "Kurumun, asistanların çalıştırdığı komut ve aramaları maskeleyerek denetim için saklıyor; sorun ve cevabın gösterilmez."
+      )
+    : undefined
+}
+
+/** Geçmiş panelinin gizlilik cümlesi: koşu ayrıntısı kaydı açıkken not da yazar (KAY). */
+export function useHistoryPrivacy(): string {
+  const { t } = useTranslation()
+  const recorded = useRunDetailNotice()
+  return recorded
+    ? `${t("Sohbetlerini yalnızca sen görürsün.")} ${recorded}`
+    : t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.")
+}
+
 /** Kurumun genel asistana verdiği ad ve simge (IKK). Ad verilmemişse (ya da kurum yüklenmeden) `given` yok, `name`
  * "Genel asistan"; simge yoksa yerleşik simge. */
 export function useGeneralIdentity(): { name: string; given?: string; avatar: string | null } {

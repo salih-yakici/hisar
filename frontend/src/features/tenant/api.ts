@@ -13,6 +13,8 @@ import type {
   ImageInputSetting,
   ImageInputSettingInput,
   QuestionInsights,
+  RunDetailSettings,
+  RunDetailSettingsInput,
   Sso,
   SsoInput,
   TenantLogo,
@@ -30,6 +32,7 @@ export const tenantKeys = {
   sso: ["tenant", "sso"] as const,
   publishRules: ["tenant", "publish-rules"] as const,
   toolLimits: ["tenant", "tool-limits"] as const,
+  runDetail: ["tenant", "run-detail"] as const,
 }
 
 export { tenantQueryOptions } from "@/lib/tenant-limits/api"
@@ -141,3 +144,11 @@ export const saveToolLimit = ({ key, value }: { key: string; value: number }) =>
 
 export const resetToolLimit = (key: string) =>
   api.post<void>(`/tenants/me/tool-limits/${encodeURIComponent(key)}/reset`, {})
+
+/** Koşu ayrıntısı kaydı (KAY, ADR-112): `analytics.run_detail.settings`; kurulumda kapalıyken açmak 409. */
+export const runDetailQueryOptions = queryOptions({
+  queryKey: tenantKeys.runDetail,
+  queryFn: ({ signal }) => api.get<RunDetailSettings>("/settings/run-detail", { signal }),
+})
+
+export const saveRunDetail = (body: RunDetailSettingsInput) => api.put<RunDetailSettings>("/settings/run-detail", body)

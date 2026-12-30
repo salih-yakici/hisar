@@ -9,6 +9,8 @@ import {
   questionInsightsQueryOptions,
   resetToolLimit,
   resetWaitPhrase,
+  runDetailQueryOptions,
+  saveRunDetail,
   saveToolLimit,
   saveWaitPhrase,
   saveAgentSettings,
@@ -71,6 +73,22 @@ export function useUpdateQuestionInsights() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: tenantKeys.all })
       void queryClient.invalidateQueries({ queryKey: assistantsKeys.all })
+    },
+  })
+}
+
+export function useRunDetailSettings() {
+  return useQuery(runDetailQueryOptions)
+}
+
+/** Kaydedince kurum bilgisi (sohbet notu, geçmiş paneli) de tazelenir. */
+export function useSaveRunDetail() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: saveRunDetail,
+    onSuccess: (data) => {
+      queryClient.setQueryData(runDetailQueryOptions.queryKey, data)
+      void queryClient.invalidateQueries({ queryKey: tenantQueryOptions.queryKey })
     },
   })
 }

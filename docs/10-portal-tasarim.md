@@ -112,7 +112,9 @@ ve görevde, üye çıkarıldıysa "Kişi bilgisi yok"; API, gömülü pencere v
 (skill, kodun dili, alt görevin iç adımları), üretilen dosyanın sayısı, türü ve boyutu, yazma onayının kararı ve onaylayan, araç
 sınırına takılan çağrı, yeniden istendi, yedek modele geçildi, arama ön kontrolü (`route`: "Kaynak koruması ön kontrolü" ya da
 "Arama ön kontrolü"; "doküman gerekli" / "doküman gerekmez" / "karar verilemedi, arandı"; ilki yalnız AHD öncesi koşularda).
-İç adımı sorunlu satır da "Sorunlar"da görünür; kullanıcının vazgeçtiği işlem sorun sayılmaz. Çok uzun koşuda düşen adım sayısı
+İç adımı sorunlu satır da "Sorunlar"da görünür; kullanıcının vazgeçtiği işlem sorun sayılmaz ve
+tek satırdır: karar satırı aracı ve kararı vereni yazar, aynı aracın adımı ayrıca yazılmaz (kararı çizelgede olmayan ret kendi
+satırında kalır). Çok uzun koşuda düşen adım sayısı
 altta yazar. Kişi adları `analytics.view` izniyle görünür (izin adı bunu söyler). Olay türü listesi kesin karşılıklı: yeni tür
 derleme hatası verir, başka türün etiketine düşmez. Soru, cevap, komut, arama ifadesi, sonuç ve dosya adı yok.
 **Adım satırı ortaktır** (`components/shared/step-rows`; sohbet de kullanır): bütün metin düz metin, görünmeyen ve yazı yönünü
@@ -753,11 +755,15 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   görünür, mikrofon ve bağlantı kapalıdır; "Görüşmeyi başlat"a basınca mikrofon açılır ve bilet istenir. Not bağlanırken,
   görüşmede ve bitince de durur. Aynı saklama bilgisi yazma alanının altındaki "i" simgesinin penceresinde de var. Ayarlar'daki anahtarı kapatmak yeni görüşmeleri engeller; o anda açık
   görüşme kurumun görüşme süresi dolana kadar sürer.
+- **Geçmişin gizlilik cümlesi:** geçmiş çekmecesinde ve konuşma çubuğunun panelinde "Sohbetlerini yalnızca sen görürsün;
+  kurum yöneticisi de göremez." Koşu ayrıntısı kaydı açıkken "Sohbetlerini yalnızca sen görürsün." ve ardından saklama
+  notunun cümlesi (KAY, `useHistoryPrivacy`).
 - **Verilerin nasıl saklanır (SBN, GDS):** Sohbet ekranında ve proje sayfasında yazma kutusunun altındaki satırın
   sağında yalnız "i" simgesi (erişilebilir adı ve ipucu "Verilerin nasıl saklanır"; asistan hedefinde ve düşünme
   seçicisi yokken de). Dene'de ve koleksiyon sohbetinde "i" simgesi ve görünür "Verilerin nasıl saklanır" etiketli düğme.
   İkisi de her genişlikte, koşu sürerken de açılır; tıklamayla açılan pencerede (Popover) o sohbette geçerli
-  notlar madde madde: soru konuları (ADR-033), genel sohbette sesli görüşme, dosya, resim. Not yoksa düğme yok. Esc
+  notlar madde madde: soru konuları (ADR-033), koşu ayrıntısı kaydı (KAY; `/tenants/me` `run_detail` açıkken her
+  hedefte, kaydedilmemiş ayarla denemede yok), genel sohbette sesli görüşme, dosya, resim. Not yoksa düğme yok. Esc
   ya da dışarı tıklama kapatır, Esc'te odak düğmeye döner; pencere açıkken Esc süren cevabı durdurmaz. Üç
   yüzey aynı bileşeni kullanır.
 - Sohbette genel hedefte dosya ekleme kapalıysa dosya satırı ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
@@ -838,7 +844,7 @@ tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar s
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
 Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları; Genel asistan tam genişlikte, altta; Bekleme ifadeleri; Araç kullanım sınırları), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
-owner/admin), **Kurum** (Kurum logosu — IKK, PNG / JPEG / WebP, seçilince hemen yüklenir, sınırı `tenant_logo_max_bytes`; Saat dilimi ve Sohbette resim — üçü de `platform.settings.manage`, aşağıda; Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
+owner/admin), **Kurum** (Kurum logosu — IKK, PNG / JPEG / WebP, seçilince hemen yüklenir, sınırı `tenant_logo_max_bytes`; Saat dilimi ve Sohbette resim — üçü de `platform.settings.manage`, aşağıda; Koşu ayrıntısı kaydı — `analytics.run_detail.settings`, aşağıda; Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
 (Araçlar, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
 seçici; bölüm URL'de (`?section=`). Üstte **arama** (Ctrl/⌘+K ile odak, `aria-keyshortcuts`; `?q=`): ayar dizini `app/settings-index.ts` (ad,
@@ -857,6 +863,13 @@ denetim kaydına), Kaydet / Vazgeç, onaysız; kaydedince `/tenants/me` yenileni
 okur). Dört durum: iskelet, hata + Tekrar dene, dolu (açık / kapalı açıklaması; kısıt gelmezse kapalı). Her zaman
 görünen not: "Kapatınca resim hiçbir yoldan modele gitmez: portal, asistan API'si ve doğrudan model API'si. Eski
 konuşmalardaki resimler yalnız adıyla görünür. Değişiklik denetim kaydına yazılır." Ayar dizininde "Sohbette resim".
+
+**Koşu ayrıntısı kaydı (KAY, ADR-112):** Kurum bölümünde kart; `GET` / `PUT /settings/run-detail`, yalnız
+`analytics.run_detail.settings` iznine (başta kurum sahibi). Kapalıyken yalnız anahtar ve neyin saklandığı. Anahtar
+açılınca, kaydetmeden önce: saklama süresi (gün; aralık yanıttaki `retention_min` / `retention_max`), kim görebilir,
+"Açmadan önce" uyarısı, kapatınca ne olacağı ve görev koşularının süresi (`limits.api_run_retention_days`). Kaydet / Vazgeç
+değişiklik varken görünür; kaydedince `/tenants/me` yenilenir (sohbet notu). Kurulumda kapalıysa (`features.run_detail`)
+kart görünür ve söyler, açılamaz; önceden açılmış kayıt kapatılabilir. Dört durum: iskelet, hata + Tekrar dene, kapalı, açık.
 
 ### Ayarlar › Roller ve Gruplar (YT2, ADR-092)
 Kaynak Keycloak (kurum realm'i); ekranlar `features/access/`. Her değişiklikte "en geç 5 dakikada etkinleşir" notu

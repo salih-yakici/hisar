@@ -13,7 +13,7 @@ import { useConversationChat, useDeleteAllConversations, useDeleteConversation }
 import { k } from "@/lib/i18n"
 import { DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
 import { STORAGE_KEYS } from "@/lib/storage"
-import { useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { useRunDetailNotice, useTenantLimits } from "@/lib/tenant-limits/hooks"
 
 const EXAMPLES = [k("Bu koleksiyonda hangi dokümanlar var?"), k("En önemli süreleri ve tarihleri özetler misin?")]
 
@@ -43,6 +43,7 @@ export function ChatPanel({
 function CollectionChat({ collectionId, notice }: { collectionId: string; notice?: string }) {
   const { t } = useTranslation()
   const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
+  const runDetailNotice = useRunDetailNotice()
   const target = { kind: "collection", id: collectionId } as const
   // Açık konuşma sekmede kalır: başka sayfaya gidip dönünce aynı konuşma açılır
   const [opened, setOpened] = useSessionState(`${STORAGE_KEYS.collectionConversation}.${collectionId}`, null, (raw) =>
@@ -86,7 +87,7 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
             avatar: <AssistantAvatar seed={DOCUMENT_ASSISTANT} name={t("Doküman asistanı")} size="sm" />,
           }}
           pendingLabel={t("Asistan dokümanlarda arıyor…")}
-          notice={notice ? [notice] : undefined}
+          notice={[notice, runDetailNotice].filter((n): n is string => !!n)}
           feedback={{ canShare: false, give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
           send={(messages, onProgress, _ids, _action, signal) =>
             chat.send(messages[messages.length - 1].content, onProgress, [], undefined, signal)

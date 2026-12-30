@@ -142,6 +142,14 @@ export const SETTINGS: SettingEntry[] = [
     keywords: ["resim", "görsel", "image", "vision", "fotoğraf", "ekran görüntüsü", "screenshot", "exif"],
   },
   {
+    id: "run-detail",
+    perm: "analytics.run_detail.settings",
+    section: "org",
+    title: k("Koşu ayrıntısı kaydı"),
+    description: k("Asistanların çalıştırdığı komut ve aramaların maskelenerek saklanması; saklama süresi."),
+    keywords: ["run detail", "koşu", "kayıt", "saklama", "retention", "komut", "command", "denetim", "audit", "maske"],
+  },
+  {
     id: "enterprise-login",
     perm: "platform.sso.view",
     section: "org",

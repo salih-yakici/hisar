@@ -66,6 +66,18 @@ describe("Playground › Dene › saklama notu (SBN)", () => {
     expect(within(dialog).getByRole("listitem")).toHaveTextContent(QUESTION_NOTICE)
   })
 
+  it("koşu ayrıntısı kaydediliyorsa kendi notu da maddede (KAY)", async () => {
+    stubApi({ ...routes, "/tenants/me": { ...(routes["/tenants/me"] as object), run_detail: true } })
+    await renderRoute(PAGE, ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: NOTICE_BUTTON }))
+    const dialog = await screen.findByRole("dialog", { name: NOTICE_BUTTON })
+    expect(
+      within(dialog)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent)
+    ).toEqual([QUESTION_NOTICE, expect.stringMatching(/komut ve aramaları maskeleyerek denetim için saklıyor/)])
+  })
+
   it("kaydedilmemiş ayarla deneme: not düğmesi yok, Yeni sohbet yine yalnız çubukta", async () => {
     stubApi(routes)
     await renderRoute(PAGE, ADMIN)

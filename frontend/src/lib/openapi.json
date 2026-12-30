@@ -13749,6 +13749,73 @@
         "title": "RuleResultOut",
         "type": "object"
       },
+      "RunDetailContentOut": {
+        "description": "Koşunun maskeli ayrıntısı (KAY, ADR-112): `state` `written` değilse `steps` boş.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RunDetailState"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunDetailStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "steps",
+          "truncated",
+          "created_at"
+        ],
+        "title": "RunDetailContentOut",
+        "type": "object"
+      },
+      "RunDetailInputOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "full",
+              "cut",
+              "dropped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "state",
+          "name"
+        ],
+        "title": "RunDetailInputOut",
+        "type": "object"
+      },
       "RunDetailOut": {
         "properties": {
           "api_run_id": {
@@ -13998,6 +14065,123 @@
           "retention_max"
         ],
         "title": "RunDetailSettingsOut",
+        "type": "object"
+      },
+      "RunDetailState": {
+        "enum": [
+          "written",
+          "pending",
+          "failed",
+          "off",
+          "expired",
+          "out_of_scope"
+        ],
+        "title": "RunDetailState",
+        "type": "string"
+      },
+      "RunDetailStepOut": {
+        "description": "Çizelgedeki adımın ayrıntısı; `id` olayın ya da iç adımın `id`'si. Yazılmayan alan null.",
+        "properties": {
+          "files": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RunDetailTextOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RunDetailInputOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunDetailTextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunDetailTextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "titles": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RunDetailTextOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titles"
+          }
+        },
+        "required": [
+          "id",
+          "inputs",
+          "titles",
+          "files",
+          "output",
+          "message"
+        ],
+        "title": "RunDetailStepOut",
+        "type": "object"
+      },
+      "RunDetailTextOut": {
+        "description": "Maskeli metin: bütün, kısaltılmış ya da güvenle kısaltılamadığı için atılmış (`text` boş).",
+        "properties": {
+          "state": {
+            "enum": [
+              "full",
+              "cut",
+              "dropped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "state"
+        ],
+        "title": "RunDetailTextOut",
         "type": "object"
       },
       "RunEventOut": {
@@ -32560,6 +32744,47 @@
           }
         },
         "summary": "Run Detail"
+      }
+    },
+    "/usage/runs/{run_id}/detail": {
+      "get": {
+        "description": "Koşunun maskeli ayrıntısı (KAY; `analytics.run_detail.view`): aranan metin, komut, giden alanlar, sonuçlar.\nHer istek denetimde bir satır (`run.detail_viewed`).",
+        "operationId": "run_detail_content_usage_runs__run_id__detail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailContentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Detail Content"
       }
     },
     "/usage/users": {

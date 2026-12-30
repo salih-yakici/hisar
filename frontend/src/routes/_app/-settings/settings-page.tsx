@@ -29,6 +29,7 @@ import { WaitPhrasesSettings } from "@/features/tenant/components/wait-phrases-s
 import { GeneralAssistantSettings } from "@/features/tenant/components/general-assistant-settings"
 import { ImageInputSwitch } from "@/features/tenant/components/image-input-switch"
 import { PublishRulesSettings } from "@/features/tenant/components/publish-rules-settings"
+import { RunDetailSettings } from "@/features/tenant/components/run-detail-settings"
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
 import { TenantLogoSettings } from "@/features/tenant/components/tenant-logo-settings"
 import { ToolLimitsSettings } from "@/features/tenant/components/tool-limits-settings"
@@ -157,6 +158,7 @@ export function SettingsPage() {
               email={me.email}
               presentations={me.features?.presentations ?? false}
               webSearch={me.features?.web_search ?? false}
+              runDetail={me.features?.run_detail ?? false}
             />
           </div>
         </div>
@@ -170,12 +172,14 @@ function Section({
   email,
   presentations,
   webSearch,
+  runDetail,
 }: {
   section: SettingsSection
   perms: readonly string[]
   email: string
   presentations: boolean
   webSearch: boolean
+  runDetail: boolean
 }) {
   const { t } = useTranslation()
   const history = route.useSearch()
@@ -286,6 +290,11 @@ function Section({
               <ImageInputSwitch canEdit />
             </Anchor>
           </>
+        )}
+        {allowed("analytics.run_detail.settings") && (
+          <Anchor id="run-detail">
+            <RunDetailSettings installed={runDetail} />
+          </Anchor>
         )}
         {allowed("platform.sso.view") && (
           <Anchor id="enterprise-login" className="flex flex-col gap-4">

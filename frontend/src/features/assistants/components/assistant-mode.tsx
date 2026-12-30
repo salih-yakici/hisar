@@ -50,7 +50,7 @@ export function AssistantMode({
   canManage,
   onSelect,
   onConversation,
-  chatNotice,
+  chatNotices,
   attachmentMax = 3,
   voiceRetentionDays = 30,
 }: {
@@ -60,7 +60,7 @@ export function AssistantMode({
   canManage: boolean
   onSelect: (id: string) => void
   onConversation: (id: string | null) => void
-  chatNotice?: string
+  chatNotices: string[]
   /** İleti başına en çok ek (kurum kısıtı, ADR-038) */
   attachmentMax?: number
   /** Sesli görüşmenin yazısının saklama süresi (kurum kısıtı, S6b) */
@@ -106,7 +106,7 @@ export function AssistantMode({
       onSelect={onSelect}
       conversationId={assistant.id === assistantId ? conversationId : undefined}
       onConversation={onConversation}
-      chatNotice={chatNotice}
+      chatNotices={chatNotices}
       attachmentMax={attachmentMax}
       voiceRetentionDays={voiceRetentionDays}
     />
@@ -119,7 +119,7 @@ function AssistantPlayground({
   onSelect,
   conversationId,
   onConversation,
-  chatNotice,
+  chatNotices,
   attachmentMax,
   voiceRetentionDays,
 }: {
@@ -129,7 +129,7 @@ function AssistantPlayground({
   onSelect: (id: string) => void
   conversationId?: string
   onConversation: (id: string | null) => void
-  chatNotice?: string
+  chatNotices: string[]
   attachmentMax: number
   voiceRetentionDays: number
 }) {
@@ -350,7 +350,7 @@ function AssistantPlayground({
           }}
           initialTurns={trying ? [] : conversation.initialTurns}
           approvals={!trying}
-          notice={!trying && chatNotice ? [chatNotice] : undefined}
+          notice={trying ? undefined : chatNotices}
           feedback={
             trying
               ? undefined

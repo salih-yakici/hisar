@@ -15,6 +15,7 @@ import {
 } from "@/components/shared/side-panel"
 import type { Conversation } from "@/lib/chat/api"
 import { formatDateTime } from "@/lib/format"
+import { useHistoryPrivacy } from "@/lib/tenant-limits/hooks"
 
 /**
  * Konuşma geçmişi çubuğu (ADR-032): açık konuşmanın başlığı, "Yeni sohbet" ve geçmiş çekmecesi (aç, sil,
@@ -45,6 +46,7 @@ export function ConversationBar({
   note?: string
 }) {
   const { t } = useTranslation()
+  const privacy = useHistoryPrivacy()
   const [open, setOpen] = useState(false)
   const active = conversations?.find((c) => c.id === activeId)
   return (
@@ -71,7 +73,7 @@ export function ConversationBar({
           <SidePanelHeader>
             <SidePanelTitle>{t("Sohbet geçmişi")}</SidePanelTitle>
             <SidePanelDescription>
-              {t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez. Bir süre sonra otomatik silinir.")}
+              {privacy} {t("Bir süre sonra otomatik silinir.")}
             </SidePanelDescription>
           </SidePanelHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-4">

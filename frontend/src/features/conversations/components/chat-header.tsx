@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
+import { useHistoryPrivacy } from "@/lib/tenant-limits/hooks"
 import { ChatTitle, type Crumb } from "./chat-title"
 
 /** Geçmiş paneli (geniş ekran) ve çekmecesi (dar ekran); hepsi birlikte verilir */
@@ -39,6 +40,7 @@ export function ChatHeader({
   canStartNew: boolean
 }) {
   const { t } = useTranslation()
+  const privacy = useHistoryPrivacy()
   return (
     <div className="flex items-center gap-2">
       {sidebar && !historyOpen && (
@@ -75,9 +77,7 @@ export function ChatHeader({
         >
           <SidePanelHeader>
             <SidePanelTitle>{t("Sohbetler")}</SidePanelTitle>
-            <SidePanelDescription>
-              {t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.")}
-            </SidePanelDescription>
+            <SidePanelDescription>{privacy}</SidePanelDescription>
           </SidePanelHeader>
           <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">{sidebar}</div>
         </SidePanel>
