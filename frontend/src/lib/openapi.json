@@ -17629,6 +17629,61 @@
         "title": "ToolLabelsOut",
         "type": "object"
       },
+      "ToolLimitOut": {
+        "description": "Kurumun araç sınırı (DYS): bir cevapta toplam ya da aynı araç. `min` / `max` kurumun aralığı; operatör dışına\nçıkabilir (0 = sınırsız).",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "integer"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "title": "Min",
+            "type": "integer"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tenant",
+                  "operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "default",
+          "min",
+          "max",
+          "editable",
+          "set_by"
+        ],
+        "title": "ToolLimitOut",
+        "type": "object"
+      },
       "ToolRuleConditionIO": {
         "properties": {
           "field": {
@@ -30843,6 +30898,114 @@
           }
         },
         "summary": "Set Timezone"
+      }
+    },
+    "/tenants/me/tool-limits": {
+      "get": {
+        "description": "Bir cevaptaki araç çağrısı sınırları: toplam ve aynı araç.",
+        "operationId": "tool_limits_tenants_me_tool_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolLimitOut"
+                  },
+                  "title": "Response Tool Limits Tenants Me Tool Limits Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Tool Limits"
+      }
+    },
+    "/tenants/me/tool-limits/{key}": {
+      "put": {
+        "description": "Kurumun aralığında; aynı aracın sınırı toplamı geçemez. Sonraki mesajda geçerli.",
+        "operationId": "set_tool_limit_tenants_me_tool_limits__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskLimitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Tool Limit"
+      }
+    },
+    "/tenants/me/tool-limits/{key}/reset": {
+      "post": {
+        "operationId": "reset_tool_limit_tenants_me_tool_limits__key__reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskLimitResetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Tool Limit"
       }
     },
     "/tenants/me/wait-phrases": {

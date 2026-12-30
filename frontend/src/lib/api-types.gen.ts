@@ -3999,6 +3999,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/tool-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tool Limits
+         * @description Bir cevaptaki araç çağrısı sınırları: toplam ve aynı araç.
+         */
+        get: operations["tool_limits_tenants_me_tool_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/tool-limits/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Tool Limit
+         * @description Kurumun aralığında; aynı aracın sınırı toplamı geçemez. Sonraki mesajda geçerli.
+         */
+        put: operations["set_tool_limit_tenants_me_tool_limits__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/tool-limits/{key}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Tool Limit */
+        post: operations["reset_tool_limit_tenants_me_tool_limits__key__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/wait-phrases": {
         parameters: {
             query?: never;
@@ -11685,6 +11742,27 @@ export interface components {
             };
             /** Technical */
             technical: string[];
+        };
+        /**
+         * ToolLimitOut
+         * @description Kurumun araç sınırı (DYS): bir cevapta toplam ya da aynı araç. `min` / `max` kurumun aralığı; operatör dışına
+         *     çıkabilir (0 = sınırsız).
+         */
+        ToolLimitOut: {
+            /** Default */
+            default: number;
+            /** Editable */
+            editable: boolean;
+            /** Key */
+            key: string;
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /** Set By */
+            set_by: ("tenant" | "operator") | null;
+            /** Value */
+            value: number;
         };
         /** ToolRuleConditionIO */
         ToolRuleConditionIO: {
@@ -20736,6 +20814,92 @@ export interface operations {
             };
         };
     };
+    tool_limits_tenants_me_tool_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolLimitOut"][];
+                };
+            };
+        };
+    };
+    set_tool_limit_tenants_me_tool_limits__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_tool_limit_tenants_me_tool_limits__key__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLimitResetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     wait_phrases_tenants_me_wait_phrases_get: {
         parameters: {
             query?: never;
@@ -23382,6 +23546,7 @@ export const taskTriggerInModeValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const taskTriggerOutModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TaskTriggerOut"]["mode"]> = ["signed", "secret_url", "none"];
 export const tenantSkillOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TenantSkillOut"]["kind"]> = ["format", "task"];
 export const tenantStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TenantStatus"]> = ["pending_approval", "provisioning", "active", "suspended", "rejected"];
+export const toolLimitOutSet_byAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ToolLimitOut"]["set_by"]> = ["tenant", "operator"];
 export const toolRuleConditionIOOpValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ToolRuleConditionIO"]["op"]> = ["eq", "neq", "contains", "not_contains", "starts_with", "in", "not_in", "lte", "gte", "exists", "missing", "matches"];
 export const toolRuleInChannelsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ToolRuleIn"]["channels"]> = ["portal", "api", "embed", "preview", "eval", "task", "voice"];
 export const toolRuleInEffectValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ToolRuleIn"]["effect"]> = ["allow", "approve", "deny", "auto", "second"];

@@ -265,9 +265,15 @@ yukarıdaki aralıkta değiştirir; iki kat kuralı uygulanmaz, geçmişte `by =
 `task_full_autonomy_allowed`, `task_tpm` ve `task_run_max_spend_cents` yalnızca operatörün.
 
 **Kurumun araç sınırları (DYS, ADR-076 eki):** `agent_tool_calls_per_run` (5–100) ve `agent_calls_per_tool` (2–50) aynı
-mekanizmayla kurumundur. Aralık yalnızca kurumun yazmasında geçerlidir (`catalog.TENANT_BOUNDS`; `BOUNDS` ise operatöre
-de uygulanır). Operatör 0 (sınırsız) ve üst sınırdan büyük değer verebilir, iki kat kuralına uyar. Aynı kurum satırıdır,
-son yazan geçerlidir.
+mekanizmayla kurumundur (`PUT /tenants/me/tool-limits/{key}`). Aralık yalnızca kurumun yazmasında
+geçerlidir (`catalog.TENANT_BOUNDS`; `BOUNDS` ise operatöre de uygulanır). Operatör 0 (sınırsız) ve üst sınırdan büyük
+değer verebilir, iki kat kuralına uyar. Aynı kurum satırıdır, son yazan geçerlidir.
+
+Toplam bir frendir, kesin tavan değildir: koşu sayacı kalıcı tutulmaz (`ToolCallLimitMiddleware`), onayda durup süren
+koşuda hem toplam hem aynı araç sayacı baştan başlar; süren paralel alt görevler de anlık sayılmaz. Kurumun
+değiştiremediği, operatörün elindeki frenler ayrıca geçerlidir: tur tavanı (`agent_max_turns`), eşzamanlı koşu
+(`agent_concurrency`), model geçidinin dakikalık sınırları (`team_tpm`, `team_rpm`) ve aylık web araması
+(`web_searches_per_month`).
 
 Araç yetkisi (kaynak `builtin`, yazma kapalı) sayısal kısıt değildir; ADR-007
 otonomi kademesine tabidir, bu tabloda yer almaz.
