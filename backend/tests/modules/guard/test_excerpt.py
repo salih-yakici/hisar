@@ -2,8 +2,9 @@
 değer kalmaz; sır ve kişisel veri aralıkları birbirini parçalamaz."""
 import pytest
 
-from modules.guard.contract import CustomRule, EntityRule, ExcerptState, Rules, masked_excerpt
+from modules.guard.contract import CUT_PADDING, CustomRule, EntityRule, ExcerptState, Rules, masked_excerpt
 from modules.guard.domain.floor import storage_rules
+from tests.core.pair_samples import OPEN, SAMPLES
 from tests.modules.guard.support import PACK
 
 IBAN = "TR33 0006 1005 1978 6457 8413 26"
@@ -85,6 +86,24 @@ def test_private_key_is_never_half_shown(kind, closed):
     for limit in range(1, min(len(text), 2001)):
         out = _cut(text, limit).text
         assert whole.startswith(out) and "MII" not in out, limit
+
+
+@pytest.mark.parametrize("text", (SAMPLES | OPEN).values(), ids=SAMPLES | OPEN)
+def test_named_pair_is_never_half_shown(text):
+    whole = _whole(text)
+    assert "GIZLI" not in whole
+    for limit in range(1, len(text)):
+        assert whole.startswith(_cut(text, limit).text), limit
+
+
+def test_known_limit_name_outside_the_window():
+    """Bilinen sınır (KAY3): değer önce gelir, adı görülen metnin (sınır + pay) dışında kalır. Ad önceyse sınır yok."""
+    def text(padding: int) -> str:
+        return '{"value":"GIZLI","x":"' + "a " * (padding // 2) + '","name":"password"}'
+    assert "GIZLI" in _cut(text(CUT_PADDING + 100), 100).text
+    assert "GIZLI" not in _cut(text(CUT_PADDING - 100), 100).text
+    far = '{"name":"password","x":"' + "a " * 2000 + '","value":"GIZLI uzun değer"}'
+    assert all("GIZLI" not in _cut(far, limit).text for limit in range(len(far) - 30, len(far)))
 
 
 def test_masking_does_not_pull_later_text_in():

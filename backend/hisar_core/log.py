@@ -11,8 +11,9 @@ import logging
 import re
 import sys
 import traceback
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from types import TracebackType
 from typing import cast
@@ -58,6 +59,16 @@ _NESTED = re.compile(r"(?s)\\\"(?:\\\\\\\"|[^\"\\]|\\(?!\"))*\\\"|\"(?:[^\"\\]|\
                      r"|(?P<open>[\[{])|(?P<close>[\]}])|(?P<broken>[\"'])")
 _SECRET_NAME = re.compile(rf"(?i){_SECRET_NAMES}\s*\Z")                 # adın sonu: db.password, /x/token, x:secret
 _OTHER_NAME = re.compile(rf"(?i)(?<![\w-])(?:{_OTHER_NAMES})\s*\Z")
+# Ad / değer çifti (KAY3): {"name": "password", "value": "…"}; ad `name` ya da `key` alanının değerindedir. Düz desen
+# araya giren nesneyi aşamaz: metin tek geçişte, parantez sayılarak okunur. Geçerli JSON şart değil: kesik, önünde
+# metin olan, tek ya da kaçışlı tırnaklı da okunur. Parantez dışındaki tırnak sayılmaz, satır sonunu aşan tırnak
+# kapanmamıştır: önceki metin sırayı bozmaz.
+_OPEN = re.compile(r"[\[{]")
+_TOKEN = re.compile(r"\\\"(?:\\\\\\\"|[^\"\\\n]|\\(?!\"))*(?:\\\"|\Z)|(?P<text>\"(?:[^\"\\\n]|\\.)*(?:\"|\\?\Z)"
+                    r"|(?<!\w)'(?:[^'\\\n]|\\.)*(?:'(?!\w)|\\?\Z))|[^\s\"'\\\[\]{},:]+|\S")
+_CLOSES = {"]": "[", "}": "{"}
+_NAMES, _VALUE = ("name", "key"), "value"
+_INNER = 2          # metin içinde metin JSON: iki kat açılır
 MASK = "***"
 DEPTH_MAX, TOO_DEEP = 20, "[çok derin]"
 
@@ -79,10 +90,77 @@ def _closing(text: str, start: int) -> int:
     return len(text)
 
 
+@dataclass(slots=True)
+class _Open:
+    start: int
+    bracket: str
+    key: str | None = None
+    last: str | None = None
+    secret: bool = False
+    values: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
+
+
+def _scan(text: str, at: int, end: int, inner: int) -> Iterator[tuple[int, int]]:
+    """Adı sır anlatan çiftlerin `value` aralıkları; çift yalnızca aynı nesnede kurulur."""
+    stack: list[_Open] = []
+    while m := (_TOKEN if stack else _OPEN).search(text, at, end):
+        token, at = m[0], m.end()
+        if token in ("[", "{"):
+            stack.append(_Open(m.start(), token))
+            continue
+        top = stack[-1]
+        if token in _CLOSES:
+            if top.bracket == _CLOSES[token]:
+                yield from _close(stack, at)
+            continue
+        if inner and m.lastgroup and "{" in token:
+            yield from _scan(text, m.start() + 1, at - (len(token) > 1 and token[-1] == token[0]), inner - 1)
+        if top.bracket == "{":
+            # Satır sonunu aşan tırnak: değerin bittiği yer bilinmiyor
+            _read(top, token, (m.start(), end if token in ("\"", "'") else at))
+    while stack:
+        yield from _close(stack, end)
+
+
+def _read(top: _Open, token: str, span: tuple[int, int]) -> None:
+    """Nesnenin içindeki parça: alan adı, çiftin adı ya da değeri."""
+    if token == ",":
+        top.key = top.last = None
+    elif top.key is None:
+        if token == ":" and top.last is not None:
+            top.key = _plain(top.last).casefold()
+        top.last = token
+    elif top.key in _NAMES:
+        top.secret = top.secret or is_secret_name(_plain(token))
+    elif top.key == _VALUE:
+        top.values.append(span)
+
+
+def _close(stack: list[_Open], end: int) -> list[tuple[int, int]]:
+    done = stack.pop()
+    if stack and stack[-1].key == _VALUE:
+        stack[-1].values.append((done.start, end))
+    return done.values if done.secret else []
+
+
+def _plain(token: str) -> str:
+    """Tırnaksız, kaçışları (`\\u015fifre`) çözülmüş ad."""
+    escaped = token.startswith("\\")
+    quote = "\\\"" if escaped else token[0]
+    name = token.removeprefix(quote).removesuffix(quote) if escaped or quote in "\"'" else token
+    try:
+        for _ in range(2 if escaped else 1):   # kaçışlı tırnakta kaçış iki kattır
+            name = str(json.loads(f'"{name}"'))
+    except ValueError:  # JSON kaçışı değil: ad olduğu gibi
+        pass
+    return name
+
+
 def secret_spans(text: str) -> tuple[tuple[int, int], ...]:
     """Metindeki sır değerlerinin aralıkları; sıralı, çakışmayan (KAY Ş1): başka maskenin aralıklarıyla
     birleştirilsin diye. Kapanışı görünmeyen değer metnin sonuna kadar sürer."""
     found = [m.span("v") for pattern in _FORMATS for m in pattern.finditer(text)]
+    found += _scan(text, 0, len(text), _INNER) if _VALUE in text.casefold() else []
     done = 0
     for m in _KEY_VALUE.finditer(text):
         start, end = m.span("v")

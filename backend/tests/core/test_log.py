@@ -15,6 +15,7 @@ from hisar_core.log import (
     secret_spans,
     tenant_id_var,
 )
+from tests.core.pair_samples import NOT_PAIRS, OPEN, SAMPLES, WORST
 
 
 @pytest.mark.parametrize(
@@ -249,11 +250,11 @@ def test_private_key_block_is_one_span(kind):
         assert secret_spans(still_open) == ((5, len(still_open)),)
 
 
-@pytest.mark.parametrize("seed", ["a.", "sk-", "a://b:", "eyJaaaaa.", '{"password":', "token:[", "<token>", "-----BEGIN "])
+@pytest.mark.parametrize("seed", ["a.", "sk-", "a://b:", "eyJaaaaa.", '{"password":', "token:[", "<token>", "-----BEGIN ", *WORST])
 def test_masking_time_is_linear(seed):
     """20.000 karakterlik en kötü metin: olay döngüsünde koşar (eskiden "a." 800 ms sürüyordu)."""
     started = time.perf_counter()
-    secret_spans((seed * 20_000)[:20_000])
+    secret_spans(('{"value":1,' + seed * 20_000)[:20_000])
     assert time.perf_counter() - started < 0.2
 
 
@@ -294,6 +295,30 @@ def test_field_is_hidden_when_its_name_ends_with_a_secret_name(name):
 def test_secret_inside_a_field_name_is_hidden(name, leak):
     line = _format("olay", detail={name: 1, "x": {name: 2}})
     assert leak not in json.dumps(line) and list(line["detail"].values()) == [1, {redact(name): 2}]
+
+
+@pytest.mark.parametrize("text", SAMPLES.values(), ids=SAMPLES)
+def test_value_of_a_named_pair_is_hidden(text):
+    assert "GIZLI" not in redact(text) and "komsu" in redact(text)
+
+
+@pytest.mark.parametrize("text", OPEN.values(), ids=OPEN)
+def test_open_value_of_a_named_pair_is_hidden_to_the_end(text):
+    assert "GIZLI" not in redact(text)
+
+
+@pytest.mark.parametrize("text", NOT_PAIRS)
+def test_pair_is_made_only_inside_one_object(text):
+    assert redact(text) == text
+
+
+def test_only_the_value_of_the_pair_is_hidden_and_alarm_fields_stay():
+    assert redact('[{"name":"password","value":"a"},{"name":"Accept","value":"json"}]') == (
+        '[{"name":"password","value":***},{"name":"Accept","value":"json"}]')
+    pair = {"error_code": "e1", "name": "password", "value": "GIZLI", "status": 400}
+    assert redact(json.dumps(pair)) == '{"error_code": "e1", "name": "password", "value": ***, "status": 400}'
+    line = _format("yanıt " + json.dumps(pair)[:-20], error_code="e2", status=401, body=str(pair))
+    assert "GIZLI" not in json.dumps(line) and (line["error_code"], line["status"]) == ("e2", 401)
 
 
 def test_self_referencing_and_deep_values_do_not_break_the_line():

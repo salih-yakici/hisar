@@ -18,6 +18,7 @@ from modules.guard.contract import CustomRule, EntityRule, Excerpt, ExcerptState
 from modules.guard.services import excerpts
 from modules.guard.services.excerpts import ExcerptService
 from tests.contracts.conftest import DEFAULTS
+from tests.core.pair_samples import WORST
 from tests.modules.guard.gateway_support import RETIRED_CALLER_TOKEN, TCKN, TOKENS, world
 
 URL = "/internal/mask-batch"
@@ -138,8 +139,9 @@ async def test_abandoned_client_stops_the_work():
     assert 0 < counting.done < 15
 
 
-async def test_worst_batch_delays_a_check_at_most_200_ms():
-    """K5 eşiği: en çok sayıda özel kural, en kötü metin (bitişik rakam), yargıçsız denetim. Test sürecinin yığını
+@pytest.mark.parametrize("seed", ["1", *WORST])
+async def test_worst_batch_delays_a_check_at_most_200_ms(seed):
+    """K5 eşiği: en çok sayıda özel kural, en kötü metin (bitişik rakam, ad / değer çifti), yargıçsız denetim. Test sürecinin yığını
     (kaynak ağaçları) ölçüm dışıdır: onun tam çöp toplaması tek başına 200 ms sürüyor, serviste yok."""
     most = DEFAULTS[Limit.GUARDRAIL_RULES_PER_TENANT]
     rules = Rules(entities={"tckn": EntityRule(True, "MASK")}, custom=tuple(
@@ -158,7 +160,7 @@ async def test_worst_batch_delays_a_check_at_most_200_ms():
     try:
         async with httpx.AsyncClient(base_url=url, timeout=10) as c:
             idle = sorted([await one(c) for _ in range(20)])[10]
-            batch = asyncio.create_task(c.post(URL, json=_body(w, ["1" * 2500] * 20), headers=_svc()))
+            batch = asyncio.create_task(c.post(URL, json=_body(w, [('{"value":1,' * (seed != "1") + seed * 2500)[:2500]] * 20), headers=_svc()))
             busy = []
             while not batch.done():
                 busy.append(await one(c))
