@@ -1166,12 +1166,13 @@ döngü. Roller farklı parolayla oluşturulduysa önce `psql < backups/$Z/postg
 
 ### Yarım kalan güncelleme
 
-Kod çekildikten sonra duran güncelleme sonunda bir sürdürme komutu yazar (`GUNCELLE_PREV=… GUNCELLE_STAMP=… bash
-~/hisar/infra/host/update.sh …`). Neden giderilir (ör. `kc-provisioner` düştüyse kasa ya da Keycloak) ve **o komut**
+Kod çekildikten sonra duran güncelleme sonunda bir sürdürme komutu yazar (`GUNCELLE_YEDEK=… GUNCELLE_PREV=…
+GUNCELLE_STAMP=… bash ~/hisar/infra/host/update.sh …`). Neden giderilir (ör. `kc-provisioner` düştüyse kasa ya da Keycloak) ve **o komut**
 koşulur: plan yine eski commit'e göre çıkar, bakım penceresi ve uygulama derlemesi atlanmaz. Bayraksız yeni koşu
 "yeni commit yok" sayar: pencere açılmaz, uygulama eski `hisar-backend:local` imajıyla kalır. Durum kaydı kaldıysa
-komuta `--resume-drain-state` eklenir. Günlük üzerine yazılmasın diye `| tee -a ~/hisar-guncelle.log` kullan (GERİ DÖNÜŞ
-yedeğinin adı ilk koşunun çıktısındadır).
+komuta `--resume-drain-state` eklenir. `GUNCELLE_YEDEK` ilk koşunun GERİ DÖNÜŞ yedeğini taşır.
+Günlük üzerine yazılmasın diye `| tee -a ~/hisar-guncelle.log` kullan. Pencere kapandıktan sonraki bir hatada komut
+`update.sh --full` olur: pencere yeniden açılmaz, göç ve kasa zaten bitmiştir.
 
 Komut kaybolduysa: `update.sh --full --maintenance`. Bu yol kasa ve boşaltma işaretini yeniden okumaz; kasa
 yapılandırması değiştiyse önce kökle `make bao-bootstrap` ve `make bao-import`, zamanlamalar duraklatıldıysa ayrıca
@@ -1190,11 +1191,12 @@ etiket sonraki güncellemede taşınır). Hata dalları etiketi durum kaydındak
 yaratma, `sandbox-image` içindeki `docker save`) yeni kodu boşaltmasız devreye almaz:
 
 - **Durdurmadan önce, boşaltmasız** (`tag_restore`): yalnızca etiket geri alınır; servisler eski kodla çalışmayı
-  sürdürür, Traefik ve zamanlamalara dokunulmaz, durum kaydı silinir.
+  sürdürür, Traefik ve zamanlamalara dokunulmaz, durum kaydı silinir. `--resume-drain-state` ile sürdürülen koşuda
+  servisler önceki koşudan kapalı olabilir: kayıt korunur.
 - **Durdurmadan önce, boşaltma yolunda** (`drain_restore`; süre dolması, komut hatası, Ctrl-C dahil): etiket geri,
   zamanlamalar `make jobs-resume` ile sürdürülür, `dc start traefik` ile dış giriş açılır; hiçbir uygulama servisi
   değişmemiştir. Durum kaydı korunur; yeniden deneme yazılan komutla (› Yarım kalan güncelleme).
-- **Durdurmadan itibaren** (`maintenance_restore`; yedek, göç, kasa, `make up-app`): etiket geri, uygulama profilindeki
+- **Durdurmadan itibaren** (`maintenance_restore`; yedek, göç, kasa, kurum realm eşitlemesi, `make up-app`): etiket geri, uygulama profilindeki
   servisler adlarıyla (`stop_app_services`) **kapalı tutulur** (`up-app`'in açtığı yeni konteynerler de durur; çekirdek
   açık kalır: göç geri alma ve geri yükleme Postgres ister); Traefik ve zamanlamalar
   **açılmaz** (yarım göçlü veritabanında iş yürümesin). Durum kaydı korunur. Geri dönüş yine pencere içinde:

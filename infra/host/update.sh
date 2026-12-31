@@ -69,7 +69,8 @@ PREV=$GUNCELLE_PREV
 STAMP=$GUNCELLE_STAMP
 # Kod çekildikten sonra yarım kalan güncelleme bu komutla sürer: plan yine PREV'e göre çıkar. Yalın ikinci koşuda
 # PREV = HEAD olur; pencere açılmaz, uygulama eski imajla kalır (DIS)
-RERUN="GUNCELLE_PREV=$PREV GUNCELLE_STAMP=$STAMP bash ~/hisar/infra/host/update.sh${*:+ $*}"
+FIRST_BACKUP=${GUNCELLE_YEDEK:-}                        # ilk koşunun yedeği: sürdürme koşusunda değişmez
+RERUN="${FIRST_BACKUP:+GUNCELLE_YEDEK='$FIRST_BACKUP' }GUNCELLE_PREV=$PREV GUNCELLE_STAMP=$STAMP bash ~/hisar/infra/host/update.sh${*:+ $*}"
 trap update_stopped EXIT
 
 adim ".env: yeni sırlar ve ayarlar"
@@ -141,8 +142,11 @@ adim "Yedek"
 # verisini taşır, Keycloak'ı geri almaya yaramaz (yarım kalan güncellemenin ikinci koşusundaki de öyle)
 KC_BEFORE=$(dc ps keycloak --format '{{.Image}}' 2>/dev/null || true); KC_BEFORE=${KC_BEFORE%@*}
 if dc ps postgres --format '{{.Status}}' 2>/dev/null | grep -q healthy && make backup; then
-  FIRST_BACKUP=$(ls -1d backups/20* | sort | tail -1)
-  echo "  GERİ DÖNÜŞ yedeği: $INFRA/$FIRST_BACKUP (Keycloak: ${KC_BEFORE:-çalışmıyordu})"
+  if [[ -z "$FIRST_BACKUP" ]]; then
+    FIRST_BACKUP="$INFRA/$(ls -1d backups/20* | sort | tail -1) (Keycloak: ${KC_BEFORE:-çalışmıyordu})"
+    RERUN="GUNCELLE_YEDEK='$FIRST_BACKUP' $RERUN"
+  fi
+  echo "  GERİ DÖNÜŞ yedeği: $FIRST_BACKUP"
 elif [[ $CLEAN == 1 ]]; then
   # Temiz kurulumda veri zaten silinecek (deneme verisi); yedek en iyi çaba — yine de açık onay
   echo "  Yedek alınamadı (yukarıdaki hata). Temiz kurulumda bütün veri silinecek."
@@ -185,6 +189,8 @@ bekle_keycloak
 if [[ $PLAN_MAINTENANCE == 1 ]]; then
   # Ön derleme → [kuyruk boşaltma] → durdurma → yedek → göç → kasa → make up-app → [zamanlamalar] (host/window.sh)
   maintenance_window
+  # Göç ve kasa bitti: sonraki bir hatada aynı planla koşmak pencereyi yeniden açar, eski imaj etiketini de ezerdi
+  RERUN="GUNCELLE_YEDEK='$FIRST_BACKUP' bash ~/hisar/infra/host/update.sh --full"
   trap update_stopped EXIT                            # pencere kendi tuzaklarını kaldırarak çıkar
 else
   adim "Veritabanı göçleri"

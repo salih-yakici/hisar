@@ -17,10 +17,10 @@ BACKEND_PREVIOUS=hisar-backend:previous
 
 drain_state() { python3 "$WINDOW_DIR/drain_state.py" --file "$DRAIN_STATE" "$@"; }
 
-rerun_hint() {  # [ek bayrak]: yarım kalan güncellemeyi aynı planla sürdüren komut (RERUN: update.sh)
+rerun_hint() {  # [ek bayrak]: yarım kalan güncellemeyi sürdüren komut (RERUN: update.sh)
   [[ -n "${RERUN:-}" ]] || return 0
-  echo "  Nedeni giderip AYNI planla sürdür (bayraksız yeni koşu uygulamayı eski imajla bırakır):"
-  echo "    $RERUN${1:+ $1}"
+  echo "  Nedeni giderip bu komutla sürdür (bayraksız yeni koşu uygulamayı eski imajla bırakır):"
+  if [[ -n "${1:-}" && " $RERUN " != *" $1 "* ]]; then echo "    $RERUN $1"; else echo "    $RERUN"; fi
 }
 
 update_stopped() {  # pencere dışında duran güncelleme; update.sh'in EXIT tuzağı (pencerenin kendi dalları aşağıda)
@@ -61,7 +61,7 @@ drain_state_guard() {  # güncellemenin başında: önceki güncelleme yarım ka
   echo "  Önceki bir güncelleme yarım kalmış: $DRAIN_STATE. Hiçbir şey değişmedi."
   drain_state show | sed 's/^/    /'
   echo "  Ya önce geri yüklemeyi tamamla (docs/08 › Geri alma) ve kaydı sil,"
-  echo "  ya da aynı kaydı bilerek kullan: yarım kalan koşunun sonunda yazılan komut (GUNCELLE_PREV=… ile başlar)"
+  echo "  ya da aynı kaydı bilerek kullan: yarım kalan koşunun sonunda yazılan komut (GUNCELLE_… ile başlar)"
   echo "  ve --resume-drain-state (docs/08 › Yarım kalan güncelleme)"
   exit 1
 }
@@ -91,13 +91,20 @@ resume_schedules() {  # duraklatılanları sürdürür (liste boş olabilir); jo
 }
 
 tag_restore() {  # 1.–3. madde arası, boşaltmasız: yalnızca etiket; hiçbir servis kapanmadığı için kayıt silinir
+               # (--resume-drain-state koşusunda servisler önceki koşudan kapalı olabilir: kayıt kalır)
   local rc=$?
   trap - ERR EXIT
   set +e
-  echo "  HATA (çıkış $rc): bakım penceresi açılmadan durdu; servisler eski kodla çalışıyor."
+  echo "  HATA (çıkış $rc): bakım penceresi açılmadan durdu."
   tag_back
-  drain_state delete
-  rerun_hint
+  if [[ ${RESUME_DRAIN_STATE:-0} == 1 ]]; then
+    echo "  Servisler önceki koşudan kapalı olabilir. Durum kaydı korunuyor: $DRAIN_STATE"
+    rerun_hint --resume-drain-state
+  else
+    echo "  Servisler eski kodla çalışıyor."
+    drain_state delete
+    rerun_hint
+  fi
   exit $((rc == 0 ? 1 : rc))
 }
 

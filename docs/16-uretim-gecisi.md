@@ -128,10 +128,10 @@ portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, `litel
 **Bakım penceresi ve kuyruk boşaltma (ADR-096):** `infra/host/maintenance-required` değiştiyse ya da elle
 `--maintenance` verildiyse göçten önce bütün uygulama servisleri durur; `infra/host/drain-required` değiştiyse ya
 da `--drain` verildiyse önce kuyruk boşaltılır (DBOS iş akışı sınıf / örnek, kuyruk ya da iş akışı adı değişince;
-boşaltma pencereyi de açar). Sıra `up`'tan sonra: ön derleme (eski kod çalışırken) → (`dc stop traefik`,
+boşaltma pencereyi de açar). Sıra `up`'tan sonra: `kc-provisioner` → ön derleme (eski kod çalışırken) → (`dc stop traefik`,
 `make jobs-drain`: zamanlamalar duraklar, kuyruk boşalana kadar en çok 30 dk) → uygulama servisleri (adlarıyla; çekirdek açık) → pencere
 içinde yedek → `db-service-roles` + `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse `bao-import`) →
-`up-app` (Traefik açılır) →
+`kc-sync-realms` (yeni imajdan, giriş kapalıyken) → `up-app` (Traefik açılır) →
 (zamanlamalar sürdürülür). Pencere boyunca portal, ops, giriş sayfaları, `/v1` API ve gömülü sohbet erişilemez;
 süre derleme hariç durdurma + yedek + göç + açılış. Boşaltma süresi dolarsa (gece penceresini bekleyen toplu ses işi,
 uzun webhook yeniden denemesi) hiçbir uygulama servisi değişmeden durulur, kalan işler listelenir; pencere dışında

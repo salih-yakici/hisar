@@ -420,7 +420,7 @@ def _keycloak_block(tmp_path, *, clean: int, maintenance: int, **env: str) -> tu
     body = ('bekle_keycloak() { call bekle_keycloak; }\nmaintenance_window() { call maintenance_window; }\n'
             'should_run() { [[ $1 == 1 ]]; }\n'
             f"CLEAN={clean}; PLAN_MAINTENANCE={maintenance}; PLAN_VAULT=0; PLAN_APP=1; PLAN_PORTAL=0\n"
-            f"PLAN_MONITORING=0; PLAN_LANGFUSE=0\n{block}\n")
+            f"PLAN_MONITORING=0; PLAN_LANGFUSE=0; FIRST_BACKUP=''\n{block}\n")
     return _window(tmp_path, body, **env)
 
 
@@ -451,25 +451,68 @@ def test_keycloak_step_failure_stops_the_update(tmp_path, failing, never):
     assert rc != 0 and calls[-1] == failing and never not in calls, out
 
 
-def test_stopped_update_prints_the_command_that_keeps_the_plan(tmp_path):
-    """DIS: yalın ikinci koşuda PREV = HEAD olur, pencere açılmaz ve uygulama eski imajla kalır; komut PREV'i taşır."""
+def _update_part(start: str, end: str) -> str:
     text = (HOST / "update.sh").read_text(encoding="utf-8")
-    head = text[text.index("\nRERUN="):text.index("\nadim \".env: yeni")]
-    keycloak = text[text.index("\nbekle_keycloak\n"):text.index("\nadim \"Uygulama, izleme")]
-    body = ("PREV=abc1234; STAMP=20270102-1015; set -- --full\nbekle_keycloak() { :; }\n"
-            f"CLEAN=0; PLAN_MAINTENANCE=1; PLAN_VAULT=0; PLAN_DRAIN=${{DRAIN:-0}}\n{head}\n{keycloak}\n")
-    command = "GUNCELLE_PREV=abc1234 GUNCELLE_STAMP=20270102-1015 bash ~/hisar/infra/host/update.sh --full"
-    for i, (failing, env, resume) in enumerate([("make kc-provisioner", {}, False), ("make sandbox-image", {}, False),
-                                                ("make sandbox-image", {"DRAIN": "1"}, True),
-                                                ("make kc-sync-realms", {}, True)]):
-        (tmp_path / str(i)).mkdir()
-        rc, calls, out = _window(tmp_path / str(i), body, FAIL_ON=failing, **env)
-        assert rc != 0 and failing in calls, out
-        assert [line.strip() for line in out.splitlines() if "GUNCELLE_PREV" in line] == [
-            command + (" --resume-drain-state" if resume else "")], out
-    (tmp_path / "ok").mkdir()
-    rc, _, out = _window(tmp_path / "ok", body)
-    assert rc == 0 and "GUNCELLE_PREV" not in out, out
+    return text[text.index(start):text.index(end)]
+
+
+RESUME_HEAD = _update_part("\nFIRST_BACKUP=", "\nadim \".env: yeni")
+
+
+def _stopped(tmp_path, failing: str, **env: str) -> tuple[list[str], str]:
+    """update.sh'ın Keycloak'tan kurum realm eşitlemesine kadarki satırları pencereyle; dönen: sürdürme komutları."""
+    body = ("PREV=abc1234; STAMP=20270102-1015; set -- --drain\nbekle_keycloak() { :; }\nshould_run() { return 1; }\n"
+            "CLEAN=0; PLAN_MAINTENANCE=1; PLAN_VAULT=0; PLAN_DRAIN=${DRAIN:-0}; PLAN_MONITORING=0; PLAN_LANGFUSE=0\n"
+            + RESUME_HEAD + _update_part("\nbekle_keycloak\n", "\nmake litellm-settings"))
+    tmp_path.mkdir()
+    rc, calls, out = _window(tmp_path, body, FAIL_ON=failing, GUNCELLE_YEDEK="/b/ilk (Keycloak: kc:1)", **env)
+    assert (rc != 0) == (failing != ""), out
+    assert failing in calls or not failing, out
+    return [line.strip() for line in out.splitlines() if "host/update.sh" in line], out
+
+
+def test_stopped_update_prints_the_command_that_keeps_the_plan(tmp_path):
+    """DIS: yalın ikinci koşuda PREV = HEAD olur, pencere açılmaz ve uygulama eski imajla kalır; komut PREV'i taşır.
+    Pencere kapandıktan sonra aynı plan pencereyi yeniden açar ve eski imaj etiketini ezerdi: yalnızca --full."""
+    backup = "GUNCELLE_YEDEK='/b/ilk (Keycloak: kc:1)' "
+    command = backup + "GUNCELLE_PREV=abc1234 GUNCELLE_STAMP=20270102-1015 bash ~/hisar/infra/host/update.sh --drain"
+    resume = command + " --resume-drain-state"
+    assert _stopped(tmp_path / "a", "make kc-provisioner")[0] == [command]
+    assert _stopped(tmp_path / "b", "make sandbox-image")[0] == [command]
+    assert _stopped(tmp_path / "c", "make sandbox-image", DRAIN="1")[0] == [resume]
+    assert _stopped(tmp_path / "d", "make kc-sync-realms")[0] == [resume]
+    assert _stopped(tmp_path / "e", "make kc-smtp")[0] == [backup + "bash ~/hisar/infra/host/update.sh --full"]
+    assert _stopped(tmp_path / "f", "")[0] == []
+
+
+def test_full_update_without_new_commits_opens_no_window(tmp_path):
+    p = plan([])
+    assert not (p.maintenance or p.drain or p.vault)
+    rc, _, out = _window(tmp_path, "FULL=1; PLAN_DRAIN=0; PLAN_MAINTENANCE=0; window_plan; echo $PLAN_MAINTENANCE\n")
+    assert rc == 0 and out.strip() == "0", out
+
+
+def test_resumed_run_keeps_the_state_when_the_build_fails(tmp_path):
+    """Önceki koşu servisleri kapatmış olabilir; kayıt silinirse sonraki güncelleme bunu bilemez."""
+    commands, out = _stopped(tmp_path / "r", "make sandbox-image", RESUME_DRAIN_STATE="1")
+    assert _state(tmp_path / "r").exists() and "önceki koşudan kapalı olabilir" in out
+    assert "eski kodla çalışıyor" not in out and commands[0].endswith("--resume-drain-state"), out
+
+
+def test_resumed_run_names_the_first_backup(tmp_path):
+    """Pencere içindeki ve sürdürme koşusundaki yedek göçmüş Keycloak verisini taşır; ad ilk koşudan gelir."""
+    block = _update_part("\nKC_BEFORE=", '\nif [[ $CLEAN == 1 ]]; then\n  adim "Temiz')
+    body = ('PREV=abc1234; STAMP=s; CLEAN=0\ndc() { [[ "$*" == *keycloak* ]] && echo "$KC@sha256:x" || echo healthy; }\n'
+            f'{RESUME_HEAD}\n{block}\necho "$RERUN"\n')
+    first = ""
+    for name in ("20270102-101500", "20270102-120000"):
+        (tmp_path / "backups" / name).mkdir(parents=True)
+        rc, _, out = _window(tmp_path, body, KC=f"kc:{name}", GUNCELLE_YEDEK=first)
+        assert rc == 0, out
+        shown = next(line for line in out.splitlines() if "GERİ DÖNÜŞ yedeği" in line).split(": ", 1)[1]
+        first = first or shown
+        assert shown == first and first.endswith("backups/20270102-101500 (Keycloak: kc:20270102-101500)"), out
+        assert f"GUNCELLE_YEDEK='{first}' GUNCELLE_PREV=abc1234" in out, out
 
 
 def test_realm_sync_runs_from_the_new_image():
@@ -479,11 +522,10 @@ def test_realm_sync_runs_from_the_new_image():
     assert "$(OPS_RUN) apps.ops_api.cli realms-sync" in recipe and "$(OPS_CLI)" not in recipe
 
 
-def test_first_backup_is_named_for_keycloak_rollback():
-    """Pencere içindeki yedek göçmüş Keycloak verisini taşır; doğru yedek çekirdekten önce alınan ve adı yazılandır."""
+def test_first_backup_is_taken_before_the_core_starts():
+    """Doğru yedek çekirdekten (Keycloak göçünden) önce alınandır; pencerenin hata iletisi de onu yazar."""
     lines = (HOST / "update.sh").read_text(encoding="utf-8").splitlines()
-    named = next(i for i, line in enumerate(lines) if "GERİ DÖNÜŞ yedeği" in line)
-    assert named < lines.index("make up") and "$FIRST_BACKUP" in lines[named] and "${KC_BEFORE:-" in lines[named]
+    assert next(i for i, line in enumerate(lines) if "GERİ DÖNÜŞ yedeği" in line) < lines.index("make up")
     assert "FIRST_BACKUP" in (HOST / "window.sh").read_text(encoding="utf-8")
 
 
