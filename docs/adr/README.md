@@ -2119,6 +2119,12 @@ gVisor `RuntimeClass` ile, sunucuda `SANDBOX_RUNTIME_CLASS=gvisor` zorunlu (`mak
 **Ek (GY, 2026-12-18).** "Ham ek yalnızca kod çalıştırması açık asistan için" kuralı genel sohbeti de kapsar: kurumun
 genel sohbette kod çalıştırma ve dosya ekleme anahtarları açıkken genel asistan da asistan sayılır (ADR-037 GY eki).
 
+**Ek (TPD, 2026-12-31).** **Karar:** sandbox imajına Liberation yazı tipleri eklenir; reportlab'ın Helvetica, Times ve
+Courier adları kütüphanenin kendi uyarlama modülüyle bunlara bağlanır. **Gerekçe:** yerleşik yazı tipleri ğ, ş, ı, İ
+basmıyor; modele yazılan ipucu sonucu garanti etmiyordu (§6.1 Ç8). **Reddedilen:** ipucunu artırmak (istem yaması);
+LibreOffice, WeasyPrint (büyük bağımlılık). **Geri dönüş koşulu:** yazı tipi PDF üretimini bozarsa imaj değişikliği geri
+alınır.
+
 ## ADR-043 — Asistan yaşam döngüsü: taslak, sürüm, yayın, yönetişim kuralları
 
 **Sorun.** Asistan kaydedildiği an her kanalda değişiyor; denenmemiş değişiklik üretime çıkıyor, geri dönülemiyor.
