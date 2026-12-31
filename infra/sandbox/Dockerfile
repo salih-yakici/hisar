@@ -11,7 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg MPLCONFIGDIR=/tm
 # üç komutta atlanır: sabit tarihli anlık görüntüde tazelik denetiminin amacı yok, imza ve hash doğrulaması sürer
 # (apt.conf(5), snapshot.debian.org); imajın apt yapılandırmasına yazılmaz.
 # fonts-liberation (OFL; lisansı /usr/share/doc'ta kalır): reportlab_mods.py bağlar (TPD).
-ARG APT_SNAPSHOT=20261125T120000Z
+ARG APT_SNAPSHOT=20261209T000000Z
 RUN apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false update \
  && apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false -y upgrade \
  && apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false -y install --no-install-recommends fonts-liberation \
