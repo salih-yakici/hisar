@@ -23,6 +23,11 @@ def test_litellm_generates_256_bit_keys():
     assert SERVICES["litellm"]["environment"]["LENGTH_OF_LITELLM_GENERATED_KEY"] == "32"
 
 
+def test_keycloak_runs_without_base64_intrinsics():
+    """KJS (CVE-2026-114938, ADR-035 eki): düzeltilmiş Java taşıyan Keycloak imajına geçince satırla birlikte kalkar."""
+    assert "-XX:-UseBASE64Intrinsics" in SERVICES["keycloak"]["environment"]["JAVA_OPTS_APPEND"].split()
+
+
 HARDENED = [
     "traefik",
     "portal",

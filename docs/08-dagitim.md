@@ -130,6 +130,10 @@ GPU sunucusunda ayrıca alloy (logları sanal sunucudaki Loki'ye iter), dcgm-exp
 göç ettirir (geri alınamaz): sunucuda **önce `make backup`**. 26.7 farkları: kayıt formunda parola yok, kullanıcı
 e-postasını doğruladıktan sonra parolasını belirler; `start-dev` yalnızca localhost'u dinler (`KC_HTTP_HOST=0.0.0.0`);
 organizasyona üye eklemek `manage-users` ister (`make kc-portal` verir, ADR-015 eki); dış istekler yönlendirme izlemez.
+**Java4Shell ara önlemi (KJS, ADR-035 eki):** 26.7.5'in Java'sı CVE-2026-114938'e açık; compose `JAVA_OPTS_APPEND` ile
+hatalı Base64 hızlandırıcısını kapatır. Java 21.0.13.1.2 ve sonrasını taşıyan imaja geçince kaldırılır, en geç
+2027-01-31'de TL'ye sorulur. Denetim, çalışan süreçten (`= false` beklenir):
+`docker exec hisar-keycloak-1 jcmd 1 VM.flags -all | grep UseBASE64Intrinsics`.
 
 **Keycloak sunucuda:** `start --optimized` (yerelde `start-dev`), `KC_HOSTNAME`
 dış adres (`auth.` alt alan adı, ters proxy arkasında TLS), `COMPOSE_PROFILES`
