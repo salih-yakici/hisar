@@ -77,7 +77,8 @@ export const skillSchemaFor = (limits: TenantLimits) =>
               .regex(FILE_PATH, k("Yol harf, rakam, nokta, tire ve en çok iki klasör içerebilir."))
               .regex(FILE_EXT, k("Yalnızca metin dosyası (.md, .txt, .json, .yaml, .csv…)."))
               .refine((path) => !SKILL_MD.test(path), SKILL_MD_MESSAGE),
-            text: z.string(),
+            // Sunucuyla aynı kural ve cümle; metin kırpılmadan saklanır (TPD)
+            text: z.string().refine((text) => text.trim() !== "", k("Dosya boş, içeriğini ekle ya da kaldır")),
           })
         )
         .max(limits.skill_files_max, limitError(k("En çok {{max}} ek dosya."), limits.skill_files_max)),

@@ -89,6 +89,7 @@
   "Yönerge bu tür için çok uzun.": "Instructions are too long for this kind.",
   "Biçim skill'inde ek dosya olmaz.": "Format skills can't have extra files.",
   "Aynı yol iki kez.": "The same path appears twice.",
+  "Dosya boş, içeriğini ekle ya da kaldır": "The file is empty; add its content or remove it",
   "Bu kısa ad kullanılıyor (kurumda ya da platformda). Başka bir kısa ad seç.": "This short name is taken (in your organization or the platform). Choose another.",
   "Skill sınırına ulaştın. Kullanmadığın bir skill'i silip tekrar dene.": "You've reached the skill limit. Delete a skill you don't use and try again.",
   "Ek dosyalar çok fazla ya da çok büyük. Dosya sayısını veya boyutunu azalt.": "Too many or too large extra files. Reduce their number or size.",

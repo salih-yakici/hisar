@@ -33,7 +33,7 @@ describe("dosya adından yol (DYS)", () => {
   it("üretilen her yol form şemasından geçer", () => {
     const files = ["şablon (1).md", "---.TXT", `${"ğ".repeat(80)}.py`, "SKILL.md.txt", "-_.js"].map((n) => ({
       path: path(n),
-      text: "",
+      text: "x",
     }))
     const values = { slug: "a", title: "A", kind: "task", category: "", description: "a", body: "a", tool_scope: [] }
     expect(skillSchemaFor(TENANT_LIMITS_DEFAULT).safeParse({ ...values, files }).error).toBeUndefined()

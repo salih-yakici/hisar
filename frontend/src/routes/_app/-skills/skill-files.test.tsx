@@ -198,6 +198,29 @@ describe("skill ek dosyaları", () => {
     await waitFor(() => expect(section.queryByRole("alert")).toBeNull())
   })
 
+  it("içeriği boş dosya kaydedilmez: hata satırda, içerik kapalıyken de görünür; doldurunca kalkar", async () => {
+    const { section, saved } = await open({ "references/a.md": "A" })
+    const message = "Dosya boş, içeriğini ekle ya da kaldır"
+    await userEvent.click(section.getByRole("button", { name: "Boş dosya yaz" }))
+    await save()
+    const row = (await section.findByText(message)).closest("li")
+    expect(row).toContainElement(screen.getAllByLabelText("Dosya yolu")[1])
+    const text = screen.getByLabelText("references/dosya-1.md içeriği")
+    expect(text).toHaveAccessibleDescription(message)
+    await userEvent.type(text, " ")
+    await userEvent.click(section.getByRole("button", { name: "references/dosya-1.md: Kapat" }))
+    await save()
+    expect(section.getByText(message)).toBeInTheDocument()
+    expect(saved).not.toHaveBeenCalled()
+
+    await userEvent.click(section.getByRole("button", { name: "references/dosya-1.md: İçerik" }))
+    await userEvent.type(screen.getByLabelText("references/dosya-1.md içeriği"), "x")
+    await waitFor(() => expect(section.queryByText(message)).toBeNull())
+    await save()
+    await waitFor(() => expect(saved).toHaveBeenCalled())
+    expect(saved.mock.calls[0][0].files).toEqual({ "references/a.md": "A", "references/dosya-1.md": " x" })
+  })
+
   it("yönergede geçen dosya ekli değilse uyarır, ekleyince kalkar; kaydı engellemez", async () => {
     const { saved } = await open({}, {}, { body: "python skills/teklif/scripts/teklif.py" })
     const warning = "Yönergede scripts/teklif.py geçiyor ama bu dosya ekli değil. Asistan onu bulamaz."

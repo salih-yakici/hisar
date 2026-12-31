@@ -38,13 +38,23 @@ describe("skillSchema", () => {
     expect(paths).toEqual(expect.arrayContaining(["body", "files"]))
   })
 
+  it("boş ya da yalnız boşluk içerikli dosyayı kendi satırında reddeder (TPD)", () => {
+    for (const text of ["", " \n\t"]) {
+      const files = [...base.files, { path: "scripts/bos.py", text }]
+      const issues = skillSchema.safeParse({ ...base, files }).error?.issues ?? []
+      expect(issues.map((i) => [i.path.join("."), i.message])).toEqual([
+        ["files.1.text", "Dosya boş, içeriğini ekle ya da kaldır"],
+      ])
+    }
+  })
+
   it("güvensiz yolu ve yinelenen yolu reddeder", () => {
     for (const files of [
-      [{ path: "../a.md", text: "" }],
-      [{ path: "a.exe", text: "" }],
+      [{ path: "../a.md", text: "x" }],
+      [{ path: "a.exe", text: "x" }],
       [
-        { path: "a.md", text: "" },
-        { path: "a.md", text: "" },
+        { path: "a.md", text: "x" },
+        { path: "a.md", text: "x" },
       ],
     ]) {
       expect(skillSchema.safeParse({ ...base, files }).success).toBe(false)

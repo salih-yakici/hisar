@@ -1142,7 +1142,8 @@ elle yazılacak satır açar. Yol addan üretilir (betikler `scripts/`, ötekile
 Aynı yol var olan satırın yerine geçer ("Yeni içerikle değişti"). Metin olmayan, UTF-8 olmayan, sayıyı
 (`skill_files_max`) ya da toplam boyutu (`skill_total_max_bytes`, sunucuyla aynı sayım) aşan, `SKILL.md` adlı ya da aynı
 seçimde ikinci kez aynı yola düşen dosya adı ve nedeniyle reddedilir, ötekiler eklenir. Yönergede adı geçen
-`scripts/…` / `references/…` dosyası ekli değilse sarı uyarı çıkar; kaydı engellemez, modele gitmez. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında, tek satır; ad, açıklama ve kategoride
+`scripts/…` / `references/…` dosyası ekli değilse sarı uyarı çıkar; kaydı engellemez, modele gitmez. İçeriği boş (yalnız boşluk dahil) dosya
+kaydedilmez: satırında "Dosya boş, içeriğini ekle ya da kaldır" (içerik kapalıyken de; TPD). Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında, tek satır; ad, açıklama ve kategoride
 arama ("N sonuç", eşleşme yoksa yönlendiren metin); açılıştaki seçili ve bağlantının önerdiği üstte, sonra ada göre
 (sıra tıklamayla kaymaz); kategori rozeti; kurum skill'inde "Kurum · vN",
 seçili bağlantının önerdiğinde "Önerilen" rozeti; silinmiş skill seçiliyse uyarı + "Seçimden çıkar". Yayın

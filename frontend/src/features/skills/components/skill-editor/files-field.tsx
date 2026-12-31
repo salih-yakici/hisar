@@ -168,7 +168,9 @@ function FileRow({
   const inputRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(file.text === "")
   const { path, text } = file
-  const error = form.formState.errors.files?.[index]?.path?.message
+  const errors = form.formState.errors.files?.[index]
+  const error = errors?.path?.message
+  const textError = errors?.text?.message
   const Icon = isScript(path) ? FileCodeIcon : FileTextIcon
   const toggle = open ? t("Kapat") : t("İçerik")
   return (
@@ -205,6 +207,12 @@ function FileRow({
               {t(error)}
             </span>
           )}
+          {/* İçerik hatası satırda: içerik kapalıyken de görünür (TPD) */}
+          {textError && (
+            <span id={`${id}-text-error`} className="px-1.5 text-xs text-destructive">
+              {t(textError)}
+            </span>
+          )}
         </div>
         <div className="flex gap-2">
           <Button
@@ -214,6 +222,7 @@ function FileRow({
             className="max-sm:h-11"
             aria-expanded={open}
             aria-label={`${path}: ${toggle}`}
+            aria-describedby={textError ? `${id}-text-error` : undefined}
             onClick={() => setOpen(!open)}
           >
             {toggle}
@@ -258,6 +267,8 @@ function FileRow({
         <Textarea
           rows={9}
           aria-label={t("{{path}} içeriği", { path })}
+          aria-invalid={!!textError}
+          aria-describedby={textError ? `${id}-text-error` : undefined}
           className="field-sizing-fixed font-mono text-label"
           {...form.register(`files.${index}.text`, { deps: "files" })} // toplam boyut hatası da yenilenir
         />
