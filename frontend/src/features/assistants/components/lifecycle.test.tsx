@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import type { ComponentProps } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { Assistant } from "../types"
@@ -15,7 +17,9 @@ const ASSISTANT = {
   has_unpublished_changes: true,
 } as unknown as Assistant
 
-function wrap(canPublish: boolean) {
+type StripProps = ComponentProps<typeof LifecycleStrip>
+
+function wrap(props: Pick<StripProps, "canManage" | "canPublish"> & Partial<StripProps>) {
   vi.stubGlobal(
     "fetch",
     vi.fn(() =>
@@ -30,25 +34,56 @@ function wrap(canPublish: boolean) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <LifecycleStrip assistant={ASSISTANT} canPublish={canPublish} formDirty={false} />
+      <LifecycleStrip assistant={ASSISTANT} formDirty={false} saving={false} onSave={() => {}} {...props} />
     </QueryClientProvider>
   )
 }
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe("yaşam döngüsü şeridi (YT3 K8)", () => {
-  it("yayınlayabilen (düzenler kademesi olmasa da yayın izni): Yayınla, Teste yayınla, Üretime al görünür", () => {
-    wrap(true)
-    expect(screen.getByRole("button", { name: "Yayınla" })).toBeEnabled()
-    expect(screen.getByRole("button", { name: "Teste yayınla" })).toBeEnabled()
-    expect(screen.getByRole("button", { name: "Üretime al" })).toBeInTheDocument()
+const button = (name: string) => screen.queryByRole("button", { name })
+const KEEP = "Taslağı kaydet"
+const PUBLISHING = ["Yayınla", "Teste yayınla", "Üretime al"]
+
+describe("yaşam döngüsü şeridi › kim hangi düğmeyi görür (YT3 K8, TPD)", () => {
+  it.each([
+    { who: "düzenler ve yayınlar", canManage: true, canPublish: true },
+    { who: "yalnız düzenler", canManage: true, canPublish: false },
+    { who: "yalnız yayınlar", canManage: false, canPublish: true },
+    { who: "yalnız görür", canManage: false, canPublish: false },
+  ])("$who", ({ canManage, canPublish }) => {
+    wrap({ canManage, canPublish })
+    expect(screen.getByText("Yayında: v2")).toBeInTheDocument()
+    expect(button(KEEP) !== null).toBe(canManage)
+    for (const name of PUBLISHING) expect(button(name) !== null).toBe(canPublish)
+  })
+})
+
+describe("yaşam döngüsü şeridi › kaydet ve yayınla (TPD)", () => {
+  const both = { canManage: true, canPublish: true }
+
+  it("temizken kaydet kapalı, yayın açık", () => {
+    wrap(both)
+    expect(button(KEEP)).toBeDisabled()
+    expect(button("Yayınla")).toBeEnabled()
+    expect(button("Teste yayınla")).toBeEnabled()
+    expect(screen.getByText("Taslak kayıtlı.")).toBeInTheDocument()
+    expect(screen.getByText("Yayınlanmamış değişiklik var")).toBeInTheDocument()
   })
 
-  it("yayınlayamayan: durum görünür, yayın düğmesi yok", () => {
-    wrap(false)
-    expect(screen.getByText("Yayında: v2")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Yayınla" })).toBeNull()
-    expect(screen.queryByRole("button", { name: "Üretime al" })).toBeNull()
+  it("kirliyken kaydet açık, yayın kapalı; değişiklik duyurulur", async () => {
+    const onSave = vi.fn()
+    wrap({ ...both, formDirty: true, onSave })
+    expect(button("Yayınla")).toBeDisabled()
+    expect(button("Teste yayınla")).toBeDisabled()
+    expect(screen.getByText("Kaydedilmemiş değişiklik var.").closest("[aria-live=polite]")).not.toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: KEEP }))
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
+  it("kaydederken düğme kapalı ve “Kaydediliyor…”; hata şeritte", () => {
+    wrap({ ...both, formDirty: true, saving: true, saveError: "Kaydedilemedi." })
+    expect(button("Kaydediliyor…")).toBeDisabled()
+    expect(screen.getByRole("alert")).toHaveTextContent("Kaydedilemedi.")
   })
 })

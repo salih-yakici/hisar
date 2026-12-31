@@ -206,12 +206,13 @@ function WizardBody({
       } catch (error) {
         applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS, SERVER_FIELD_MESSAGES)
         const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).invalid))
-        if (first >= 0) onStep(first)
+        if (first >= 0 && first !== step) onStep(first)
       }
     },
     (errors) => {
+      // Aynı adımdaysa adres değişmez: sayfa başa sarmaz, hatalı alan odakta görünür kalır
       const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => f in errors))
-      if (first >= 0) onStep(first)
+      if (first >= 0 && first !== step) onStep(first)
     }
   )
 
@@ -249,8 +250,19 @@ function WizardBody({
             onApplied={(updated) => form.reset(fromAssistant(updated))}
           />
         )}
-        {editing && <LifecycleStrip assistant={assistant} canPublish={canPublish} formDirty={isDirty} />}
       </div>
+      {/* Yapışık şerit: formla aynı kapsayıcıda durmalı, yoksa form kayınca kaybolur */}
+      {editing && (
+        <LifecycleStrip
+          assistant={assistant}
+          canManage={canManage}
+          canPublish={canPublish}
+          formDirty={isDirty}
+          saving={pending}
+          saveError={form.formState.errors.root?.message}
+          onSave={() => void save()}
+        />
+      )}
 
       <Stepper
         steps={WIZARD_STEPS.map((s) => ({ id: s.id, label: t(s.label) }))}
@@ -271,7 +283,13 @@ function WizardBody({
               },
               noValidate: true,
             })}
-        className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", !unframed && "lg:grid-cols-[minmax(0,1fr)_320px]")}
+        className={cn(
+          "grid grid-cols-[minmax(0,1fr)] gap-6",
+          !unframed && "lg:grid-cols-[minmax(0,1fr)_320px]",
+          // Odaklanan ya da hatalı alan yapışık şeridin arkasında kalmaz
+          editing &&
+            "[&_:is(a,input,textarea,select,button)]:scroll-mt-64 sm:[&_:is(a,input,textarea,select,button)]:scroll-mt-44"
+        )}
       >
         <fieldset
           disabled={pending || (!canManage && !unframed)}
@@ -352,7 +370,7 @@ function WizardBody({
           {id === "try" && (
             <StepTry assistant={assistant} dirty={isDirty} canManage={canManage} canPublish={canPublish} />
           )}
-          {form.formState.errors.root && <InlineError>{form.formState.errors.root.message}</InlineError>}
+          {!editing && form.formState.errors.root && <InlineError>{form.formState.errors.root.message}</InlineError>}
           {canManage && (
             <div className="flex flex-wrap items-center gap-3 border-t pt-5">
               {step > 0 && (
@@ -365,19 +383,13 @@ function WizardBody({
                   {t("İleri")} <ArrowRightIcon aria-hidden />
                 </Button>
               ) : (
-                <Button type="button" onClick={() => void save()} disabled={pending || (editing && !isDirty)}>
-                  <CheckIcon aria-hidden />
-                  {pending ? t("Kaydediliyor…") : editing ? t("Taslağı kaydet") : t("Taslak olarak oluştur")}
-                </Button>
+                !editing && (
+                  <Button type="button" onClick={() => void save()} disabled={pending}>
+                    <CheckIcon aria-hidden />
+                    {pending ? t("Kaydediliyor…") : t("Taslak olarak oluştur")}
+                  </Button>
+                )
               )}
-              {editing && !last && isDirty && (
-                <Button type="button" variant="ghost" onClick={() => void save()}>
-                  {t("Taslağı şimdi kaydet")}
-                </Button>
-              )}
-              <span className="text-label text-muted-foreground" aria-live="polite">
-                {editing ? (isDirty ? t("Kaydedilmemiş değişiklik var.") : t("Taslak kayıtlı.")) : ""}
-              </span>
             </div>
           )}
         </fieldset>

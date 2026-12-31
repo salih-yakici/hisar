@@ -506,7 +506,7 @@ tarih, kaynak (Taslak, Yayındaki vN, Test vN) ve tekrar.
 deneme sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑤ ve ⑥ yalnızca "oluşturduktan sonra
 açılır" der. ⑤ ve ⑥'da dış form ve sağ özet yok; İleri form göndermez, adım değiştirir. Önizleme kayıtlı
 taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda
-"Taslağı şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Bu şablonla başla" diyaloğu korunur.
+üst şeritteki "Taslağı kaydet" (Yaşam döngüsü). Üye doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Bu şablonla başla" diyaloğu korunur.
 
 **Davranış › Gelişmiş (MAY, SAS):** katlı bölüm (başlıkta "Yaratıcılık 0,2 · 8 araç turu" ve örnekleme ayarı sayısı ya da "model önerisiyle"; örnekleme değeri girilmişse ya da bir alanı hatalıysa açık gelir); örnekleme alanları seçili modelin
 parametreleri (`GET /models` `sampling`, kaynağı `infra/models.toml`; ör. top_p, top_k, min_p, presence_penalty). Her
@@ -536,9 +536,12 @@ boş seçim de öneriyi alır); kayıtta listede olmayan seviye gitmez. Sunucunu
 `voice.reasoning_effort`) alanın altında "Bu model bu düşünme seviyesini desteklemiyor". Sürüm farkında tek satır
 "Düşünme: <önce> → <sonra>" (boş değer "Model varsayılanı").
 
-**Yaşam döngüsü (H3, ADR-043):** form **taslağı** kaydeder ("Taslağı kaydet", "Taslak olarak oluştur"). Başlığın
-altında şerit: "Yayında: v3 · tarih" ya da "Yayınlanmadı" (+ "Sohbet, API ve gömülü pencerede kapalı"),
-"Yayınlanmamış değişiklik var" rozeti, **Yayınla** (form kirliyken kapalı: "önce taslağı kaydet"). Yayın penceresi:
+**Yaşam döngüsü (H3, ADR-043):** form **taslağı** kaydeder: yeni asistanda son adımda
+"Taslak olarak oluştur", düzenlemede şeritteki **Taslağı kaydet** (tek yer, TPD). Başlığın altındaki şerit sayfa kayınca
+uygulama başlığının altında durur: "Yayında: v3 · tarih" ya da "Yayınlanmadı" (+ "Sohbet, API ve gömülü pencerede
+kapalı"), "Kaydedilmemiş değişiklik var." ya da "Yayınlanmamış değişiklik var" rozeti, Taslağı kaydet (düzenleyebilene),
+Teste yayınla ve **Yayınla** (yayınlayabilene; form kirliyken kapalı). Mavi düğme sıradaki iştir: kirliyken Taslağı
+kaydet, temizken Yayınla. Alana bağlı olmayan kayıt hatası şeritte yazar. Yayın penceresi:
 son değerlendirme (bu taslakla mı, skor), kurumun kuralları (geçti / geçmedi + neden), yayındakine göre fark
 (araç / skill / bağlantı / koleksiyon rozetleri, ayar değişiklikleri, talimat satır farkı), zorunlu sürüm notu. ⑥'da
 **Sürümler** sekmesi: solda sürüm listesi (not, kim, ne zaman, "Yayında" rozeti), sağda seçilen sürüm → şimdiki

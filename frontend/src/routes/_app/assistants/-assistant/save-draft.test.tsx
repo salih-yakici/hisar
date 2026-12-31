@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { Assistant } from "@/features/assistants/types"
 import type { AvailableModel } from "@/lib/models/api"
-import { me, renderRoute, stubApi } from "@/test/app-router"
+import { apiError, me, renderRoute, stubApi } from "@/test/app-router"
 
 const ONE = "/assistants/a1"
 const ASSISTANT: Assistant = {
@@ -63,7 +63,7 @@ const MODELS: AvailableModel[] = [
   },
 ]
 
-async function open() {
+async function open(refuse?: ReturnType<typeof apiError>) {
   let current = ASSISTANT
   const saved = vi.fn<(body: { definition: Assistant["definition"] }) => void>()
   const fetch = stubApi({
@@ -72,6 +72,7 @@ async function open() {
       if (init?.method === "PUT") {
         const body = JSON.parse(String(init.body))
         saved(body)
+        if (refuse) return refuse
         current = { ...current, ...body, has_unpublished_changes: true }
       }
       return current
@@ -107,7 +108,7 @@ describe("taslağı kaydetme (TPD)", () => {
     await user.clear(prompt)
     await user.type(prompt, "Yeni talimat.")
     expect(screen.getByRole("button", { name: "Yayınla" })).toBeDisabled()
-    await user.click(screen.getByRole("button", { name: "Taslağı şimdi kaydet" }))
+    await user.click(screen.getByRole("button", { name: "Taslağı kaydet" }))
     await waitFor(() => expect(screen.getByRole("button", { name: "Yayınla" })).toBeEnabled())
     expect(screen.getByText("Taslak kayıtlı.")).toBeInTheDocument()
     expect(saved).toHaveBeenCalledTimes(1)
@@ -123,5 +124,36 @@ describe("taslağı kaydetme (TPD)", () => {
     expect(screen.getByText("Kaydedilmemiş değişiklik var.")).toBeInTheDocument()
     await user.type(prompt, "{Backspace}")
     expect(screen.getByText("Taslak kayıtlı.")).toBeInTheDocument()
+  })
+
+  it("alana bağlı olmayan sunucu hatası şeritte görünür; form kirli kalır", async () => {
+    const { prompt, saved } = await open(apiError(409, "conflict"))
+    const user = userEvent.setup()
+    await user.type(prompt, "x")
+    const save = screen.getByRole("button", { name: "Taslağı kaydet" })
+    await user.click(save)
+    const alert = await screen.findByRole("alert")
+    expect(alert.parentElement).toContainElement(save)
+    expect(saved).toHaveBeenCalledTimes(1)
+    expect(save).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Yayınla" })).toBeDisabled()
+  })
+
+  it("hatalı alan başka adımdaysa kaydet o adıma götürür", async () => {
+    const { prompt, saved } = await open()
+    const user = userEvent.setup()
+    await user.clear(prompt)
+    await user.click(screen.getByRole("button", { name: /Yetenekler/ }))
+    await screen.findByRole("heading", { name: "Yetenekler" })
+    await user.click(screen.getByRole("button", { name: "Taslağı kaydet" }))
+    expect(await screen.findByRole("textbox", { name: /Talimat/ })).toHaveAttribute("aria-invalid", "true")
+    expect(saved).not.toHaveBeenCalled()
+  })
+
+  it("son adımda da tek kaydet düğmesi var", async () => {
+    await open()
+    await userEvent.click(screen.getByRole("button", { name: /Dene ve yayınla/ }))
+    await screen.findByRole("heading", { name: "Dene ve yayınla" })
+    expect(screen.getAllByRole("button", { name: "Taslağı kaydet" })).toHaveLength(1)
   })
 })

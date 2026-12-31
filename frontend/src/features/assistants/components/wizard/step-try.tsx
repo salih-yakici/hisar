@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { FlaskConicalIcon, MessageSquareIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { cn } from "cn"
 import { AssistantArt } from "@/components/shared/assistant-art"
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { EmbedPreview } from "../embed-preview"
@@ -207,7 +208,10 @@ export function Summary({
   return (
     <aside
       aria-label={t("Özet")}
-      className="flex h-fit flex-col overflow-hidden rounded-xl border bg-card shadow-xs lg:sticky lg:top-20"
+      className={cn(
+        "flex h-fit flex-col overflow-hidden rounded-xl border bg-card shadow-xs lg:sticky",
+        assistant ? "lg:top-44" : "lg:top-20" // düzenlemede yapışık şeridin altında
+      )}
     >
       <div className="relative h-20">
         <AssistantArt seed={assistant?.id ?? (values.name || "new-assistant")} />

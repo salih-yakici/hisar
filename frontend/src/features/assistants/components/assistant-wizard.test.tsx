@@ -39,6 +39,9 @@ describe("sihirbaz › Değerlendir adımı (SAS)", () => {
     await user.click(screen.getByRole("button", { name: /İleri/ }))
     expect(await screen.findByRole("heading", { name: "Dene ve yayınla" })).toBeInTheDocument()
     expect(router.state.location.search).toMatchObject({ step: "try" })
+    // Yeni asistanda kaydetme altta kalır, şerit yok (TPD)
+    expect(screen.getByRole("button", { name: "Taslak olarak oluştur" })).toBeEnabled()
+    expect(screen.queryByRole("button", { name: "Taslağı kaydet" })).toBeNull()
   })
 })
 
