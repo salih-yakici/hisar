@@ -71,6 +71,10 @@ export const OUTCOME_FIELD_NEW: OutcomeFieldValues = {
   currency: "TRY",
 }
 
+/** Boş örnekleme ayarları (MAY): bilinen her ad `null`. Girdiler boş kutuyu `null` yazar; başlangıçta ad hiç yoksa
+ * form dokunulmadan kirli sayılır ve kaydedilince temizlenmez (TPD). */
+const SAMPLING_EMPTY: WizardValues["sampling"] = Object.fromEntries(samplingNameValues.map((n) => [n, null]))
+
 /** Boş asistan (şablonsuz): araçsız, genel bir talimatla başlar; hepsi sonraki adımlarda değişir. */
 export const BLANK: Partial<WizardValues> = {
   template_slug: "",
@@ -82,7 +86,7 @@ export const BLANK: Partial<WizardValues> = {
   max_tool_calls: 8,
   context_keep_pct: null,
   output_format: "markdown",
-  sampling: {},
+  sampling: SAMPLING_EMPTY,
   system_prompt:
     "Sen kurumun asistanısın. Sorulara kısa, doğru ve Türkçe cevap ver. Bilmediğin ya da araçlardan gelmeyen bilgiyi uydurma.",
 }
@@ -226,7 +230,7 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     workflow: storedWorkflow(d),
     voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
     outcome: outcomeValues(d.outcome),
-    sampling: {}, // şablon gelişmiş ayar taşımaz (MAY)
+    sampling: SAMPLING_EMPTY, // şablon gelişmiş ayar taşımaz (MAY)
     system_prompt: d.system_prompt,
   }
 }
@@ -265,7 +269,7 @@ export function newAssistantValues(template?: Template): WizardValues {
     max_tool_calls: 8,
     context_keep_pct: null,
     output_format: "markdown",
-    sampling: {}, // yeni asistanda gelişmiş ayar yok: model kendi önerisiyle (MAY)
+    sampling: SAMPLING_EMPTY, // yeni asistanda gelişmiş ayar yok: model kendi önerisiyle (MAY)
     reasoning_effort: "", // model listesi gelince modelin önerisi (`useReasoningSync`, RE K1); şablon taşımaz
     system_prompt: "",
     guard_profile: "", // kurum varsayılanı (KS)
@@ -309,7 +313,7 @@ export function fromAssistant(a: Assistant): WizardValues {
     max_tool_calls: d.max_tool_calls ?? 8,
     context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
-    sampling: d.sampling ?? {},
+    sampling: { ...SAMPLING_EMPTY, ...d.sampling },
     reasoning_effort: d.reasoning_effort ?? "", // boş = gönderilmez; kayıtlı asistan değişmez (RE K1)
     system_prompt: d.system_prompt,
     guard_profile: d.guard_profile ?? "",

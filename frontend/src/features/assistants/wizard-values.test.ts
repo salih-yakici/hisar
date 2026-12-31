@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form"
 import { describe, expect, it } from "vitest"
 
 import { ApiError } from "@/lib/api-error"
+import { samplingNameValues } from "@/lib/api-types.gen"
 import { applyServerError } from "@/lib/form-errors"
 import type { WizardValues } from "./schemas"
 import type { Template } from "./types"
@@ -135,10 +136,14 @@ describe("sihirbaz değerleri › gelişmiş ayarlar (MAY)", () => {
   const topK = { name: "top_k" as const, integer: true, low: 1, high: 100, default: 20 }
   const topP = { name: "top_p" as const, integer: false, low: 0.05, high: 1, default: 0.8, step: 0.05 }
 
+  // Boş alan `null`: formdaki boş kutuyla aynı değer (TPD)
+  const empty = Object.fromEntries(samplingNameValues.map((n) => [n, null]))
+
   it("şablon gelişmiş ayar taşımaz; asistanın değeri forma gelir", () => {
-    expect(fromTemplate(template({ sampling: { top_k: 5 } })).sampling).toEqual({})
-    expect(assistant({ sampling: { top_k: 40 } }).sampling).toEqual({ top_k: 40 })
-    expect(assistant({}).sampling).toEqual({})
+    expect(fromTemplate(template({ sampling: { top_k: 5 } })).sampling).toEqual(empty)
+    expect(assistant({ sampling: { top_k: 40 } }).sampling).toEqual({ ...empty, top_k: 40 })
+    expect(assistant({}).sampling).toEqual(empty)
+    expect(newAssistantValues().sampling).toEqual(empty)
   })
 
   it("boş alan gitmez; hiç değer yoksa tanımda sampling yok (K2)", () => {
