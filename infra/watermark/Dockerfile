@@ -22,7 +22,7 @@ FROM python:3.12.15-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df27
 # Debian güvenlik düzeltmeleri iki hafta önceki anlık görüntüden (§7.14, GGI; apt-get(8) -S). Valid-Until yalnızca bu
 # iki komutta atlanır: sabit tarihli anlık görüntüde tazelik denetiminin amacı yok, imza ve hash doğrulaması sürer
 # (apt.conf(5), snapshot.debian.org); imajın apt yapılandırmasına yazılmaz.
-ARG APT_SNAPSHOT=20261209T000000Z
+ARG APT_SNAPSHOT=20261216T000000Z
 RUN apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false update \
  && apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false -y upgrade \
  && rm -rf /var/lib/apt/lists/*
