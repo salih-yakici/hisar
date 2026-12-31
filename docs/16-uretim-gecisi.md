@@ -137,7 +137,7 @@ süre derleme hariç durdurma + yedek + göç + açılış. Boşaltma süresi do
 uzun webhook yeniden denemesi) hiçbir uygulama servisi değişmeden durulur, kalan işler listelenir; pencere dışında
 yeniden dene. Ortak durum kaydı `infra/.drain-state.json`: güncellemenin başında varsa önceki güncelleme yarım
 kalmıştır, betik hiçbir şey değiştirmeden durur (geri yükleme: docs/08 › Geri alma; ya da bilerek
-`update.sh --resume-drain-state`); `--clean` siler. Ayrıntı: docs/08 › Bakım penceresi ve kuyruk boşaltma.
+`--resume-drain-state`, docs/08 › Yarım kalan güncelleme); `--clean` siler. Ayrıntı: docs/08 › Bakım penceresi ve kuyruk boşaltma.
 
 **Kasa yapılandırması değişince (`infra/openbao/`):** kasa kurulumu kök belirteci ister; sunucuda kök iptal edilmiş ve
 kurulum dosyası çevrimdışındadır (SG F1). `update.sh` bunu **kod çekilmeden** görür (`host/vault.sh`

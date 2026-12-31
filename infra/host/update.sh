@@ -67,6 +67,10 @@ if [[ -z "${GUNCELLE_PREV:-}" ]]; then
 fi
 PREV=$GUNCELLE_PREV
 STAMP=$GUNCELLE_STAMP
+# Kod çekildikten sonra yarım kalan güncelleme bu komutla sürer: plan yine PREV'e göre çıkar. Yalın ikinci koşuda
+# PREV = HEAD olur; pencere açılmaz, uygulama eski imajla kalır (DIS)
+RERUN="GUNCELLE_PREV=$PREV GUNCELLE_STAMP=$STAMP bash ~/hisar/infra/host/update.sh${*:+ $*}"
+trap update_stopped EXIT
 
 adim ".env: yeni sırlar ve ayarlar"
 python3 env_secrets.py sync
@@ -116,7 +120,7 @@ should_run() { [[ $FULL == 1 || $1 == 1 ]]; }
 window_plan
 # Güvenlik ağı (host/vault.sh): 1. aşama kod çekilmeden durur; iki aşama arasında kök dosyası kaybolduysa burada,
 # kod çekilmiştir — yeniden koşu komutu PREV'i taşır
-require_root_for_vault "GUNCELLE_PREV=$PREV GUNCELLE_STAMP=$STAMP bash ~/hisar/infra/host/update.sh${*:+ $*}"
+require_root_for_vault "$RERUN"
 if [[ $FULL == 1 ]]; then
   echo "  Tam güncelleme: bütün servisler yeniden kurulur."
 elif [[ "$PREV" == "$(git -C .. rev-parse --short HEAD)" ]]; then
@@ -181,6 +185,7 @@ bekle_keycloak
 if [[ $PLAN_MAINTENANCE == 1 ]]; then
   # Ön derleme → [kuyruk boşaltma] → durdurma → yedek → göç → kasa → make up-app → [zamanlamalar] (host/window.sh)
   maintenance_window
+  trap update_stopped EXIT                            # pencere kendi tuzaklarını kaldırarak çıkar
 else
   adim "Veritabanı göçleri"
   [[ $CLEAN == 1 ]] || make db-service-roles

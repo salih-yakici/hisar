@@ -863,7 +863,7 @@ Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yük
   `make jobs-drain timeout=<sn>`). Süre dolarsa kalan işler girdisiz listelenir (iş akışı, kuyruk, durum, kimlik öneki;
   `DELAYED` işte başlama zamanı), zamanlamalar sürdürülür, Traefik açılır, betik **hiçbir uygulama servisi
   değişmeden** 1 ile durur. Gece penceresini bekleyen toplu ses işi ya da dayanıklı uykudaki webhook yeniden denemesi
-  boşaltmayı uzatır: operatör pencere dışında yeniden dener (`update.sh --resume-drain-state`). Boşaltma sırasında
+  boşaltmayı uzatır: operatör pencere dışında yeniden dener (yazılan komut, › Yarım kalan güncelleme). Boşaltma sırasında
   biten işlerin sonuçları pencere içindeki yedektedir.
 - **CAK güncellemesi** pencere ya da boşaltma istemez (iş akışı ve kuyruk adları aynı, göç yok; olay iş akışının eski
   kayıtlı çıktısı yeni kodda okunur). `limits.toml` anahtarları değiştiği için bütün uygulama servisleri birlikte
@@ -884,7 +884,7 @@ Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yük
   zamanlamaların sürdürülmesi ve doğrulamadan sonra silinir; (c) güncellemenin başında kayıt varsa önceki güncelleme
   yarım kalmıştır: betik hiçbir şey değiştirmeden durur, kayıttaki imaj kimliğini ve duraklatılmış zamanlamaları
   gösterir; operatör ya önce geri yüklemeyi tamamlar (aşağıda › Geri alma) ve kaydı siler ya da
-  `update.sh --resume-drain-state` ile aynı kaydı bilerek kullanır; (d) `update.sh --clean` kaydı siler.
+  yazılan komut ve `--resume-drain-state` ile aynı kaydı bilerek kullanır (› Yarım kalan güncelleme); (d) `update.sh --clean` kaydı siler.
 
 ## Sürekli tümleştirme (CI)
 
@@ -1164,6 +1164,19 @@ make up && make test-live && make gpu-check
 Yeni sunucuda: aynı `.env` ile `make init && make up` (roller init betikleriyle oluşur), sonra yukarıdaki
 döngü. Roller farklı parolayla oluşturulduysa önce `psql < backups/$Z/postgres/globals.sql`.
 
+### Yarım kalan güncelleme
+
+Kod çekildikten sonra duran güncelleme sonunda bir sürdürme komutu yazar (`GUNCELLE_PREV=… GUNCELLE_STAMP=… bash
+~/hisar/infra/host/update.sh …`). Neden giderilir (ör. `kc-provisioner` düştüyse kasa ya da Keycloak) ve **o komut**
+koşulur: plan yine eski commit'e göre çıkar, bakım penceresi ve uygulama derlemesi atlanmaz. Bayraksız yeni koşu
+"yeni commit yok" sayar: pencere açılmaz, uygulama eski `hisar-backend:local` imajıyla kalır. Durum kaydı kaldıysa
+komuta `--resume-drain-state` eklenir. Günlük üzerine yazılmasın diye `| tee -a ~/hisar-guncelle.log` kullan (GERİ DÖNÜŞ
+yedeğinin adı ilk koşunun çıktısındadır).
+
+Komut kaybolduysa: `update.sh --full --maintenance`. Bu yol kasa ve boşaltma işaretini yeniden okumaz; kasa
+yapılandırması değiştiyse önce kökle `make bao-bootstrap` ve `make bao-import`, zamanlamalar duraklatıldıysa ayrıca
+`--drain --resume-drain-state`.
+
 ## Geri alma
 
 Her dağıtım önceki imaj etiketiyle geri alınabilir olmalı. Göç geri alınamıyorsa
@@ -1180,7 +1193,7 @@ yaratma, `sandbox-image` içindeki `docker save`) yeni kodu boşaltmasız devrey
   sürdürür, Traefik ve zamanlamalara dokunulmaz, durum kaydı silinir.
 - **Durdurmadan önce, boşaltma yolunda** (`drain_restore`; süre dolması, komut hatası, Ctrl-C dahil): etiket geri,
   zamanlamalar `make jobs-resume` ile sürdürülür, `dc start traefik` ile dış giriş açılır; hiçbir uygulama servisi
-  değişmemiştir. Durum kaydı korunur; yeniden deneme `update.sh --resume-drain-state`.
+  değişmemiştir. Durum kaydı korunur; yeniden deneme yazılan komutla (› Yarım kalan güncelleme).
 - **Durdurmadan itibaren** (`maintenance_restore`; yedek, göç, kasa, `make up-app`): etiket geri, uygulama profilindeki
   servisler adlarıyla (`stop_app_services`) **kapalı tutulur** (`up-app`'in açtığı yeni konteynerler de durur; çekirdek
   açık kalır: göç geri alma ve geri yükleme Postgres ister); Traefik ve zamanlamalar
@@ -1206,9 +1219,10 @@ uygulanır (eşitleme Keycloak'ı kaynak sayar, eski rolü `users` tablosuna ger
 ```bash
 cd ~/hisar/infra && umask 077
 Z=20270102-101500                                         # "GERİ DÖNÜŞ yedeği"nin adı
+date +%Z                                                  # UTC olmalı: ad sunucu saatiyle, 1. sorgu UTC ile okur
 PREV=abc1234                                              # Başlangıç'taki "önceki commit"
 dc() { docker compose --env-file .env -f compose.yml "$@"; }
-sql() { dc exec -T postgres psql -U hisar -d "$1" -tA -F' ' -c "$2"; }
+sql() { dc exec -T -e PGTZ=UTC postgres psql -U hisar -d "$1" -tA -F' ' -c "$2"; }
 make down-app                                             # giriş kapanır
 dc stop keycloak
 
@@ -1244,6 +1258,13 @@ dc exec keycloak bash
 
 5) Listedeki kalan `role.*`, `group.*`, `sso.*` satırları (rol içeriği, grup rolleri, kapatılan SSO) aynı yolla yeniden
 uygulanır. Yedekten sonra davet edilenlerin Keycloak hesabı yoktur: portaldan çıkarılıp yeniden davet edilirler.
+`audit_log`'da **görünmeyen** değişiklikler de geri döner, elle yeniden uygulanır: arada kapatılan ya da silinen operatör
+(`hisar-ops` realm'i) yeniden kapatılır; değişen parola ve TOTP eski hâline döner. Şüphe üzerine değiştirilmişlerse eski
+kimlik bilgisi giriş açılmadan **silinir** (zorunlu eylem yetmez: eski parolayla girilip yenisi belirlenebilir), kişi
+yenisini belirler; ötekilere eski parolalarının geçerli olduğu bildirilir. 4. adımdaki `kcadm` ile: operatörler `$K get
+users $C -r hisar-ops --fields id,username,enabled`, kapatma `$K update users/<id> $C -r hisar-ops -s enabled=false`,
+kimlik bilgileri `$K get users/<id>/credentials $C -r <realm>`, silme `$K delete users/<id>/credentials/<kimlik> $C -r
+<realm>`.
 6) `hisar` veritabanı: güncelleme göç taşıyorsa yukarıdaki pencere maddesindeki yolla geri alınır; 1. adımın listeleri
 bundan önce alınmış olmalıdır.
 7) `make up-app-nobuild` (giriş açılır; etiket yeni imajdaysa önce `docker tag hisar-backend:previous

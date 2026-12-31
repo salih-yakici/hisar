@@ -451,6 +451,27 @@ def test_keycloak_step_failure_stops_the_update(tmp_path, failing, never):
     assert rc != 0 and calls[-1] == failing and never not in calls, out
 
 
+def test_stopped_update_prints_the_command_that_keeps_the_plan(tmp_path):
+    """DIS: yalın ikinci koşuda PREV = HEAD olur, pencere açılmaz ve uygulama eski imajla kalır; komut PREV'i taşır."""
+    text = (HOST / "update.sh").read_text(encoding="utf-8")
+    head = text[text.index("\nRERUN="):text.index("\nadim \".env: yeni")]
+    keycloak = text[text.index("\nbekle_keycloak\n"):text.index("\nadim \"Uygulama, izleme")]
+    body = ("PREV=abc1234; STAMP=20270102-1015; set -- --full\nbekle_keycloak() { :; }\n"
+            f"CLEAN=0; PLAN_MAINTENANCE=1; PLAN_VAULT=0; PLAN_DRAIN=${{DRAIN:-0}}\n{head}\n{keycloak}\n")
+    command = "GUNCELLE_PREV=abc1234 GUNCELLE_STAMP=20270102-1015 bash ~/hisar/infra/host/update.sh --full"
+    for i, (failing, env, resume) in enumerate([("make kc-provisioner", {}, False), ("make sandbox-image", {}, False),
+                                                ("make sandbox-image", {"DRAIN": "1"}, True),
+                                                ("make kc-sync-realms", {}, True)]):
+        (tmp_path / str(i)).mkdir()
+        rc, calls, out = _window(tmp_path / str(i), body, FAIL_ON=failing, **env)
+        assert rc != 0 and failing in calls, out
+        assert [line.strip() for line in out.splitlines() if "GUNCELLE_PREV" in line] == [
+            command + (" --resume-drain-state" if resume else "")], out
+    (tmp_path / "ok").mkdir()
+    rc, _, out = _window(tmp_path / "ok", body)
+    assert rc == 0 and "GUNCELLE_PREV" not in out, out
+
+
 def test_realm_sync_runs_from_the_new_image():
     """Çalışan ops-api eski kod olabilir, pencerede hiç yoktur: tek seferlik konteyner (OPS_RUN)."""
     make = (INFRA_DIR / "Makefile").read_text(encoding="utf-8")
@@ -610,9 +631,10 @@ def test_vault_setup_imports_after_bootstrap_before_up_app(tmp_path, window):
 
 def test_second_stage_guard_keeps_prev(tmp_path):
     """update.sh'teki 2. aşama satırı olduğu gibi koşar: kod çekilmiştir, yeniden koşu komutu PREV'i taşır."""
-    line = next(line.strip() for line in (HOST / "update.sh").read_text(encoding="utf-8").splitlines()
-                if line.strip().startswith("require_root_for_vault "))
-    body = f"set -- --drain; PREV=abc1234; STAMP=20261126-0900; PLAN_VAULT=1\n{line}\n"
+    lines = [line.strip() for line in (HOST / "update.sh").read_text(encoding="utf-8").splitlines()]
+    code = "\n".join(next(line for line in lines if line.startswith(start))
+                     for start in ("RERUN=", "require_root_for_vault "))
+    body = f"set -- --drain; PREV=abc1234; STAMP=20261126-0900; PLAN_VAULT=1\n{code}\n"
     rc, calls, out = _window(tmp_path, body, ROOT="0")
     assert rc != 0 and calls == [], out
     assert "3) GUNCELLE_PREV=abc1234 GUNCELLE_STAMP=20261126-0900 bash ~/hisar/infra/host/update.sh --drain" in out

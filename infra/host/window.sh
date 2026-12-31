@@ -17,6 +17,18 @@ BACKEND_PREVIOUS=hisar-backend:previous
 
 drain_state() { python3 "$WINDOW_DIR/drain_state.py" --file "$DRAIN_STATE" "$@"; }
 
+rerun_hint() {  # [ek bayrak]: yarım kalan güncellemeyi aynı planla sürdüren komut (RERUN: update.sh)
+  [[ -n "${RERUN:-}" ]] || return 0
+  echo "  Nedeni giderip AYNI planla sürdür (bayraksız yeni koşu uygulamayı eski imajla bırakır):"
+  echo "    $RERUN${1:+ $1}"
+}
+
+update_stopped() {  # pencere dışında duran güncelleme; update.sh'in EXIT tuzağı (pencerenin kendi dalları aşağıda)
+  local rc=$?
+  [[ $rc == 0 ]] || rerun_hint
+  exit "$rc"
+}
+
 stop_app_services() {  # yalnızca app profilli servisler; çekirdek (postgres, redis, openbao, keycloak …) açık kalır
   # Açık denetim: `||` bağlamında ve maintenance_restore'un `set +e`'si altında errexit yok; her hata noktası `|| return 1`
   local out names
@@ -49,7 +61,8 @@ drain_state_guard() {  # güncellemenin başında: önceki güncelleme yarım ka
   echo "  Önceki bir güncelleme yarım kalmış: $DRAIN_STATE. Hiçbir şey değişmedi."
   drain_state show | sed 's/^/    /'
   echo "  Ya önce geri yüklemeyi tamamla (docs/08 › Geri alma) ve kaydı sil,"
-  echo "  ya da aynı kaydı bilerek kullan: bash ~/hisar/infra/host/update.sh --resume-drain-state"
+  echo "  ya da aynı kaydı bilerek kullan: yarım kalan koşunun sonunda yazılan komut (GUNCELLE_PREV=… ile başlar)"
+  echo "  ve --resume-drain-state (docs/08 › Yarım kalan güncelleme)"
   exit 1
 }
 
@@ -84,6 +97,7 @@ tag_restore() {  # 1.–3. madde arası, boşaltmasız: yalnızca etiket; hiçbi
   echo "  HATA (çıkış $rc): bakım penceresi açılmadan durdu; servisler eski kodla çalışıyor."
   tag_back
   drain_state delete
+  rerun_hint
   exit $((rc == 0 ? 1 : rc))
 }
 
@@ -96,7 +110,7 @@ drain_restore() {  # boşaltma yolunda durdurmadan önce: etiket, zamanlamalar, 
   resume_schedules || echo "  UYARI: zamanlamalar sürdürülemedi; adlar kayıtta (python3 host/drain_state.py --file $DRAIN_STATE schedules | make jobs-resume)"
   dc start traefik
   echo "  Hiçbir uygulama servisi değişmedi; dış giriş açıldı. Durum kaydı korunuyor: $DRAIN_STATE"
-  echo "  Pencere dışında yeniden dene: bash ~/hisar/infra/host/update.sh --resume-drain-state"
+  rerun_hint --resume-drain-state
   exit $((rc == 0 ? 1 : rc))
 }
 
@@ -116,6 +130,7 @@ maintenance_restore() {  # durdurmadan itibaren: etiket geri, servisler KAPALI k
   echo "  Uygulama servisleri kapalı tutuluyor; dış giriş ve zamanlamalar açılmadı (yarım göçlü veritabanında iş"
   echo "  yürümesin). Geri alma: docs/08 › Geri alma. Durum kaydı korunuyor: $DRAIN_STATE"
   echo "  Keycloak'ı eski sürüme döndürmek: pencere içindeki yedekle DEĞİL, ${FIRST_BACKUP:-baştaki Yedek adımının yedeği} ile (docs/08 › Keycloak'ı geri alma)"
+  rerun_hint --resume-drain-state
   exit $((rc == 0 ? 1 : rc))
 }
 
