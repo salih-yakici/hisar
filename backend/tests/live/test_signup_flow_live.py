@@ -29,11 +29,11 @@ async def _callback(client: httpx.AsyncClient, result) -> None:
 
 
 async def _register(client: httpx.AsyncClient, browser: Browser, email: str, password: str) -> None:
-    """Kayıt formu → doğrulama e-postası → bağlantı → parola (Keycloak 26.7: e-posta kanıtlandıktan sonra) → portal
-    oturumu."""
+    """Kayıt formu → doğrulama e-postası → bağlantı → parola (Keycloak 26.7'den beri e-posta kanıtlandıktan sonra) →
+    portal oturumu."""
     authorize = (await client.get("/auth/register")).headers["location"]
     page = await browser.open(authorize)
-    assert 'id="password"' not in page.text, "kayıt formunda parola alanı olmamalı (26.7 akışı)"
+    assert 'id="password"' not in page.text, "kayıt formunda parola alanı olmamalı (26.7'den beri)"
     page = await browser.submit(page, "kc-register-form", {"email": email, "firstName": "Canlı", "lastName": "Kayıt"})
     assert not isinstance(page, dict) and "kc-register-form" not in page.text, "kayıt formu reddedildi"
 
