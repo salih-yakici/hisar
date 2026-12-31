@@ -623,7 +623,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
 | | Belge üretimi (sunum) | python-pptx (MIT; yerel grafik verisi geçişli XlsxWriter ile) yalnızca `docgen-service`'te, sandbox imajında değil; yazı boyutu ölçümü modüldeki serbest lisanslı yazı tipi dosyalarıyla (Carlito, Liberation Sans, DejaVu Sans; SHA-256 kayıtlı) | yürürlükte (SM, ADR-108) | docgen `PresentationRenderer` sözleşmesi; başka üretici adaptörle |
-| | Sandbox PDF yazı tipi | Liberation Sans, Serif ve Mono 2.1.5 (SIL OFL 1.1; Debian `fonts-liberation`, sabit anlık görüntüden), yalnızca sandbox imajında; reportlab'ın Helvetica, Times ve Courier adları `reportlab_mods.py` ile bunlara bağlanır | yürürlükte (TPD, ADR-042 eki) | `reportlab_mods.py` eşlemesi |
+| | Sandbox PDF yazı tipi | Arimo, Tinos ve Cousine (SIL OFL 1.1; Debian `fonts-croscore` 20201225, sabit anlık görüntüden), yalnızca sandbox imajında; reportlab'ın Helvetica, Times ve Courier adları `reportlab_mods.py` ile bunlara bağlanır | yürürlükte (TPD, ADR-042 eki) | `reportlab_mods.py` eşlemesi |
 | | JWT, YAML | pyjwt, PyYAML | yürürlükte | — |
 | | Kasa istemcisi | hvac (Apache-2.0; Vault / OpenBao HTTP API'si; eşzamanlı, açılışta ve arka plan yenilemesinde iş parçacığında) | yürürlükte (SG F1, ADR-091) | `Secrets` / `Crypto` adaptörü |
 | | DNS sorgusu (SSO alan adı kanıtı) | dnspython (ISC, 2.9.2) | yürürlükte (M6, ADR-069) | `TxtResolver` |
