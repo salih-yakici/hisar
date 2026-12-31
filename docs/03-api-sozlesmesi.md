@@ -961,7 +961,9 @@ GET    /skills/{slug}/usage                              (owner/admin) → [{ass
   çakışamaz (`skill_slug_taken`); sonradan değişmez. Yayınlanmış skill'in türü değişmez.
 - `kind = format`: gövde ≤ 1500, ek dosya yok. `task`: gövde ≤ `skill_body_max_chars`; ek metin dosyası ≤
   `skill_files_max`, toplam ≤ `skill_total_max_bytes` (`skill_too_large`); yol düz, `..` yok, en çok iki klasör,
-  yalnızca metin uzantıları. Kurum skill'i sayısı `skills_per_tenant` (`skill_limit_reached`).
+  yalnızca metin uzantıları. Boş (yalnız boşluk dahil) ek dosya kaydedilmez (`validation_error`, ileti dosya yoluyla);
+  kayıtlı eski sürüme geri dönüş bu kurala bağlı değildir. Kurum skill'i sayısı `skills_per_tenant`
+  (`skill_limit_reached`).
 - Asistan tanımında yalnızca **yayınlanmış** kurum skill'i seçilebilir. Asistan yayınlanınca seçili skill'lerin
   içeriği sürüme kopyalanır; skill'in yeni sürümü asistan yeniden yayınlanınca geçer (`publish-check.skill_updates`).
   Skill silinse de yayındaki asistan kendi kopyasıyla çalışır.

@@ -48,7 +48,8 @@ async def test_create_validate_publish_version_restore(client, idp, world):
     r = await client.post("/skills", json=SKILL | {"slug": "jql-writing"}, headers=CSRF)
     assert r.json()["error"]["code"] == "skill_slug_taken"                     # platform adıyla çakışamaz
     for bad in ({"slug": "Büyük Harf"}, {"slug": "x2", "kind": "format"},      # biçimde ek dosya yok
-                {"slug": "x3", "files": {"../a.md": "x"}}, {"slug": "x4", "files": {"a.exe": "x"}}):
+                {"slug": "x3", "files": {"../a.md": "x"}}, {"slug": "x4", "files": {"a.exe": "x"}},
+                {"slug": "x5", "files": {"scripts/a.py": " \n"}}):
         r = await client.post("/skills", json=SKILL | bad, headers=CSRF)
         assert r.json()["error"]["code"] == "validation_error", bad
     s = await _publish(client, "kurum-jql")

@@ -11,6 +11,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from hisar_core.errors import AppError
 from modules.studio.contract import ScanWarning, SkillContent, SkillKind, check_fields, check_files, check_tool_scope
 
 
@@ -30,9 +31,12 @@ def clean_content(title: str, description: str, kind: str, category: str, body: 
     title, description, category, body = norm(title), " ".join(norm(description).split()), norm(category), norm(body)
     check_fields(slug, title, kind, category, description, body, limits.body_max)
     check_tool_scope(tool_scope)
-    return SkillContent(title, description, SkillKind(kind), category, body,
-                        check_files(files or {}, limits.files_max, limits.total_max_bytes, kind),
-                        tuple(dict.fromkeys(tool_scope)))
+    checked = check_files(files or {}, limits.files_max, limits.total_max_bytes, kind)
+    # Yalnız kurum kaydında: `check_files` kurulu pazaryeri paketini de her koşuda okur, orada boş dosya reddedilmez
+    empty = next((path for path, text in checked if not text.strip()), None)
+    if empty is not None:
+        raise AppError("validation_error", 422, f"Dosya boş, içeriğini ekle ya da kaldır: {empty[:80]}")
+    return SkillContent(title, description, SkillKind(kind), category, body, checked, tuple(dict.fromkeys(tool_scope)))
 
 
 _RULES: tuple[tuple[str, re.Pattern[str]], ...] = (

@@ -8,6 +8,8 @@ Kullanıcı tarafı — portal (Skill'ler ekranı, asistan formu) ve dört göz 
   `skill_slug_taken` (409); yayınlanmış skill'in türü değişmez (422);
 - yayın yeni ve değişmez sürüm; taslak yayınla aynıysa `nothing_to_publish` (409); sürümler yeni önce, olmayan
   sürüm `not_found` (404); geri dönüş eski içeriği yeni sürüm olarak yayınlar ve taslağı eşitler;
+- boş (yalnız boşluk dahil) ek dosya oluşturma ve güncellemede kaydedilmez (422, dosya adıyla); kuraldan önce
+  yayınlanmış boş dosyalı sürüme geri dönülür (TPD);
 - tarama istem enjeksiyonu işaretlerini uyarı olarak verir (engel değil);
 - kullanım: taslağında seçen ya da yayındaki sürümünde kopyası olan asistanlar, ada göre;
 - başka kurumun skill'i `skill_not_found` (404); okuma `studio.skills.view`, yazma `studio.skills.manage` (403).
@@ -20,7 +22,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
-from modules.studio.contract import Definition, Skill, SkillDraft, TenantSkills
+from modules.studio.contract import Definition, Skill, SkillContent, SkillDraft, SkillKind, TenantSkills
 from modules.studio.services.skills import SkillsService
 from tests.contracts.studio.support import made
 
@@ -86,6 +88,33 @@ async def test_tenant_skill_lifecycle(scope):
     with pytest.raises(AppError) as e:
         await svc.delete(owner, slug)
     assert _code(e) == ("skill_not_found", 404)
+
+
+@pytest.mark.parametrize("empty", ["", " \r\n\t "])
+async def test_empty_file_is_not_saved_but_old_version_restores(scope, empty):
+    svc: TenantSkills = SkillsService(scope.scope, PLATFORM)
+    owner = scope.actor()
+    slug = f"rapor-{uuid4().hex[:8]}"
+    bad = replace(DRAFT, files={**DRAFT.files, "scripts/teklif.py": empty})
+    message = "Dosya boş, içeriğini ekle ya da kaldır: scripts/teklif.py"
+    with pytest.raises(AppError) as e:
+        await svc.create(owner, slug, bad)
+    assert (_code(e), e.value.message) == (("validation_error", 422), message)
+    old = SkillContent(DRAFT.title, DRAFT.description, SkillKind.TASK, DRAFT.category, DRAFT.body,
+                       (("scripts/teklif.py", empty),))
+    async with scope.scope(scope.acme) as uow:                             # kuraldan önce kaydedilmiş skill
+        await uow.skills.create(slug, old, owner.subject)
+        await uow.skills.add_version(slug, old, "eski", 0, owner.subject)
+    try:
+        with pytest.raises(AppError) as e:
+            await svc.update(owner, slug, bad)
+        assert (_code(e), e.value.message) == (("validation_error", 422), message)
+        assert (await svc.update(owner, slug, DRAFT)).content.files == tuple(DRAFT.files.items())
+        await svc.publish(owner, slug, "dolu")
+        restored = await svc.restore(owner, slug, 1, None)
+        assert (restored.published_version, restored.content.files) == (3, old.files)
+    finally:
+        await svc.delete(owner, slug)
 
 
 async def test_tenant_skill_isolation_permissions_and_usage(scope):

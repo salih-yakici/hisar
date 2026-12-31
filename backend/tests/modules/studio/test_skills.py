@@ -85,6 +85,11 @@ def test_files_must_be_text_with_safe_paths_and_limits():
     assert e.value.code == "skill_too_large"
 
 
+def test_installed_package_with_empty_file_still_opens():
+    """Boş dosya kuralı yalnız kurum kaydında (`clean_content`): kurulu pazaryeri paketi her koşuda buradan okunur."""
+    assert skill_from_md("jql-writing", MD, {"scripts/a.py": ""}).files == (("scripts/a.py", ""),)
+
+
 def test_parse_requires_mapping():
     with pytest.raises(ValueError):
         split_front_matter("---\n- liste\n---\ngövde", "SKILL.md")
