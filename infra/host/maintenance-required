@@ -1,1 +1,1 @@
-PPY göç 0131: conversations_project anahtarı değişir; göçten sonra çalışan eski portal proje silerse sahibin sohbetleri silinmez, projesiz kalır. Eski kod göçten önce durur.
+DIS-1 Keycloak 26.8.3: yönetim çağrısı kc-admin-api kapsamı ister; eski kod kapsamsız belirteçle 401 alır. Kurum realm'leri yeni kodla, giriş açılmadan eşitlenir.

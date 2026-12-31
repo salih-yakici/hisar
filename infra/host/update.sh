@@ -7,7 +7,7 @@
 # penceresini zorla), --resume-drain-state (yarım kalan güncellemenin durum kaydını bilerek kullan).
 # Etkilenen kip (host/affected.py): değişen dosyalara göre uygulama / portal / izleme / Langfuse / model ve kısıt
 # senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak, koruma
-# ve kurum realm senkronu, LiteLLM ayarı (litellm-settings: elle anahtar değeri kapalı), kasa kurulumu (kök belirteci varsa; kasa değiştiyse servis sırları da, up-app'ten önce),
+# ve kurum realm senkronu (önce kc-provisioner; pencerede eşitleme giriş açılmadan, ikisinin hatası durdurur), LiteLLM ayarı (litellm-settings: elle anahtar değeri kapalı), kasa kurulumu (kök belirteci varsa; kasa değiştiyse servis sırları da, up-app'ten önce),
 # şifreli kayıt denetimi, güvenlik duvarı, denetimler. Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
 # Kasa kimliği dosyaları kasa kurulumundan sonra denetlenir (host/vault.sh env_check; up-app'in check-env'i).
 # Kasa yapılandırması (infra/openbao) değiştiyse ve kök belirteci yoksa KOD ÇEKİLMEDEN durur (host/vault.sh).
@@ -50,6 +50,8 @@ if [[ -z "${GUNCELLE_PREV:-}" ]]; then
   echo "  .env yedeği   : $INFRA/.env.yedek-$STAMP"
   echo "  GERİ DÖNÜŞ    : git -C $INFRA/.. checkout $PREV && cp $INFRA/.env.yedek-$STAMP $INFRA/.env"
   echo "                  && make up && make up-app && make up-mon && make up-obs   (veri: docs/08 › Yedekleme)"
+  echo "                  Keycloak sürümü değiştiyse make up'tan ÖNCE keycloak veritabanı aşağıdaki Yedek adımının"
+  echo "                  yedeğinden döner (yalnız imaj yetmez): docs/08 › Keycloak'ı geri alma"
 
   adim "Son sürüm"
   if [[ -n "$(git -C .. status --porcelain --untracked-files=no)" ]]; then
@@ -131,8 +133,12 @@ if [[ $PLAN_MAINTENANCE == 1 ]]; then
 fi
 
 adim "Yedek"
+# Yedeğin adı ve o anki Keycloak sürümü: bu adım çekirdekten önce koşar; pencere içindeki yedek göçmüş Keycloak
+# verisini taşır, Keycloak'ı geri almaya yaramaz (yarım kalan güncellemenin ikinci koşusundaki de öyle)
+KC_BEFORE=$(dc ps keycloak --format '{{.Image}}' 2>/dev/null || true); KC_BEFORE=${KC_BEFORE%@*}
 if dc ps postgres --format '{{.Status}}' 2>/dev/null | grep -q healthy && make backup; then
-  :
+  FIRST_BACKUP=$(ls -1d backups/20* | sort | tail -1)
+  echo "  GERİ DÖNÜŞ yedeği: $INFRA/$FIRST_BACKUP (Keycloak: ${KC_BEFORE:-çalışmıyordu})"
 elif [[ $CLEAN == 1 ]]; then
   # Temiz kurulumda veri zaten silinecek (deneme verisi); yedek en iyi çaba — yine de açık onay
   echo "  Yedek alınamadı (yukarıdaki hata). Temiz kurulumda bütün veri silinecek."
@@ -169,6 +175,8 @@ if ! git -C .. diff --quiet "$PREV" HEAD -- infra/keycloak/themes; then
   dc restart keycloak
 fi
 bekle_keycloak
+# Yeni Keycloak'ın istediği yetki eşitlemeden önce. Temiz kurulumda kasadaki imza anahtarı henüz yok: vault_setup sonrası
+[[ $CLEAN == 1 ]] || make kc-provisioner
 
 if [[ $PLAN_MAINTENANCE == 1 ]]; then
   # Ön derleme → [kuyruk boşaltma] → durdurma → yedek → göç → kasa → make up-app → [zamanlamalar] (host/window.sh)
@@ -178,6 +186,7 @@ else
   [[ $CLEAN == 1 ]] || make db-service-roles
   make migrate
   vault_setup                                         # bao-bootstrap → (kasa değiştiyse) bao-import; up-app'ten önce
+  if [[ $CLEAN == 1 ]]; then make kc-provisioner; fi
 fi
 
 adim "Uygulama, izleme, Langfuse"
@@ -196,7 +205,11 @@ if should_run "$PLAN_LANGFUSE"; then make up-obs; else echo "  Langfuse değişm
 adim "Keycloak adresleri, SMTP; LiteLLM modelleri ve koruma kuralları"
 make kc-portal
 make kc-smtp
-make kc-sync-realms                                   # kurum realm'lerine şablon ve izin kataloğu (değişiklik raporu)
+if [[ $PLAN_MAINTENANCE == 1 ]]; then
+  echo "  Kurum realm'leri bakım penceresinde eşitlendi."
+else
+  make kc-sync-realms                                 # kurum realm'lerine şablon ve izin kataloğu (değişiklik raporu)
+fi
 make litellm-settings                                 # AKS: elle anahtar değeri kapalı (güvenlik ayarı; hata yutulmaz)
 # Model kataloğu değişince izleme hedefleri de yeniden üretilir (yalnızca açık modeller; ADR-026 eki): kapatılan
 # modelin hedefi GPU'da konteyner durmadan kalkar (ServiceDown çalmaz), açılan model izlemeye girer

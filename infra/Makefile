@@ -306,6 +306,7 @@ crypto-rewrap: ## SG F1.7: kalıcı şifreli kayıtları kasanın güncel biçim
 	$(COMPOSE) exec -T portal-api python -m apps.portal_api.cli crypto-rewrap $(if $(check),--check,)
 
 kc-provisioner: ## YT1: kurum realm'lerini açan master istemcisi (hisar-provisioner, create-realm, kasada imzalı kimlik)
+	$(COMPOSE) up -d --wait --no-recreate openbao keycloak
 	@(cd ../backend && COMPOSE="$(COMPOSE)" uv run python ../infra/openbao/bao_admin.py jwks ops-provisioner) | \
 		$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-provisioner.sh
 
@@ -314,7 +315,8 @@ kc-setup-email: ## YT1: parola belirleme e-postasını yeniden gönder (make kc-
 	$(OPS_CLI) realms-setup-email --tenant $(t) --user $(u)
 
 kc-sync-realms: ## YT1: bütün kurum realm'lerine şablonu ve izin kataloğunu uygula (yeniden uygulanabilir; değişiklik raporu)
-	$(OPS_CLI) realms-sync $(if $(t),--tenant $(t),)
+	@# yeni imajdan: bakım penceresinde çalışan ops-api yok, dışında eski kod olabilir (DIS)
+	$(OPS_RUN) apps.ops_api.cli realms-sync $(if $(t),--tenant $(t),)
 
 db-module-roles: ## SG F1.5: hisar_m_<modül> rolleri ve yetkileri (ANAYASA §2'den; yeniden uygulanabilir, süper kullanıcıyla)
 	@(cd ../backend && uv run python -m scripts.db_roles sql) | \

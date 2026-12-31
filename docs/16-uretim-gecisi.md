@@ -108,7 +108,7 @@ bash ~/hisar/infra/host/update.sh --clean 2>&1 | tee ~/hisar-guncelle.log    # B
 aşağıda), kurum takım hızı (`team_tpm` / `team_rpm` değişince `limits-sync`), sandbox denetimleri
 (uygulama değiştiyse). **Her güncellemede atlanmaz:** `.env` senkronu ve denetimi, yedek, çekirdek (`make up`; compose
 yalnızca ayarı değişeni yeniden kurar), `db-service-roles` + `migrate`, kasa kurulumu (`bao-bootstrap`, yalnızca kök belirteci varsa; kasa değiştiyse
-ardından `bao-import`, `up-app`'ten önce), `kc-portal`,
+ardından `bao-import`, `up-app`'ten önce), `kc-provisioner`, `kc-portal`,
 `kc-smtp`, `kc-sync-realms`, `litellm-settings`, `guardrails-sync`, `host-firewall`, `crypto-rewrap check=1` (eski biçimde şifreli kayıt
 kalmışsa güncelleme durmaz, Sıradaki'de uyarı), kontroller. Belge, test ve geliştirme araçları servis etkilemez; tanınmayan bir yol değiştiyse
 kendiliğinden tam güncelleme.
@@ -119,7 +119,7 @@ compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse
 `.env` denetimi (kök yoksa kimlik dosyaları dahil; kök varsa kimlikler kasa kurulumundan sonra, `up-app`'in
 `check-env`'inde) → Plan → `make backup` (`--clean`'de alınamazsa `YEDEKSIZ` onayı) → (`--clean`: `SIL` onayı, bütün profillerin
 hacimleri silinir) →
-`traefik-config` → `up` → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse
+`traefik-config` → `up` → `kc-provisioner` (`--clean`'de kasa kurulumundan sonra) → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse
 `bao-import`) → (plana göre `up-app` ya da
 portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, `litellm-settings`, (plana göre `models-sync` + `gpu-targets`), `guardrails-sync`,
 (plana göre `limits-sync`) → `host-firewall` → `crypto-rewrap check=1` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa

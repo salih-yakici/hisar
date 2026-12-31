@@ -23,9 +23,18 @@ def test_litellm_generates_256_bit_keys():
     assert SERVICES["litellm"]["environment"]["LENGTH_OF_LITELLM_GENERATED_KEY"] == "32"
 
 
-def test_keycloak_runs_without_base64_intrinsics():
-    """KJS (CVE-2026-114938, ADR-035 eki): düzeltilmiş Java taşıyan Keycloak imajına geçince satırla birlikte kalkar."""
-    assert "-XX:-UseBASE64Intrinsics" in SERVICES["keycloak"]["environment"]["JAVA_OPTS_APPEND"].split()
+def test_keycloak_healthcheck_reads_the_status_code():
+    """DIS: önyükleme sürerken yanıt 503 ama gövdesinde "UP" geçer; güncelleme sağlıklı sayılan Keycloak'a hemen yazar."""
+    probe = SERVICES["keycloak"]["healthcheck"]["test"][-1]
+    assert "/health/ready" in probe and "= 200" in probe and "UP" not in probe
+
+
+def test_provisioner_scope_is_assigned_to_one_client_only():
+    """DIS (security Ö1): realm'in varsayılan kapsam listesine yazılsa sonradan açılan her istemci yönetim API'sine
+    hedef kitle alırdı."""
+    script = (INFRA_DIR / "keycloak" / "ensure-provisioner.sh").read_text(encoding="utf-8")
+    assert 'update "clients/$ID/default-client-scopes/$SCOPE"' in script
+    assert "default-default-client-scopes" not in script and "manage-realm" not in script
 
 
 HARDENED = [

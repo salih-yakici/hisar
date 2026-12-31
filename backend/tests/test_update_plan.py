@@ -180,6 +180,8 @@ def test_window_stops_every_app_service_before_migration_and_opens_ingress_only_
     assert stop < calls.index("make migrate") < up_app
     assert calls.index("make bao-bootstrap") < up_app
     starts_traefik = [i for i, c in enumerate(calls) if c in ("make up-app", "dc start traefik", "make up")]
+    # DIS: kurum realm'leri yeni kodla, göç ve kasadan sonra, giriş açılmadan eşitlenir
+    assert calls.index("make bao-bootstrap") < calls.index("make kc-sync-realms") < up_app
     assert starts_traefik and starts_traefik[0] > stop             # Traefik'i ilk açan çağrı durdurmadan sonra
     closed = calls.index("dc stop traefik")
     assert not {"dc start traefik", "make up"} & set(calls[closed:up_app])
@@ -204,7 +206,7 @@ def test_failure_before_stop_without_drain_only_restores_the_tag_and_drops_the_s
     assert not _state(tmp_path).exists()                           # hiçbir servis kapanmadı: sonraki güncelleme durmaz
 
 
-@pytest.mark.parametrize("failing", ["make backup", "make up-app"])
+@pytest.mark.parametrize("failing", ["make backup", "make kc-sync-realms", "make up-app"])
 def test_failure_inside_window_keeps_services_stopped_and_state(tmp_path, failing):
     rc, calls, out = _run(tmp_path, drain=True, FAIL_ON=failing)
     assert rc != 0, out
@@ -409,6 +411,59 @@ def test_update_script_checks_the_vault_before_pulling_and_sets_up_the_vault_bef
     assert "X" not in usage
     for command in ("check", "check-core"):
         assert any(line.startswith(f"  python3 env_secrets.py {command} ") for line in usage), command
+
+
+def _keycloak_block(tmp_path, *, clean: int, maintenance: int, **env: str) -> tuple[int, list[str], str]:
+    """update.sh'ın kendi satırları: Keycloak beklemesinden kurum realm eşitlemesinin sonuna; dış komutlar sahte."""
+    text = (HOST / "update.sh").read_text(encoding="utf-8")
+    block = text[text.index("\nbekle_keycloak\n"):text.index("\nmake litellm-settings")]
+    body = ('bekle_keycloak() { call bekle_keycloak; }\nmaintenance_window() { call maintenance_window; }\n'
+            'should_run() { [[ $1 == 1 ]]; }\n'
+            f"CLEAN={clean}; PLAN_MAINTENANCE={maintenance}; PLAN_VAULT=0; PLAN_APP=1; PLAN_PORTAL=0\n"
+            f"PLAN_MONITORING=0; PLAN_LANGFUSE=0\n{block}\n")
+    return _window(tmp_path, body, **env)
+
+
+def test_keycloak_upgrade_order(tmp_path):
+    """DIS: kapsam Keycloak açılınca atanır, eşitleme ondan sonra; pencerede eşitleme pencerenin içinde, bir kez.
+    Temiz kurulumda kasanın imza anahtarı ancak vault_setup'tan sonra vardır."""
+    def run(name: str, **kw: int) -> list[str]:
+        (tmp_path / name).mkdir()
+        rc, calls, out = _keycloak_block(tmp_path / name, **kw)
+        assert rc == 0, out
+        return calls
+
+    window = run("window", clean=0, maintenance=1)
+    assert window[:3] == ["bekle_keycloak", "make kc-provisioner", "maintenance_window"]
+    assert "make kc-sync-realms" not in window                       # pencerenin içinde koştu
+    plain = run("plain", clean=0, maintenance=0)
+    assert plain[:2] == ["bekle_keycloak", "make kc-provisioner"]
+    assert plain.index("make up-app") < plain.index("make kc-sync-realms")
+    clean = run("clean", clean=1, maintenance=0)
+    assert clean.index("make bao-bootstrap") < clean.index("make kc-provisioner") < clean.index("make up-app")
+    assert all(calls.count("make kc-provisioner") == 1 for calls in (window, plain, clean))
+
+
+@pytest.mark.parametrize(("failing", "never"), [("make kc-provisioner", "make migrate"),
+                                                ("make kc-sync-realms", "make litellm-settings")])
+def test_keycloak_step_failure_stops_the_update(tmp_path, failing, never):
+    rc, calls, out = _keycloak_block(tmp_path, clean=0, maintenance=0, FAIL_ON=failing)
+    assert rc != 0 and calls[-1] == failing and never not in calls, out
+
+
+def test_realm_sync_runs_from_the_new_image():
+    """Çalışan ops-api eski kod olabilir, pencerede hiç yoktur: tek seferlik konteyner (OPS_RUN)."""
+    make = (INFRA_DIR / "Makefile").read_text(encoding="utf-8")
+    recipe = make[make.index("\nkc-sync-realms:"):].split("\n\n")[0]
+    assert "$(OPS_RUN) apps.ops_api.cli realms-sync" in recipe and "$(OPS_CLI)" not in recipe
+
+
+def test_first_backup_is_named_for_keycloak_rollback():
+    """Pencere içindeki yedek göçmüş Keycloak verisini taşır; doğru yedek çekirdekten önce alınan ve adı yazılandır."""
+    lines = (HOST / "update.sh").read_text(encoding="utf-8").splitlines()
+    named = next(i for i, line in enumerate(lines) if "GERİ DÖNÜŞ yedeği" in line)
+    assert named < lines.index("make up") and "$FIRST_BACKUP" in lines[named] and "${KC_BEFORE:-" in lines[named]
+    assert "FIRST_BACKUP" in (HOST / "window.sh").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(("root", "command"), [("1", "check-core"), ("0", "check")])

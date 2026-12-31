@@ -125,15 +125,22 @@ ingest-worker, litellm, keycloak, postgres, redis, objectstore (RustFS), langfus
 izleme (ADR-016): prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter.
 GPU sunucusunda ayrıca alloy (logları sanal sunucudaki Loki'ye iter), dcgm-exporter, node-exporter.
 
-**Keycloak sürümü (GT K1, 2026-10-25):** 26.7.5 — 26.4.7'deki kimlik doğrulamasız hesap ele geçirme açığı
-(CVE-2026-18963) için; topluluk 26.4 hattı 26.4.7'de bittiğinden küçük sürüm geçişi. İlk açılışta Keycloak veritabanını
-göç ettirir (geri alınamaz): sunucuda **önce `make backup`**. 26.7 farkları: kayıt formunda parola yok, kullanıcı
-e-postasını doğruladıktan sonra parolasını belirler; `start-dev` yalnızca localhost'u dinler (`KC_HTTP_HOST=0.0.0.0`);
-organizasyona üye eklemek `manage-users` ister (`make kc-portal` verir, ADR-015 eki); dış istekler yönlendirme izlemez.
-**Java4Shell ara önlemi (KJS, ADR-035 eki):** 26.7.5'in Java'sı CVE-2026-114938'e açık; compose `JAVA_OPTS_APPEND` ile
-hatalı Base64 hızlandırıcısını kapatır. Java 21.0.13.1.2 ve sonrasını taşıyan imaja geçince kaldırılır, en geç
-2027-01-31'de TL'ye sorulur. Denetim, çalışan süreçten (`= false` beklenir):
-`docker exec hisar-keycloak-1 jcmd 1 VM.flags -all | grep UseBASE64Intrinsics`.
+**Keycloak sürümü (DIS-1, 2026-12-31):** 26.8.3; Java'sı (21.0.13.1.2) CVE-2026-114938'e kapalı. İlk açılışta Keycloak
+veritabanını göç ettirir; geri dönüş yalnız imajla olmaz (› Keycloak'ı geri alma).
+- **Yönetim kapsamı:** yönetim API'si belirteçte `kc-admin-api` kapsamını ister, yoksa 401. `make kc-provisioner`
+  master'daki `hisar-provisioner`'a, `make kc-sync-realms` her kurumdaki `hisar-realm-admin`'e atar; `update.sh` ikisini
+  bu sırayla koşar. Bakım penceresi açılmadan duran güncellemede girişler çalışır, davet / rol / grup işlemleri güncelleme
+  tamamlanana kadar hata verir.
+- **Davet:** e-posta `VERIFY_EMAIL` ve `UPDATE_PASSWORD` eylemlerini birlikte taşır. Güncellemeden önce gönderilmiş ve
+  henüz açılmamış davet yalnız parola eylemi taşır: kişi parolasını belirledikten sonra ikinci bir doğrulama e-postası
+  alır. Beklenen davranış; istenirse `make kc-setup-email` ile yeni davet gönderilir.
+- **SMTP:** `SMTP_STARTTLS=true` ise e-posta sunucusu StartTLS'i desteklemek zorunda (düz bağlantıya düşmez).
+- **Güncellemeden sonra bak:** giriş, bir davet, varsa SSO; Loki'de `users.identity_remove_failed` (üyeliği kalkan ama
+  Keycloak'tan silinemeyen hesap) satırı olmamalı.
+
+26.7'den beri: kayıt formunda parola yok, kullanıcı e-postasını doğruladıktan sonra parolasını belirler; `start-dev`
+yalnızca localhost'u dinler (`KC_HTTP_HOST=0.0.0.0`); organizasyona üye eklemek `manage-users` ister (`make kc-portal`
+verir, ADR-015 eki); dış istekler yönlendirme izlemez.
 
 **Keycloak sunucuda:** `start --optimized` (yerelde `start-dev`), `KC_HOSTNAME`
 dış adres (`auth.` alt alan adı, ters proxy arkasında TLS), `COMPOSE_PROFILES`
@@ -821,13 +828,13 @@ Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yük
 - **Ne zaman boşaltma gerekir:** DBOS iş akışı sınıf / örnek adı, kuyruk ya da iş akışı adı değişince. DBOS
   kuyruktaki satırı yeni kodda adla çözer; `DBOS.patch_async` yalnızca iş akışı gövdesinin içini sürümler, satır
   gövdeye hiç girmez (ANAYASA §8). Kuyruk adları `<modül>.<iş>` biçimindedir (ör. `harness.runs`, `voice.batch`).
-- **Sıra:** Plan → Yedek (pencere dışı, ek güvence) → Traefik üretim ayarı → Çekirdek (`make up`) → **ön derleme**
+- **Sıra:** Plan → Yedek (pencere dışı, ek güvence) → Traefik üretim ayarı → Çekirdek (`make up`) → `kc-provisioner` → **ön derleme**
   (`hisar-backend:local`'in eski imaj kimliği durum kaydına, sonra `dc --profile app build` ve `make sandbox-image`,
   eski kod çalışırken) → (**kuyruk boşaltma**) → **durdurma** (`dc stop traefik`, uygulama profilindeki servisler adlarıyla — `stop_app_services`: Compose'un
   interpolasyonlu modelinden (değerler yalnızca boruda, yalnızca adlar okunur) `app` profilliler; Postgres, Redis, Keycloak, OpenBao açık) → **pencere içinde yedek** → `db-service-roles` + `migrate` → `bao-bootstrap`
   (yalnızca kök belirteci varsa, `has_root_token`) → (kasa yapılandırması değiştiyse `bao-import`; `host/vault.sh`
   `vault_setup`, pencere dışında da aynı sıra; kasa yapılandırması değişip kök yoksa betik kod çekilmeden zaten durur, pencere
-  açılmaz) → `make up-app` (sandbox imajı ve küme adımları dahil; Traefik burada açılır) → (zamanlamalar sürdürülür,
+  açılmaz) → `make kc-sync-realms` (yeni imajdan, giriş kapalıyken; hatası pencereyi yarıda bırakır, giriş açılmaz) → `make up-app` (sandbox imajı ve küme adımları dahil; Traefik burada açılır) → (zamanlamalar sürdürülür,
   `list_schedules` ile doğrulanır) → durum kaydı silinir. Normal "Uygulama" adımı bu yolda ayrıca çalışmaz.
 - **Kuyruk boşaltma:** `dc stop traefik` ile dış giriş kapanır; `make jobs-drain` yeni imajdan tek seferlik
   konteynerde koşar (`compose run --rm --no-deps ops-api python -m apps.ops_api.cli jobs drain`; çalışan ops-api
@@ -1165,6 +1172,64 @@ yaratma, `sandbox-image` içindeki `docker save`) yeni kodu boşaltmasız devrey
   etiket zaten eski imajda olduğu için `make up-app-nobuild`; duraklatılmış zamanlamalar kayıttan
   (`python3 host/drain_state.py --file .drain-state.json schedules | make jobs-resume`), sonra kaydı sil
   (`python3 host/drain_state.py --file .drain-state.json delete`).
+
+### Keycloak'ı geri alma
+
+26.8.3 ilk açılışta veritabanını göç ettirir. Eski imaj göçmüş veritabanıyla açılır ama kullanıcı oluşturamaz: imaj ve
+`keycloak` veritabanı **birlikte** döner. Doğru yedek, güncellemenin **Yedek** adımında yazılan "GERİ DÖNÜŞ yedeği"dir
+(yanında o anki Keycloak sürümü yazar: 26.7.5). Bakım penceresi içindeki yedek ve yarım kalan güncellemenin ikinci
+koşusundaki yedek göçmüş veriyi taşır, işe yaramaz. Doğru yedeği saklama sınırına (`BACKUP_KEEP`) takılmasın diye ayrı
+bir yere kopyala.
+
+Yedekten sonra Keycloak'ta yapılan her şey kaybolur: **çıkarılmış üyenin hesabı, alınmış rol ve grup geri gelir.** Bu
+yüzden değişiklikler geri yüklemeden önce listelenir, giriş açılmadan ve `kc-sync-realms` koşmadan önce yeniden
+uygulanır (eşitleme Keycloak'ı kaynak sayar, eski rolü `users` tablosuna geri yazar).
+
+```bash
+cd ~/hisar/infra && umask 077
+Z=20270102-101500                                         # "GERİ DÖNÜŞ yedeği"nin adı
+PREV=abc1234                                              # Başlangıç'taki "önceki commit"
+dc() { docker compose --env-file .env -f compose.yml "$@"; }
+sql() { dc exec -T postgres psql -U hisar -d "$1" -tA -F' ' -c "$2"; }
+make down-app                                             # giriş kapanır
+dc stop keycloak
+
+# 1) Yedek sonrası değişiklikler ve bugünkü üyeler (veritabanlarına dokunmadan önce)
+sql hisar "SELECT a.created_at, t.slug, a.action, a.resource, u.idp_subject, a.detail
+  FROM audit_log a JOIN tenants t ON t.id = a.tenant_id
+  LEFT JOIN users u ON u.tenant_id = a.tenant_id AND u.id::text IN (a.resource, a.detail->>'user')
+  WHERE a.created_at >= to_timestamp('$Z', 'YYYYMMDD-HH24MISS')
+    AND a.action ~ '^(user|role|group|sso)[.]' ORDER BY 1" > ~/kc-degisiklikler.txt
+sql hisar "SELECT 't-' || t.slug, u.idp_subject FROM users u JOIN tenants t ON t.id = u.tenant_id" | sort > ~/kc-uyeler.txt
+
+# 2) Eski sürüm ve ayar. 26.7.5 Java ara önlemi olmadan açılmaz: satır yoksa keycloak › environment'a eklenir
+git -C .. checkout $PREV && cp .env.yedek-<tarih> .env
+grep -n 'JAVA_OPTS_APPEND: "-XX:-UseBASE64Intrinsics"' compose.yml
+
+# 3) Yalnız keycloak veritabanı (şifreliyse önce aç: › Canlıya geri yükleme)
+dc exec -T postgres psql -U hisar -d postgres -c "DROP DATABASE IF EXISTS keycloak WITH (FORCE)"
+dc exec -T postgres pg_restore -U hisar --create --exit-on-error -d postgres < backups/$Z/postgres/keycloak.dump
+make up                                                   # Keycloak (healthy) olana kadar bekle
+
+# 4) Yedekle geri gelen, bugün üye olmayan hesaplar: gözden geçir, sonra her satır için sil
+sql keycloak "SELECT r.name, u.id FROM user_entity u JOIN realm r ON r.id = u.realm_id
+  WHERE r.name LIKE 't-%' AND u.service_account_client_link IS NULL" | sort | comm -13 ~/kc-uyeler.txt -
+dc exec keycloak bash
+  K="/opt/keycloak/bin/kcadm.sh"; C="--config /tmp/kc.config"
+  $K config credentials $C --server http://localhost:8080 --realm master \
+     --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+  $K delete users/<id> $C -r t-<kurum>                                                             # çıkarılan üye
+  $K remove-roles $C -r t-<kurum> --uid <id> --cclientid hisar-portal --rolename <rol>             # alınan rol
+  $K add-roles $C -r t-<kurum> --uid <id> --cclientid hisar-portal --rolename <rol>                # verilen rol
+  $K delete users/<id>/groups/<grup-id> $C -r t-<kurum>                                            # gruptan çıkarma
+```
+
+5) Listedeki kalan `role.*`, `group.*`, `sso.*` satırları (rol içeriği, grup rolleri, kapatılan SSO) aynı yolla yeniden
+uygulanır. Yedekten sonra davet edilenlerin Keycloak hesabı yoktur: portaldan çıkarılıp yeniden davet edilirler.
+6) `hisar` veritabanı: güncelleme göç taşıyorsa yukarıdaki pencere maddesindeki yolla geri alınır; 1. adımın listeleri
+bundan önce alınmış olmalıdır.
+7) `make up-app-nobuild` (giriş açılır; etiket yeni imajdaysa önce `docker tag hisar-backend:previous
+hisar-backend:local`), sonra `make kc-sync-realms`. Listeler iş bitince silinir (`rm ~/kc-degisiklikler.txt ~/kc-uyeler.txt`).
 
 **Sistem başına yazma izni (ARC, ADR-040 eki).** agent-service ve runs-worker portal-api'den önce güncellenir ya da üçü
 birlikte durdurulur: eski harness yeni alanı tanımaz, yalnızca `mcp_write`'a bakar ve seçili bütün sistemlere yazma

@@ -4,7 +4,7 @@
 #
 # Sıra (PLAN_MAINTENANCE=1; PLAN_DRAIN=1 pencereyi de açar): eski imaj kimliği kayda → ön derleme (eski kod
 # çalışırken) → [kuyruk boşaltma] → durdurma → pencere içinde yedek → göç → kasa (bao-bootstrap; kasa değiştiyse
-# bao-import, host/vault.sh) → make up-app (Traefik açılır) → [zamanlamalar sürdürülür ve doğrulanır] → kayıt silinir.
+# bao-import, host/vault.sh) → kurum realm eşitlemesi (yeni imajdan, giriş kapalıyken) → make up-app (Traefik açılır) → [zamanlamalar sürdürülür ve doğrulanır] → kayıt silinir.
 # Durdurma: uygulama profilindeki servisler adlarıyla (stop_app_services; adsız `stop` çekirdeği de durdurur).
 # Hata dalları: 1.–3. madde arası tag_restore (boşaltmasız) ya da drain_restore; durdurmadan itibaren
 # maintenance_restore. Devir tek deyimle (trap'siz an yok).
@@ -115,6 +115,7 @@ maintenance_restore() {  # durdurmadan itibaren: etiket geri, servisler KAPALI k
   fi
   echo "  Uygulama servisleri kapalı tutuluyor; dış giriş ve zamanlamalar açılmadı (yarım göçlü veritabanında iş"
   echo "  yürümesin). Geri alma: docs/08 › Geri alma. Durum kaydı korunuyor: $DRAIN_STATE"
+  echo "  Keycloak'ı eski sürüme döndürmek: pencere içindeki yedekle DEĞİL, ${FIRST_BACKUP:-baştaki Yedek adımının yedeği} ile (docs/08 › Keycloak'ı geri alma)"
   exit $((rc == 0 ? 1 : rc))
 }
 
@@ -159,6 +160,8 @@ maintenance_window() {  # PLAN_MAINTENANCE=1: göçten önce bütün uygulama se
   make db-service-roles
   make migrate
   vault_setup
+  adim "Kurum realm'leri (yeni kodla, giriş açılmadan)"
+  make kc-sync-realms                                 # hata maintenance_restore'a düşer: giriş kapalı kalır
   adim "Uygulama (yeni kod; Traefik açılır)"
   make up-app
   if [[ ${PLAN_DRAIN:-0} == 1 ]]; then

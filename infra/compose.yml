@@ -353,7 +353,7 @@ services:
   # Kimlik (ADR-013). Yerelde start-dev; sunucuda `start --optimized` + ters proxy (08-dagitim)
   keycloak:
     <<: *restart
-    image: quay.io/keycloak/keycloak:26.7.5@sha256:37dbaf6f0722c9ec246335f36e1ef8b2e6cb960f7c27e0d8c615121a3d475a85
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     # Yerelde start-dev; üretimde start (KC_COMMAND, ADR-035). TLS Traefik'te biter: Keycloak düz HTTP dinler
     command: ["${KC_COMMAND:-start-dev}", "--import-realm"]
     depends_on:
@@ -371,10 +371,6 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_PROXY_TRUSTED_ADDRESSES: 172.30.240.250
       KC_HEALTH_ENABLED: "true"
-      # CVE-2026-114938 (Java4Shell) ara önlemi, ADR-035 eki: Java'nın hatalı Base64 hızlandırıcısı kapalı. Java
-      # 21.0.13.1.2 ve sonrasını taşıyan Keycloak imajına geçince satır ve testi kaldırılır; en geç 2027-01-31'de
-      # TL'ye sorulur.
-      JAVA_OPTS_APPEND: "-XX:-UseBASE64Intrinsics"
       # Loglar JSON (Loki ayrıştırır); kullanıcı/yönetim olayları bilgi seviyesinde (alarm: docs/08)
       KC_LOG_CONSOLE_OUTPUT: json
       KC_SPI_EVENTS_LISTENER__JBOSS_LOGGING__SUCCESS_LEVEL: info
@@ -406,8 +402,9 @@ services:
     # Arka kanal çıkışı (Z2): Keycloak → host'taki portal-api (Linux'ta host-gateway gerekir)
     extra_hosts: ["host.docker.internal:host-gateway"]
     healthcheck:
-      # İmajda curl/wget yok; yönetim portu 9000
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      # İmajda curl/wget yok; yönetim portu 9000. HTTP koduna bakılır: önyükleme (veritabanı göçü) sürerken yanıt 503'tür
+      # ama gövdesinde tek tek denetimlerin "UP" sözü geçer; o sırada bütün istekler 503 alır (DIS)
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r _ code _ <&3 && [ \"$$code\" = 200 ]"]
       interval: 15s
       start_period: 60s
       retries: 10
