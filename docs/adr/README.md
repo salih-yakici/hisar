@@ -1734,6 +1734,8 @@ bağlantıyı da düşürür (Q4 uzak kodu, GD TN3). Yanıtlar `ESTABLISHED` kur
 `cap_drop: [ALL]`, `no-new-privileges` ve dış çözücüsüz (`dns: 127.0.0.1`). Docker iç ağı (`internal: true`)
 yayımlanan portu kapattığı için seçilmedi. Plan `docs/planlar/VS.md`, kayıt `docs/denetim/2026-12-07-vs-tasarim.md`.
 
+**ADR-035 ek — Java4Shell ara önlemi (KJS, 2026-12-31).** **Karar:** Keycloak, `JAVA_OPTS_APPEND: "-XX:-UseBASE64Intrinsics"` ile çalışır. **Gerekçe:** 26.7.5'in Java'sı CVE-2026-114938'e açık, giriş sayfaları dışarıdan erişilebilir; yükseltme deneme ister. **Sınır:** açığı kapatmaz, hatalı kod yolunu devre dışı bırakır. **Kaldırma koşulu:** Java `21.0.13.1.2` ve sonrasını taşıyan Keycloak imajına geçiş; en geç 2027-01-31'de TL'ye yeniden sorulur.
+
 ## ADR-036 — Kendini iyileştiren döngü: geri bildirim, değerlendirme adayı, eksik bilgi
 
 **Sorun.** Asistan kalitesinin verisi toplanıyor (koşu özeti, "bulamadım", soru konuları, değerlendirme) ama döngü
