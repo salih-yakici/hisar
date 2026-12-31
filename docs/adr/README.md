@@ -4744,6 +4744,8 @@ bulgu 12) iki anayasa değişikliğinin ADR'siz girdiğini buldu; bu ek onları 
   koşulu:** sunucuda YT2 sürümüyle `kc-sync-realms` raporu (b) için "taşındı" / boş verdikten sonra `group_map`
   sütunu göçle düşer, (b) kodu ve (a)'nın ekleme kısmı kalkar (izdüşüm uzlaştırması kalır); §15.30 silinir.
 
+**ADR-092 eki (DIS, 2026-12-31).** Keycloak 26.8 yönetim API'si belirteçte `kc-admin-api` kapsamını ister (DIS, 2027-01). `hisar-provisioner` ve her kurum realm'indeki `hisar-realm-admin` bu kapsamı varsayılan taşır; eşitleme eksikse ekler. Kapsam yalnız bu iki istemciye, istemci düzeyinde atanır; realm'in varsayılan kapsam listesine ve kullanıcı girişi yapan istemcilere eklenmez. Denetim kapatılmaz. `hisar-realm-admin`'e `manage-realm` verilmez. Kurulum e-postası `VERIFY_EMAIL` ve `UPDATE_PASSWORD` eylemlerini birlikte taşır.
+
 ## ADR-093 — Dönüşüm dönemi kapandı: denetmen kapıları yeniden zorunlu, kayıt CI'da denetlenir; anayasa belge düzeltmeleri (DZ1, 2026-11-22)
 
 **Durum:** kabul (TL: "Hepsi uygun" — §10 dönüşüm notunun kalkması; "Hepsini yap sonra denetmene kontrol ettir . Bitene
