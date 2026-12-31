@@ -131,9 +131,27 @@ veritabanını göç ettirir; geri dönüş yalnız imajla olmaz (› Keycloak'�
   master'daki `hisar-provisioner`'a, `make kc-sync-realms` her kurumdaki `hisar-realm-admin`'e atar; `update.sh` ikisini
   bu sırayla koşar. Bakım penceresi açılmadan duran güncellemede girişler çalışır, davet / rol / grup işlemleri güncelleme
   tamamlanana kadar hata verir.
-- **Davet:** e-posta `VERIFY_EMAIL` ve `UPDATE_PASSWORD` eylemlerini birlikte taşır. Güncellemeden önce gönderilmiş ve
-  henüz açılmamış davet yalnız parola eylemi taşır: kişi parolasını belirledikten sonra ikinci bir doğrulama e-postası
-  alır. Beklenen davranış; istenirse `make kc-setup-email` ile yeni davet gönderilir.
+- **Pencere dışı eşitleme:** çalışan portal-api eski belirteci önbellekten kullanır ve kurum yönetiminde 502
+  `identity_unavailable` verir; portal-api yeniden kurulunca (`make up-app`) ya da en çok 5 dakikada düzelir. Bakım
+  penceresinde portal zaten eşitlemeden sonra açılır.
+- **Davet:** e-posta `VERIFY_EMAIL` ve `UPDATE_PASSWORD` eylemlerini birlikte taşır. Güncellemeden önce gönderilmiş açık
+  davet yalnız parola eylemi taşır; kişi önce ikinci bir doğrulama e-postası alır. O bağlantıyı başka tarayıcıda açarsa
+  adresi doğrulanır ama **parolası belirlenmemiş kalır**, giriş yapamaz. Güncellemeden sonra açık davetliler (parolası
+  ve SSO bağı olmayan hesaplar) listelenir, her birine yeni e-posta gönderilir (7 gün geçerli; adresi doğrulanmış
+  kişide doğrudan parola adımı açılır):
+  ```bash
+  cd ~/hisar/infra && docker compose --env-file .env -f compose.yml exec -T postgres psql -U hisar -d keycloak -tA <<'SQL'
+  SELECT r.name, u.email FROM user_entity u JOIN realm r ON r.id = u.realm_id
+  WHERE r.name LIKE 't-%' AND u.service_account_client_link IS NULL
+    AND NOT EXISTS (SELECT 1 FROM credential c WHERE c.user_id = u.id AND c.type = 'password')
+    AND NOT EXISTS (SELECT 1 FROM federated_identity f WHERE f.user_id = u.id) ORDER BY 1, 2;
+  SQL
+  make kc-setup-email t=<kurum> u=<e-posta>     # t: baştaki "t-" olmadan; "parola belirleme e-postası gönderildi" beklenir
+  ```
+  Yalnız SSO ile girecek davetli de listede görünür; ona gönderilmez.
+- **SSO, `email_verified`:** OIDC sağlayıcısı `email_verified=false` gönderirse önceden bağlı ve doğrulanmış kişi de
+  girişte doğrulama ekranında kalır; sağlayıcı `true` göndermeli.
+- **SSO, SAML:** `ProxyRestriction` taşıyan yanıt varsayılan olarak reddedilir (26.8.3 kaynağında okundu, denenmedi).
 - **SMTP:** `SMTP_STARTTLS=true` ise e-posta sunucusu StartTLS'i desteklemek zorunda (düz bağlantıya düşmez).
 - **Güncellemeden sonra bak:** giriş, bir davet, varsa SSO; Loki'de `users.identity_remove_failed` (üyeliği kalkan ama
   Keycloak'tan silinemeyen hesap) satırı olmamalı.
