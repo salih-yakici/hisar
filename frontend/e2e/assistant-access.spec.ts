@@ -46,14 +46,14 @@ test("asistan erişimi: gruba kısıtlı asistanı grubu dışındaki üye görm
     const field = page.getByLabel("Kimler kullanabilir")
     await expect(field).toHaveValue("")
     await field.fill("finans")
-    await page.getByRole("button", { name: "Taslağı şimdi kaydet" }).click()
+    await page.getByRole("button", { name: "Taslağı kaydet" }).click()
     await expect(page.getByText(/taslağı kaydedildi/)).toBeVisible()
     await expect(field).toHaveValue("finans")
     await expectNoHorizontalScroll(page)
     await snap(page, info, "a1-kimler-kullanabilir")
     // Geçersiz grup alanın altında
     await field.fill("Finans Ekibi")
-    await page.getByRole("button", { name: "Taslağı şimdi kaydet" }).click()
+    await page.getByRole("button", { name: "Taslağı kaydet" }).click()
     await expect(page.getByText(/“finans ekibi” geçersiz/)).toBeVisible()
 
     // 2. Listede rozet

@@ -65,7 +65,7 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
   const card = page.locator("label").filter({ hasText: title })
   await expect(card).toContainText("Kurum · v1")
   await card.getByRole("checkbox").check()
-  await page.getByRole("button", { name: "Taslağı şimdi kaydet" }).click()
+  await page.getByRole("button", { name: "Taslağı kaydet" }).click()
   await expect(page.getByText("Taslak kayıtlı.")).toBeVisible()
   await page.getByRole("button", { name: "Yayınla", exact: true }).click()
   const publish = page.getByRole("dialog", { name: "Taslağı yayınla" })

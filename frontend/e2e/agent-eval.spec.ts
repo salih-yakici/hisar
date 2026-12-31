@@ -63,7 +63,7 @@ test("ajan değerlendirmesi: alt asistan, test ortamı, kayıttan senaryo", asyn
     await expect(summary).toContainText(`Politika ${tag}`)
     await expectNoHorizontalScroll(page)
     await snap(page, info, "84-alt-asistan")
-    await page.getByRole("button", { name: "Taslağı şimdi kaydet" }).click()
+    await page.getByRole("button", { name: "Taslağı kaydet" }).click()
     await expect(page.getByText("Taslak kayıtlı.")).toBeVisible()
 
     // Teste yayınla → Testte: v2 → Üretime al
