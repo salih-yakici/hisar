@@ -86,4 +86,9 @@ describe("yaşam döngüsü şeridi › kaydet ve yayınla (TPD)", () => {
     expect(button("Kaydediliyor…")).toBeDisabled()
     expect(screen.getByRole("alert")).toHaveTextContent("Kaydedilemedi.")
   })
+
+  it("değişiklik geri alınınca (form temiz) eski kayıt hatası görünmez", () => {
+    wrap({ ...both, saveError: "Kaydedilemedi." })
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
 })

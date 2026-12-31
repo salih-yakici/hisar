@@ -125,7 +125,7 @@ export function LifecycleStrip({
           )}
         </div>
       )}
-      {saveError && <InlineError className="w-full">{saveError}</InlineError>}
+      {formDirty && saveError && <InlineError className="w-full">{saveError}</InlineError>}
       {canPublish && (
         <PublishDialog
           assistant={assistant}

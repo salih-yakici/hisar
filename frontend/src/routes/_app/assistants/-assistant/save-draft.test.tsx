@@ -63,7 +63,10 @@ const MODELS: AvailableModel[] = [
   },
 ]
 
-async function open(refuse?: ReturnType<typeof apiError>) {
+/** Sunucunun yanıt süresi: kayıt sürerken alanların kapandığı çizim gerçekleşsin (hemen dönen yanıtta kapanmaz). */
+const SERVER_MS = 100
+
+async function open(refuse?: { status: number; body: unknown }) {
   let current = ASSISTANT
   const saved = vi.fn<(body: { definition: Assistant["definition"] }) => void>()
   const fetch = stubApi({
@@ -93,10 +96,18 @@ async function open(refuse?: ReturnType<typeof apiError>) {
     "/mcp/connections": [],
     "/models": MODELS,
   })
-  await renderRoute(`${ONE}?step=behavior`, me(["studio.assistants.manage"]))
+  // Kayıt yanıtı gecikir; okumalar hemen döner
+  const reply = fetch.getMockImplementation()
+  fetch.mockImplementation(async (...args: [string, RequestInit?]) => {
+    if (args[1]?.method !== "PUT" || !reply) return reply?.(args[0]) ?? Promise.reject(new Error("fetch"))
+    const response = await reply(args[0])
+    await new Promise((resolve) => setTimeout(resolve, SERVER_MS))
+    return response
+  })
+  const { router } = await renderRoute(`${ONE}?step=behavior`, me(["studio.assistants.manage"]))
   const prompt = await screen.findByRole("textbox", { name: /Talimat/ })
   await screen.findByLabelText(/top_p/)
-  return { prompt, saved }
+  return { prompt, saved, router }
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -137,6 +148,59 @@ describe("taslağı kaydetme (TPD)", () => {
     expect(saved).toHaveBeenCalledTimes(1)
     expect(save).toBeEnabled()
     expect(screen.getByRole("button", { name: "Yayınla" })).toBeDisabled()
+  })
+
+  it("sunucu hatası açık adımdaki alana bağlıysa kayıt bitince o alan odaklanır", async () => {
+    const { prompt } = await open({
+      status: 422,
+      body: {
+        error: {
+          code: "validation_error",
+          message: "x",
+          request_id: "r",
+          details: [{ field: "system_prompt", issue: "max" }],
+        },
+      },
+    })
+    const user = userEvent.setup()
+    await user.type(prompt, "x")
+    await user.click(screen.getByRole("button", { name: "Taslağı kaydet" }))
+    expect(await screen.findByRole("button", { name: "Kaydediliyor…" })).toBeDisabled()
+    expect(prompt).toBeDisabled()
+    await waitFor(() => expect(prompt).toHaveFocus())
+    expect(prompt).toHaveAttribute("aria-invalid", "true")
+  })
+
+  it("çoklu seçime bağlı sunucu hatasında bölümün başlığı odaklanır", async () => {
+    await open(apiError(422, "delegate_cycle"))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("button", { name: /Yetenekler/ }))
+    await user.click(await screen.findByRole("switch", { name: "Hesapla" }))
+    await user.click(screen.getByRole("button", { name: "Taslağı kaydet" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Alt asistanlar/ })).toHaveFocus())
+  })
+
+  it("araç sayısı hatasında ileti odaklanır", async () => {
+    await open(apiError(409, "tool_limit_reached"))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("button", { name: /Yetenekler/ }))
+    await user.click(await screen.findByRole("switch", { name: "Hesapla" }))
+    await user.click(screen.getByRole("button", { name: "Taslağı kaydet" }))
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus())
+  })
+
+  it("hatalı alan açık adımdaysa adres değişmez; alan odaklanır", async () => {
+    const { prompt, saved, router } = await open()
+    const user = userEvent.setup()
+    await user.clear(prompt)
+    const navigated = vi.fn()
+    const stop = router.subscribe("onBeforeNavigate", navigated)
+    await user.click(screen.getByRole("button", { name: "Taslağı kaydet" }))
+    await waitFor(() => expect(prompt).toHaveFocus())
+    stop()
+    expect(prompt).toHaveAttribute("aria-invalid", "true")
+    expect(navigated).not.toHaveBeenCalled()
+    expect(saved).not.toHaveBeenCalled()
   })
 
   it("hatalı alan başka adımdaysa kaydet o adıma götürür", async () => {

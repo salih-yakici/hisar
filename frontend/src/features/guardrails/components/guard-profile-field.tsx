@@ -147,6 +147,7 @@ export function GuardProfileField({
               id={switchId}
               checked={locked || semantic}
               disabled={locked}
+              aria-invalid={!!semanticError}
               onCheckedChange={onSemantic}
               aria-describedby={locked ? `${switchId}-locked` : undefined}
             />

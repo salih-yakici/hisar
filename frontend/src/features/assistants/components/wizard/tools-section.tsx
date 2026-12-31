@@ -81,7 +81,12 @@ export function ToolsSection({ toolSource, ...props }: ToolsSectionProps) {
           onChange={setQuery}
         />
         {[errors.tools?.message, errors.mcp?.message, errors.mcp_write_connections?.message].map(
-          (message) => message && <InlineError key={message}>{t(message)}</InlineError>
+          (message) =>
+            message && (
+              <InlineError data-invalid tabIndex={-1} key={message}>
+                {t(message)}
+              </InlineError>
+            )
         )}
       </div>
       {showSystems && (

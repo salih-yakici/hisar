@@ -114,6 +114,7 @@ export function CapabilitySection({
         id={`${id}-title`}
         aria-expanded={expanded}
         aria-controls={id}
+        data-invalid={flagged || undefined} // kayıt hatasında odak hedefi (`useErrorFocus`)
         onClick={() => setOpen(!expanded)}
         className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
       >

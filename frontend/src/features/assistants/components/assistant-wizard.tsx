@@ -23,6 +23,7 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
+import { useErrorFocus } from "../hooks/use-error-focus"
 import { wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import { WIZARD_STEPS, type WizardStepId } from "../wizard-steps"
@@ -156,6 +157,7 @@ function WizardBody({
   const values = useWatch({ control: form.control, compute: (v) => v })
   const { isDirty } = form.formState
   const pending = create.isPending || update.isPending
+  const { fieldsRef, openErrorStep, showServerError } = useErrorFocus({ form, step, onStep, pending })
   useEffect(() => {
     if (draftKey && isDirty) writeSession(draftKey, values, sessionOwner)
   }, [draftKey, isDirty, values, sessionOwner])
@@ -205,15 +207,10 @@ function WizardBody({
         }
       } catch (error) {
         applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS, SERVER_FIELD_MESSAGES)
-        const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).invalid))
-        if (first >= 0 && first !== step) onStep(first)
+        showServerError()
       }
     },
-    (errors) => {
-      // Aynı adımdaysa adres değişmez: sayfa başa sarmaz, hatalı alan odakta görünür kalır
-      const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => f in errors))
-      if (first >= 0 && first !== step) onStep(first)
-    }
+    () => void openErrorStep()
   )
 
   const last = step === WIZARD_STEPS.length - 1
@@ -292,6 +289,7 @@ function WizardBody({
         )}
       >
         <fieldset
+          ref={fieldsRef}
           disabled={pending || (!canManage && !unframed)}
           className="flex min-w-0 flex-col gap-6 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
         >
