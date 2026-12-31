@@ -291,11 +291,14 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   hoş görülür, adıyla yazılır); imaj ortamında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` yoktur. Açıldıktan sonra her
   `update.sh` denetimi kendiliğinden koşar (GD; kod çalıştırma açıksa `make sandbox-check` de); geçmezse uyarı verir,
   `.env`'ye dokunmaz.
-- **PDF yazı tipi** (TPD; ADR-042 eki): `hisar-sandbox:4`'te Liberation Sans, Serif ve Mono var (`fonts-liberation`, sabit
-  Debian anlık görüntüsünden). reportlab'ın Helvetica, Times ve Courier adları (on iki biçim) `reportlab_mods.py` ile
-  bunlara bağlanır; Türkçe harfler yazı tipi seçilmeden de basılır. Biri bağlı değilse imaj derlemesi durur. Geri dönüş:
-  değişikliği geri alan commit ve normal güncelleme (`update.sh`). `.env`'de `SANDBOX_IMAGE=hisar-sandbox:3` geri dönüş
-  değildir: küme servisi adı `sandbox-service.yaml`'dan okur, Compose da yeni içeriği `:3` adıyla derler.
+- **PDF yazı tipi** (TPD; ADR-042 eki): `hisar-sandbox:4`'te Arimo, Tinos ve Cousine var (`fonts-croscore`, sabit Debian
+  anlık görüntüsünden). reportlab'ın Helvetica, Times ve Courier adları (on iki biçim) `reportlab_mods.py` ile bunlara
+  bağlanır; Türkçe harfler yazı tipi seçilmeden de basılır, Helvetica ve Times ₺'yi de basar. Biri kendi ailesine bağlı
+  değilse imaj derlemesi durur. **Sınır:** Courier adında ₺, üç ailede ✓ ve ✗ basılmaz. **Geri dönüş:** değişikliği geri
+  alan commit ve normal güncelleme (`update.sh`). `.env`'de `SANDBOX_IMAGE=hisar-sandbox:3` geri dönüş değildir: küme
+  servisi adı `sandbox-service.yaml`'dan okur, Compose da yeni içeriği `:3` adıyla derler. Yalnız TPD geri alınırsa
+  içerik eski `:3` olmaz (Debian anlık görüntüsü yeni kalır, GGI): `:3` adı yeniden kullanılmaz, yeni etiket (`:5`)
+  verilir.
 - **Tek kullanımlık alan** (CAK; ADR-053 eki): kod oturumu `s-<24 hex>`, koşu bitince silinir; ömrü 90 sn, koşu
   yaşadıkça 15 sn'de bir yenilenir (toplam en çok `max_code_life_s` 3.000 sn). Süreç çökerse alan 90 sn içinde
   kendiliğinden düşer. Diskli alan yok; sohbetin dosyaları nesne deposunda arşivdir (aşağıda). Açık alan sınırı:

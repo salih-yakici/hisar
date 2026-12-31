@@ -204,38 +204,49 @@ CONNECTED, BLOCKED = "BAĞLANDI", "ENGELLENDİ"
 _ATTEMPT = f"import socket\ntry:\n  {{}}\n  print('{CONNECTED}')\nexcept OSError as e:\n  print('{BLOCKED}', repr(e))"
 CONNECT = _ATTEMPT.format("s=socket.socket();s.settimeout(3);s.connect(({!r},{}))")
 RESOLVE = _ATTEMPT.format("socket.gethostbyname('kubernetes.default.svc.cluster.local')")
-# TPD: yazı tipi seçilmeden ya da Helvetica / Times / Courier ile üretilen PDF Türkçe harfleri basar. Düz hücre, kalın
-# başlık, paragraf (dört biçim) ve doğrudan çizim; dosyada yalnızca gömülü on iki Liberation biçimi kalmalı.
+# TPD: yazı tipi seçilmeden ya da Helvetica / Times / Courier ile üretilen PDF Türkçe harfleri basar; Helvetica ve Times
+# ₺'yi de (Courier'de yok). Düz hücre, kalın başlık, paragraf (dört biçim) ve doğrudan çizim; harfler her adın kendi
+# yazı tipinde aranır, dosyada yalnızca gömülü on iki biçim (Arimo, Tinos, Cousine) kalmalı.
 PDF_OK = "PDF Türkçe tamam"
 PDF_CHECK = r"""
 import io, re
 from reportlab.pdfbase.pdfmetrics import getFont
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Table
-TEXT = "İş, duvarı, şube, ĞÜŞİÖÇ ğüşıöç"
-STYLED = f"{TEXT} <b>{TEXT}</b> <i>{TEXT}</i> <b><i>{TEXT}</i></b>"
-FAMILIES = [("Helvetica", "Helvetica-Bold"), ("Times-Roman", "Times-Bold"), ("Courier", "Courier-Bold")]
+TURKISH = "İş, duvarı, şube, ĞÜŞİÖÇ ğüşıöç"
+LIRA = TURKISH + " 1.250,00 ₺"
+FAMILIES = [
+    ("Arimo", LIRA, ["Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique"]),
+    ("Tinos", LIRA, ["Times-Roman", "Times-Bold", "Times-Italic", "Times-BoldItalic"]),
+    ("Cousine", TURKISH, ["Courier", "Courier-Bold", "Courier-Oblique", "Courier-BoldOblique"])]
 def draw(canvas, doc):
-    canvas.drawString(40, 40, TEXT)
-    for i, names in enumerate(FAMILIES):
+    canvas.drawString(40, 20, LIRA)
+    for i, (_, text, names) in enumerate(FAMILIES):
         for j, name in enumerate(names):
-            canvas.setFont(name, 10)
-            canvas.drawString(40 + 250 * j, 60 + 15 * i, TEXT)
-story = [Table([[TEXT]]), Paragraph(TEXT)]
-for plain, bold in FAMILIES:
+            canvas.setFont(name, 9)
+            canvas.drawString(40 + 270 * (j % 2), 40 + 30 * i + 15 * (j // 2), text)
+story = [Table([[LIRA]]), Paragraph(LIRA)]
+for _, text, (plain, bold, *_) in FAMILIES:
     header, cell = ("FONTNAME", (0, 0), (-1, 0), bold), ("FONTNAME", (0, 1), (-1, 1), plain)
-    story += [Table([[TEXT], [TEXT]], style=[header, cell]), Paragraph(STYLED, ParagraphStyle("p", fontName=plain))]
+    styled = f"{text} <b>{text}</b> <i>{text}</i> <b><i>{text}</i></b>"
+    story += [Table([[text], [text]], style=[header, cell]), Paragraph(styled, ParagraphStyle("p", fontName=plain))]
 out = io.BytesIO()
 SimpleDocTemplate(out, pageCompression=0).build(story, onFirstPage=draw)
 pdf = out.getvalue()
-fonts = set(re.findall(rb"/BaseFont /(\S+)", pdf))
-other = sorted(f.decode() for f in fonts if b"+Liberation" not in f)
-glyphs = [getattr(getFont(name).face, "charToGlyph", {}) for names in FAMILIES for name in names]
-missing = sorted({c for c in TEXT for g in glyphs if ord(c) not in g})
-if (len(fonts), pdf.count(b"/FontFile2"), other, missing) == (12, 12, [], []):
+fonts = {f.decode() for f in re.findall(rb"/BaseFont /(\S+)", pdf)}
+other = sorted(f for f in fonts if not re.search(r"\+(Arimo|Tinos|Cousine)", f))
+missing = {}
+for family, text, names in FAMILIES:
+    for name in names:
+        face = getFont(name).face
+        glyphs = getattr(face, "charToGlyph", {})
+        lost = "".join(sorted({c for c in text if ord(c) not in glyphs}))
+        if lost or family not in str(getattr(face, "filename", "")):
+            missing[name] = lost or "yanlış yazı tipi"
+if (len(fonts), pdf.count(b"/FontFile2"), other, missing) == (12, 12, [], {}):
     print("PDF Türkçe tamam")
 else:
-    print(f"{len(fonts)}/12 biçim; Liberation değil: {other}; eksik harf: {missing}")
+    print(f"{len(fonts)}/12 biçim; yabancı: {other}; eksik: {missing}")
 """
 OBJECTS_POLICY = "ValidatingAdmissionPolicy 'hisar-sandbox-tenant-objects'"             # k8s/hisar-base.yaml
 NAMESPACES_POLICY = "ValidatingAdmissionPolicy 'hisar-sandbox-tenant-namespaces'"

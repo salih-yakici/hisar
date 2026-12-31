@@ -10,11 +10,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg MPLCONFIGDIR=/tm
 # Debian güvenlik düzeltmeleri iki hafta önceki anlık görüntüden (§7.14, GGI; apt-get(8) -S). Valid-Until yalnızca bu
 # üç komutta atlanır: sabit tarihli anlık görüntüde tazelik denetiminin amacı yok, imza ve hash doğrulaması sürer
 # (apt.conf(5), snapshot.debian.org); imajın apt yapılandırmasına yazılmaz.
-# fonts-liberation (OFL; lisansı /usr/share/doc'ta kalır): reportlab_mods.py bağlar (TPD).
+# fonts-croscore (Arimo, Tinos, Cousine; OFL; lisansı /usr/share/doc'ta kalır): reportlab_mods.py bağlar (TPD).
 ARG APT_SNAPSHOT=20261209T000000Z
 RUN apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false update \
  && apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false -y upgrade \
- && apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false -y install --no-install-recommends fonts-liberation \
+ && apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false -y install --no-install-recommends fonts-croscore \
  && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /tmp/requirements.txt
@@ -28,12 +28,15 @@ COPY --chmod=644 reportlab_mods.py /usr/local/lib/python3.12/site-packages/repor
 
 USER 10001:10001
 WORKDIR /workspace
-# reportlab uyarlama modülünün ImportError'ını yutar: on iki addan biri Liberation'a bağlı değilse derleme durur
+# reportlab uyarlama modülünün ImportError'ını yutar: on iki addan biri kendi ailesine bağlı değilse derleme durur
 RUN python -c "import sys; from reportlab.pdfbase.pdfmetrics import getFont; \
-names = 'Helvetica Helvetica-Bold Helvetica-Oblique Helvetica-BoldOblique Times-Roman Times-Bold Times-Italic \
-Times-BoldItalic Courier Courier-Bold Courier-Oblique Courier-BoldOblique'.split(); \
-bad = [n for n in names if 'Liberation' not in str(getFont(n).face.name)]; \
-sys.exit(f'Liberation yazı tipine bağlı değil: {bad}' if bad else 0)"
+want = {'Helvetica': 'Arimo', 'Helvetica-Bold': 'Arimo-Bold', 'Helvetica-Oblique': 'Arimo-Italic', \
+'Helvetica-BoldOblique': 'Arimo-BoldItalic', 'Times-Roman': 'Tinos', 'Times-Bold': 'Tinos-Bold', \
+'Times-Italic': 'Tinos-Italic', 'Times-BoldItalic': 'Tinos-BoldItalic', 'Courier': 'Cousine', \
+'Courier-Bold': 'Cousine-Bold', 'Courier-Oblique': 'Cousine-Italic', 'Courier-BoldOblique': 'Cousine-BoldItalic'}; \
+got = {n: getattr(getFont(n).face.name, 'decode', lambda n=n: n)() for n in want}; \
+bad = {n: f for n, f in got.items() if f != want[n]}; \
+sys.exit(f'beklenen yazı tipine bağlı değil: {bad}' if bad else 0)"
 LABEL hisar-sandbox.image="4"
 # Kümede komut sandboxd'dir (şablon); süre claim'in ömrü
 CMD ["sleep", "60"]
