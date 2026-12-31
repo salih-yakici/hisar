@@ -1171,6 +1171,8 @@ GUNCELLE_STAMP=… bash ~/hisar/infra/host/update.sh …`). Neden giderilir (ör
 koşulur: plan yine eski commit'e göre çıkar, bakım penceresi ve uygulama derlemesi atlanmaz. Bayraksız yeni koşu
 "yeni commit yok" sayar: pencere açılmaz, uygulama eski `hisar-backend:local` imajıyla kalır. Durum kaydı kaldıysa
 komuta `--resume-drain-state` eklenir. `GUNCELLE_YEDEK` ilk koşunun GERİ DÖNÜŞ yedeğini taşır.
+Taşınan yedek ilk güncellemenin geri dönüşü içindir; sonradan gelen commit'i geri alırken o koşunun kendi yedeği
+kullanılır.
 Günlük üzerine yazılmasın diye `| tee -a ~/hisar-guncelle.log` kullan. Pencere kapandıktan sonraki bir hatada komut
 `update.sh --full` olur: pencere yeniden açılmaz, göç ve kasa zaten bitmiştir.
 
