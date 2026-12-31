@@ -1541,7 +1541,7 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
     names = [t["function"]["name"] for t in first["tools"]]
     assert {"run_code", "write_file", "read_file", "list_files"} <= set(names)
     run_desc = next(t for t in first["tools"] if t["function"]["name"] == "run_code")["function"]["description"]
-    assert "DejaVuSans.ttf" in run_desc and "Helvetica" in run_desc                 # Türkçe PDF ipucu
+    assert "DejaVu" not in run_desc and "Helvetica" not in run_desc                 # yazı tipi imajda, tarifte değil
     assert "Kullanıcının eklediği dosyalar input/, seçili skill'lerin dosyaları skills/<ad>/ altındadır." in run_desc
     assert "output/ klasörüne yaz; cevap bitince indirme olarak sunulur." in run_desc
     assert "run_code" not in first["messages"][0]["content"]                         # olgular yalnız tarifte

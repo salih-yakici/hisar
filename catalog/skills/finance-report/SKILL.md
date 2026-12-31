@@ -8,7 +8,7 @@ metadata:
   title: Finans raporu
   kind: task
   category: Finans
-  version: '1'
+  version: '2'
 ---
 
 # Finans raporu
@@ -24,8 +24,7 @@ metadata:
 3. **Grafikler** (matplotlib): dönem trendi, kalem / müşteri dağılımı, karşılaştırma çubuğu. Eksen ve başlıklar
    Türkçe.
 4. **PDF**: "pdf-report" skill'inin betiğini kullan (hesapladığın sonuçları JSON tanımına yaz, betik başlık, özet,
-   tablo, grafik ve varsayımları Türkçe fontla dizer). Betik yoksa reportlab'de DejaVu fontunu kaydet
-   (`os.path.join(matplotlib.get_data_path(), 'fonts/ttf')` › `DejaVuSans.ttf`, `DejaVuSans-Bold.ttf`).
+   tablo, grafik ve varsayımları Türkçe fontla dizer).
 5. **Cevapta** rapordaki ana rakamları da metin olarak ver (rapor açılmasa da okunabilsin).
 
 ## Kurallar

@@ -37,12 +37,6 @@ CODE_MAX = 40_000
 READ_TEXT_MAX = 20_000
 WRITE_MAX = 2_000_000
 
-# reportlab'in yerleşik Helvetica'sı ğ, ş, ı, İ basmaz (sunucudaki ilk PDF raporunda görüldü); matplotlib'in
-# getirdiği DejaVu imajda hazır
-PDF_FONT_HINT = ("Türkçe metinli PDF: reportlab'in yerleşik Helvetica'sı ğ, ş, ı, İ basmaz; "
-                 "os.path.join(matplotlib.get_data_path(), 'fonts/ttf') altındaki DejaVuSans.ttf ve "
-                 "DejaVuSans-Bold.ttf'yi pdfmetrics.registerFont(TTFont(...)) ile kaydet, bütün stillerde onu kullan.")
-
 SCHEMAS: dict[str, dict[str, Any]] = {
     "run_code": {
         "description": "Yalıtılmış çalışma alanında (/workspace) kod çalıştırır: Python (pandas, numpy, openpyxl, "
@@ -50,7 +44,7 @@ SCHEMAS: dict[str, dict[str, Any]] = {
                        "dosya üretimi için kullan. Ağ yok, paket kurulamaz. Kullanıcının eklediği dosyalar input/, "
                        "seçili skill'lerin dosyaları skills/<ad>/ altındadır. Kullanıcıya verilecek dosyaları "
                        "output/ klasörüne yaz; cevap bitince indirme olarak sunulur. Çıktı: stdout, stderr, çıkış "
-                       "kodu. " + PDF_FONT_HINT,
+                       "kodu.",
         "parameters": {"type": "object", "properties": {
             "code": {"type": "string", "description": "Çalıştırılacak kod"},
             "language": {"type": "string", "enum": ["python", "bash"],
