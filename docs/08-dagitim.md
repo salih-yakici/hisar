@@ -157,7 +157,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme + koruma API'si (g
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
 | `sandbox-k8s` | `rancher/k3s` (özetle sabit) | kod çalıştırma kümesi (ADR-042, M1): tek düğümlü k3s, `privileged` (kendi containerd'si; Docker soketi yok). İçinde agent-sandbox denetleyicisi, `sandbox-service` (2 kopya, NodePort 30840 yalnızca `sandboxk8s` iç ağında), çıkış vekili `sandbox-egress` (2 kopya) ve kurumların sandbox pod'ları — aşağıda › Sandbox |
-| (sandbox pod'ları) | `hisar-sandbox:3` + `hisar-sandboxd:v1.0.6` | kurumun namespace'inde, agent-sandbox şablonundan; gVisor (sunucu), ağ yok (izin listesi varsa yalnızca vekil), kök değil, salt okunur kök, CPU / bellek sınırı, süre claim'in ömrü |
+| (sandbox pod'ları) | `hisar-sandbox:4` + `hisar-sandboxd:v1.0.6` | kurumun namespace'inde, agent-sandbox şablonundan; gVisor (sunucu), ağ yok (izin listesi varsa yalnızca vekil), kök değil, salt okunur kök, CPU / bellek sınırı, süre claim'in ömrü |
 
 **Süreç paketleri (M6, ADR-069).** portal-api `apps/portal_api`, ops-api ve operatör CLI'ı `apps/ops_api`
 (`python -m apps.ops_api.cli`, `infra/Makefile` hedefleri). İki bileşimin ortak kodu (ayar sınıfı, kiracı işlemi,
@@ -291,6 +291,11 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   hoş görülür, adıyla yazılır); imaj ortamında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` yoktur. Açıldıktan sonra her
   `update.sh` denetimi kendiliğinden koşar (GD; kod çalıştırma açıksa `make sandbox-check` de); geçmezse uyarı verir,
   `.env`'ye dokunmaz.
+- **PDF yazı tipi** (TPD; ADR-042 eki): `hisar-sandbox:4`'te Liberation Sans, Serif ve Mono var (`fonts-liberation`, sabit
+  Debian anlık görüntüsünden). reportlab'ın Helvetica, Times ve Courier adları (on iki biçim) `reportlab_mods.py` ile
+  bunlara bağlanır; Türkçe harfler yazı tipi seçilmeden de basılır. Biri bağlı değilse imaj derlemesi durur. Geri dönüş:
+  değişikliği geri alan commit ve normal güncelleme (`update.sh`). `.env`'de `SANDBOX_IMAGE=hisar-sandbox:3` geri dönüş
+  değildir: küme servisi adı `sandbox-service.yaml`'dan okur, Compose da yeni içeriği `:3` adıyla derler.
 - **Tek kullanımlık alan** (CAK; ADR-053 eki): kod oturumu `s-<24 hex>`, koşu bitince silinir; ömrü 90 sn, koşu
   yaşadıkça 15 sn'de bir yenilenir (toplam en çok `max_code_life_s` 3.000 sn). Süreç çökerse alan 90 sn içinde
   kendiliğinden düşer. Diskli alan yok; sohbetin dosyaları nesne deposunda arşivdir (aşağıda). Açık alan sınırı:
@@ -316,7 +321,8 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
 - **Taşma davranışı**: fork bombası bellek sınırını doldurursa çekirdek `sandboxd`'yi de öldürebilir; Kubernetes
   konteyneri yeniden başlatır (~1 sn), çalışma alanı korunur, yarıdaki komut ölür. Yalnızca o kurumun oturumu etkilenir.
 - **Kaçış denetimi**: `make sandbox-check` — kaçış (`k8s_escape_check.py`: ağ, jeton, kök, yetki, fork bombası,
-  bellek, süre, paketler, başka kurumdan `sandboxd`, sandbox-service'in kurum dışı yazması, yetkili pod, Prometheus
+  bellek, süre, paketler, PDF'te Türkçe harfler ve gömülü yazı tipi, başka kurumdan `sandboxd`,
+  sandbox-service'in kurum dışı yazması, yetkili pod, Prometheus
   hesabının yetkisi; `kubectl` 180 sn'de dönmezse komutu `SAPMA` satırında yazar, denetim durur, deneme alanları
   yine silinir, DKD; red beklenen deneme yalnızca reddin kendi izi görülünce geçer, komutun hata vermesi yetmez), ağ
   (`k8s_network_check.py`, agent-service'in içinden; internet gerektirir) ve sohbet dosyası arşivi

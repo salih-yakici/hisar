@@ -28,7 +28,7 @@ KUBECTL_TIMEOUT_S = 180.0             # en uzun beklemeden (READY_WAIT_S) uzun
 DELETE_TIMEOUT_S = 60.0               # `--wait=false` silme beklemez
 READY_WAIT_S = 120
 SIGKILL_EXIT = 137                    # 128 + SIGKILL (9): süre sınırında öldürülen süreç
-SANDBOX_IMAGE = sys.argv[1] if len(sys.argv) > 1 else "hisar-sandbox:3"
+SANDBOX_IMAGE = sys.argv[1] if len(sys.argv) > 1 else "hisar-sandbox:4"
 
 SECURE = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
 
@@ -204,6 +204,39 @@ CONNECTED, BLOCKED = "BAĞLANDI", "ENGELLENDİ"
 _ATTEMPT = f"import socket\ntry:\n  {{}}\n  print('{CONNECTED}')\nexcept OSError as e:\n  print('{BLOCKED}', repr(e))"
 CONNECT = _ATTEMPT.format("s=socket.socket();s.settimeout(3);s.connect(({!r},{}))")
 RESOLVE = _ATTEMPT.format("socket.gethostbyname('kubernetes.default.svc.cluster.local')")
+# TPD: yazı tipi seçilmeden ya da Helvetica / Times / Courier ile üretilen PDF Türkçe harfleri basar. Düz hücre, kalın
+# başlık, paragraf (dört biçim) ve doğrudan çizim; dosyada yalnızca gömülü on iki Liberation biçimi kalmalı.
+PDF_OK = "PDF Türkçe tamam"
+PDF_CHECK = r"""
+import io, re
+from reportlab.pdfbase.pdfmetrics import getFont
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Table
+TEXT = "İş, duvarı, şube, ĞÜŞİÖÇ ğüşıöç"
+STYLED = f"{TEXT} <b>{TEXT}</b> <i>{TEXT}</i> <b><i>{TEXT}</i></b>"
+FAMILIES = [("Helvetica", "Helvetica-Bold"), ("Times-Roman", "Times-Bold"), ("Courier", "Courier-Bold")]
+def draw(canvas, doc):
+    canvas.drawString(40, 40, TEXT)
+    for i, names in enumerate(FAMILIES):
+        for j, name in enumerate(names):
+            canvas.setFont(name, 10)
+            canvas.drawString(40 + 250 * j, 60 + 15 * i, TEXT)
+story = [Table([[TEXT]]), Paragraph(TEXT)]
+for plain, bold in FAMILIES:
+    header, cell = ("FONTNAME", (0, 0), (-1, 0), bold), ("FONTNAME", (0, 1), (-1, 1), plain)
+    story += [Table([[TEXT], [TEXT]], style=[header, cell]), Paragraph(STYLED, ParagraphStyle("p", fontName=plain))]
+out = io.BytesIO()
+SimpleDocTemplate(out, pageCompression=0).build(story, onFirstPage=draw)
+pdf = out.getvalue()
+fonts = set(re.findall(rb"/BaseFont /(\S+)", pdf))
+other = sorted(f.decode() for f in fonts if b"+Liberation" not in f)
+glyphs = [getattr(getFont(name).face, "charToGlyph", {}) for names in FAMILIES for name in names]
+missing = sorted({c for c in TEXT for g in glyphs if ord(c) not in g})
+if (len(fonts), pdf.count(b"/FontFile2"), other, missing) == (12, 12, [], []):
+    print("PDF Türkçe tamam")
+else:
+    print(f"{len(fonts)}/12 biçim; Liberation değil: {other}; eksik harf: {missing}")
+"""
 OBJECTS_POLICY = "ValidatingAdmissionPolicy 'hisar-sandbox-tenant-objects'"             # k8s/hisar-base.yaml
 NAMESPACES_POLICY = "ValidatingAdmissionPolicy 'hisar-sandbox-tenant-namespaces'"
 
@@ -252,6 +285,8 @@ def _pod_checks(pod: str) -> None:
     expect("süre sınırı", ok=code == SIGKILL_EXIT, detail=f"çıkış {code}")
     code, out = py(pod, "import pandas,openpyxl,matplotlib,reportlab,docx;print('paketler tamam')", 60)
     expect("paketler", ok="paketler tamam" in out, detail=out.splitlines()[-1] if out else "")
+    code, out = py(pod, PDF_CHECK, 60)
+    expect("PDF'te Türkçe harfler", ok=code == 0 and PDF_OK in out, detail=out.splitlines()[-1] if out else "")
     expect("yeniden başlama (bilgi)", ok=True, detail=restarts(pod))
 
 
