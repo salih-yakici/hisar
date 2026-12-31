@@ -1,43 +1,64 @@
-/** Kayıt hatasında hatalı alana götürme (TPD): başka adımdaysa o adım açılır, açık adımdaysa alan odaklanır. */
+/** Doğrulama ya da kayıt hatasında hatalı alana götürme (TPD): alanın adımı açılır, alan (ya da hatası) odaklanır.
+ * Formun tek odak sahibi budur (`shouldFocusError: false`): kütüphane yalnız kayıtlı girdiyi odaklayabilir, seçim
+ * listelerinin (araç, alt asistan, koleksiyon) hatasını atlar. */
 import { useEffect, useRef, useState } from "react"
 import type { UseFormReturn } from "react-hook-form"
 
 import type { WizardValues } from "@/features/assistants/schemas"
 import { WIZARD_STEPS } from "@/features/assistants/wizard-steps"
 
+/** `keepScroll`: sayfa başa sarmaz (hatalı alana gidiliyor, yerini odak belirler). */
+export type OnStep = (index: number, options?: { keepScroll?: boolean }) => void
+
 type Options = {
   form: UseFormReturn<WizardValues>
   step: number
-  onStep: (index: number) => void
+  onStep: OnStep
   /** Kayıt sürüyor: alanlar kapalı, odak alamaz */
   pending: boolean
 }
 
+const INVALID_FIELD = '[aria-invalid="true"]'
+
+/** Görünen ilk hata: girdinin kendisi; girdisi işaretlenemeyen seçimde `data-invalid` taşıyan ileti ya da bölüm
+ * başlığı. Bölüm açıksa başlığı yerine içindeki hatalı girdi. */
+function firstError(area: HTMLElement): HTMLElement | undefined {
+  const shown = (root: HTMLElement, selector: string) =>
+    [...root.querySelectorAll<HTMLElement>(selector)].find((el) => !el.closest("[hidden]"))
+  const first = shown(area, `${INVALID_FIELD}, [data-invalid]`)
+  const section = first?.closest("section")
+  return (section && shown(section, INVALID_FIELD)) ?? first
+}
+
 export function useErrorFocus({ form, step, onStep, pending }: Options) {
   const fieldsRef = useRef<HTMLFieldSetElement>(null)
-  const [requests, setRequests] = useState(0)
+  // Kayıt sürerken adım değişebilir: karşılaştırma hatanın geldiği andaki adımla
+  const stepRef = useRef(step)
+  const [target, setTarget] = useState<{ step: number } | null>(null)
+  const handled = useRef(target)
 
-  // Sunucu hatası geldiğinde alanlar hâlâ kapalıdır; odak, açıldıkları çizimden sonra verilir. Alanın kendisi
-  // işaretlenemiyorsa (çoklu seçim bölümleri) hatalı bölümün başlığı odaklanır.
   useEffect(() => {
-    if (requests === 0 || pending) return
-    const area = fieldsRef.current
-    const target =
-      area?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? area?.querySelector<HTMLElement>("[data-invalid]")
-    target?.focus()
-  }, [requests, pending])
+    stepRef.current = step
+  }, [step])
 
-  /** Hatalı ilk adımı açar; hata zaten açık adımdaysa adres değişmez (sayfa başa sarmasın) ve `true` döner. */
-  function openErrorStep(): boolean {
-    const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).invalid))
-    if (first >= 0 && first !== step) onStep(first)
-    return first === step
+  // Odak, hatalı adım çizilip alanlar açıldıktan sonra verilir
+  useEffect(() => {
+    if (!target || handled.current === target || pending || step !== target.step) return
+    handled.current = target
+    const el = fieldsRef.current && firstError(fieldsRef.current)
+    // Tarayıcının odak kaydırması metin kutusunda imleci esas alır, yapışık şerit payını (`scroll-mt`) saymaz
+    el?.focus({ preventScroll: true })
+    el?.scrollIntoView?.({ block: "nearest" })
+  }, [target, pending, step])
+
+  /** `from` adımından başlayarak ilk hatalı alana götürür; hata yoksa bir şey yapmaz. Hata açık adımdaysa adres
+   * değişmez. */
+  function showErrors(from = 0) {
+    const index = WIZARD_STEPS.findIndex((s, i) => i >= from && s.fields.some((f) => form.getFieldState(f).invalid))
+    if (index < 0) return
+    if (index !== stepRef.current) onStep(index, { keepScroll: true })
+    setTarget({ step: index })
   }
 
-  /** Sunucunun alana yazdığı hata. İstemci doğrulamasında odağı form kütüphanesi verir. */
-  function showServerError() {
-    if (openErrorStep()) setRequests((n) => n + 1)
-  }
-
-  return { fieldsRef, openErrorStep, showServerError }
+  return { fieldsRef, showErrors }
 }

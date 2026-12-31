@@ -1,8 +1,8 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { PENDING, me, renderRoute, stubApi } from "@/test/app-router"
+import { PENDING, apiError, me, renderRoute, stubApi } from "@/test/app-router"
 
 const ADMIN = me(["studio.assistants.manage"])
 
@@ -42,6 +42,36 @@ describe("sihirbaz › Değerlendir adımı (SAS)", () => {
     // Yeni asistanda kaydetme altta kalır, şerit yok (TPD)
     expect(screen.getByRole("button", { name: "Taslak olarak oluştur" })).toBeEnabled()
     expect(screen.queryByRole("button", { name: "Taslağı kaydet" })).toBeNull()
+  })
+})
+
+describe("sihirbaz › yeni asistanda sunucu hatası (TPD)", () => {
+  it("son adımda ada bağlı hata ilk adımı açar; şablon paneli gelse de hata kalır ve ad odaklanır", async () => {
+    const template = {
+      category: "Genel",
+      document_types: [],
+      evaluation: null,
+      example_questions: [],
+      task_prompt: "",
+      version: 1,
+      slug: "ik",
+      name: "İK asistanı",
+      description: "İK soruları.",
+      verified: false,
+      definition: { model: "strong", system_prompt: "Yardım et.", tools: [] },
+    }
+    const fetch = stubApi({
+      "/catalog/assistants": [template],
+      "/assistants": () => {
+        const init = (fetch.mock.lastCall as unknown as [string, RequestInit?])[1]
+        return init?.method === "POST" ? apiError(409, "assistant_limit_reached") : []
+      },
+    })
+    await renderRoute("/assistants/new?template=ik&step=try", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: "Taslak olarak oluştur" }))
+    const name = await screen.findByRole("textbox", { name: "Asistanın adı" })
+    await waitFor(() => expect(name).toHaveFocus())
+    expect(name).toHaveAttribute("aria-invalid", "true")
   })
 })
 

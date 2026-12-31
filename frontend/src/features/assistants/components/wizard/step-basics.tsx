@@ -4,6 +4,7 @@ import { Controller, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { AssistantArt } from "@/components/shared/assistant-art"
 import { CollectionPicker } from "@/components/shared/collection-picker"
+import { InlineError } from "@/components/shared/inline-error"
 import { FormField } from "@/components/shared/form-field"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
@@ -73,6 +74,7 @@ export function StepKnowledge({ form }: { form: Form }) {
   // kullanıcısı yalnızca kendi gruplarının gördüğünde.
   const collections = useCollectionChoices()
   const { t } = useTranslation()
+  const error = form.formState.errors.collection_ids?.message
   return (
     <>
       <StepHead
@@ -91,6 +93,11 @@ export function StepKnowledge({ form }: { form: Form }) {
             <CollectionPicker collections={collections.data ?? []} value={field.value} onChange={field.onChange} />
           )}
         />
+      )}
+      {error && (
+        <InlineError data-invalid tabIndex={-1}>
+          {t(error)}
+        </InlineError>
       )}
       <DocumentTools form={form} />
     </>

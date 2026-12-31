@@ -124,7 +124,7 @@ export function AssistantPage() {
         key={assistant.data.id}
         assistant={assistant.data}
         step={index >= 0 ? index : fallback}
-        onStep={(i) => navigate({ search: { step: WIZARD_STEPS[i].id } })}
+        onStep={(i, o) => navigate({ search: { step: WIZARD_STEPS[i].id }, resetScroll: !o?.keepScroll })}
         canManage={canEdit}
         canPublish={canPublish}
       />

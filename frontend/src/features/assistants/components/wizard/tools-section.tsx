@@ -58,6 +58,8 @@ export function ToolsSection({ toolSource, ...props }: ToolsSectionProps) {
   // Açık yazma aracı kalmasa da otomatik kip görünür: listede kalan eski ad kaydı engeller
   const showApiWrite = !!connections.data && writable.length > 0 && (writeTools.length > 0 || v.api_write === "auto")
   const showSystems = !connections.data || systems.length > 0 || !query.trim()
+  // Otomatik araç hatası kendi kutusunda yazar; arama kutuyu gizlediyse burada
+  const hiddenAutoError = showSystems && showApiWrite ? undefined : errors.api_auto_tools
   return (
     <section aria-labelledby="capability-tool" className="rounded-xl border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5">
@@ -80,14 +82,16 @@ export function ToolsSection({ toolSource, ...props }: ToolsSectionProps) {
           value={query}
           onChange={setQuery}
         />
-        {[errors.tools?.message, errors.mcp?.message, errors.mcp_write_connections?.message].map(
-          (message) =>
-            message && (
-              <InlineError data-invalid tabIndex={-1} key={message}>
-                {t(message)}
-              </InlineError>
-            )
-        )}
+        {[errors.tools, errors.mcp, errors.mcp_write_connections, hiddenAutoError]
+          .map((e) => e?.message)
+          .map(
+            (message) =>
+              message && (
+                <InlineError data-invalid tabIndex={-1} key={message}>
+                  {t(message)}
+                </InlineError>
+              )
+          )}
       </div>
       {showSystems && (
         <div role="group" aria-labelledby="wz-systems">

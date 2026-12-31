@@ -64,7 +64,7 @@ export function SkillsSection({ form }: { form: Form }) {
       summary={names.length ? names.join(", ") : t("Seçilmedi")}
       count={String(chosenSkills.length)}
       error={errors.skills?.message}
-      invalid={missing.length > 0}
+      attention={missing.length > 0}
     >
       {skills.isPending ? (
         <LoadingSkeleton rows={2} />

@@ -87,7 +87,9 @@ export function ApiWritePicker({ form, writeTools }: { form: Form; writeTools: s
                 ))}
               </div>
               {form.formState.errors.api_auto_tools?.message && (
-                <InlineError className="text-xs">{t(form.formState.errors.api_auto_tools.message)}</InlineError>
+                <InlineError data-invalid tabIndex={-1} className="text-xs">
+                  {t(form.formState.errors.api_auto_tools.message)}
+                </InlineError>
               )}
             </div>
           )}

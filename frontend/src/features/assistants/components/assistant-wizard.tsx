@@ -23,7 +23,7 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { useErrorFocus } from "../hooks/use-error-focus"
+import { type OnStep, useErrorFocus } from "../hooks/use-error-focus"
 import { wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import { WIZARD_STEPS, type WizardStepId } from "../wizard-steps"
@@ -60,7 +60,7 @@ type WizardProps = {
   assistant?: Assistant
   initialTemplate?: string
   step: number
-  onStep: (index: number) => void
+  onStep: OnStep
   /** Taslağı düzenleyebilir mi: kişinin kademesi `düzenler` ve üstü (YT3; `access`'ten, rol adından değil) */
   canManage: boolean
   /** Yayınlayabilir mi (Yayınla / Teste yayınla / Üretime al / Bu sürüme dön): `düzenler` kademesi ya da
@@ -152,12 +152,13 @@ function WizardBody({
     defaultValues: defaults,
     mode: "onSubmit",
     reValidateMode: "onChange",
+    shouldFocusError: false, // odak `useErrorFocus`ta
   })
   useReasoningSync(form, !editing) // düşünme seçimi: yeni asistanda modelin önerisi, model değişince temizlik (RE)
   const values = useWatch({ control: form.control, compute: (v) => v })
   const { isDirty } = form.formState
   const pending = create.isPending || update.isPending
-  const { fieldsRef, openErrorStep, showServerError } = useErrorFocus({ form, step, onStep, pending })
+  const { fieldsRef, showErrors } = useErrorFocus({ form, step, onStep, pending })
   useEffect(() => {
     if (draftKey && isDirty) writeSession(draftKey, values, sessionOwner)
   }, [draftKey, isDirty, values, sessionOwner])
@@ -165,53 +166,53 @@ function WizardBody({
   async function go(index: number) {
     if (index > step) {
       const fields = WIZARD_STEPS.slice(step, index).flatMap((s) => [...s.fields])
-      if (!(await form.trigger(fields))) return
+      if (!(await form.trigger(fields))) return showErrors(step)
     }
     setReached((r) => Math.max(r, index))
     onStep(index)
   }
 
-  const save = form.handleSubmit(
-    async (v) => {
-      if (pending) return
-      try {
-        if (assistant) {
-          const saved = await update.mutateAsync({
-            id: assistant.id,
-            body: {
-              name: v.name,
-              description: v.description || null,
-              definition: definitionOf(v, samplingParamsFor(models, v.model), reasoningSpecFor(models, v.model)),
-              collection_ids: v.collection_ids,
-            },
-          })
-          toast.success(t("“{{name}}” taslağı kaydedildi; yayınlayınca kanallara geçer.", { name: saved.name }))
-          form.reset(fromAssistant(saved))
-        } else {
-          const created = await create.mutateAsync({
-            template_slug: v.template_slug || null,
+  const submit = form.handleSubmit(async (v) => {
+    if (pending) return
+    try {
+      if (assistant) {
+        const saved = await update.mutateAsync({
+          id: assistant.id,
+          body: {
             name: v.name,
             description: v.description || null,
-            collection_ids: v.collection_ids,
             definition: definitionOf(v, samplingParamsFor(models, v.model), reasoningSpecFor(models, v.model)),
-          })
-          if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
-          else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
-          if (draftKey) clearSession(draftKey, sessionOwner)
-          toast.success(t("“{{name}}” taslak olarak oluşturuldu; dene ve yayınla.", { name: created.name }))
-          await navigate({
-            to: "/assistants/$assistantId",
-            params: { assistantId: created.id },
-            search: { step: "try" },
-          })
-        }
-      } catch (error) {
-        applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS, SERVER_FIELD_MESSAGES)
-        showServerError()
+            collection_ids: v.collection_ids,
+          },
+        })
+        toast.success(t("“{{name}}” taslağı kaydedildi; yayınlayınca kanallara geçer.", { name: saved.name }))
+        form.reset(fromAssistant(saved))
+      } else {
+        const created = await create.mutateAsync({
+          template_slug: v.template_slug || null,
+          name: v.name,
+          description: v.description || null,
+          collection_ids: v.collection_ids,
+          definition: definitionOf(v, samplingParamsFor(models, v.model), reasoningSpecFor(models, v.model)),
+        })
+        if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
+        else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
+        if (draftKey) clearSession(draftKey, sessionOwner)
+        toast.success(t("“{{name}}” taslak olarak oluşturuldu; dene ve yayınla.", { name: created.name }))
+        await navigate({
+          to: "/assistants/$assistantId",
+          params: { assistantId: created.id },
+          search: { step: "try" },
+        })
       }
-    },
-    () => void openErrorStep()
-  )
+    } catch (error) {
+      applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS, SERVER_FIELD_MESSAGES)
+    }
+  })
+  async function save() {
+    await submit()
+    showErrors() // istemci doğrulaması ya da sunucunun alana yazdığı hata
+  }
 
   const last = step === WIZARD_STEPS.length - 1
   const id = WIZARD_STEPS[step].id
@@ -283,9 +284,9 @@ function WizardBody({
         className={cn(
           "grid grid-cols-[minmax(0,1fr)] gap-6",
           !unframed && "lg:grid-cols-[minmax(0,1fr)_320px]",
-          // Odaklanan ya da hatalı alan yapışık şeridin arkasında kalmaz
-          editing &&
-            "[&_:is(a,input,textarea,select,button)]:scroll-mt-64 sm:[&_:is(a,input,textarea,select,button)]:scroll-mt-44"
+          // Odaklanan ya da hatalı alan (üstte etiketi, altta iletisiyle) yapışık başlığın ve şeridin arkasında kalmaz
+          "[&_:is(a,input,textarea,select,button,[data-invalid])]:scroll-mt-(--top) [&_:is(a,input,textarea,select,button,[data-invalid])]:scroll-mb-12",
+          editing ? "[--top:--spacing(64)] sm:[--top:--spacing(48)]" : "[--top:--spacing(24)]"
         )}
       >
         <fieldset

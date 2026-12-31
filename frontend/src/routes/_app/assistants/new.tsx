@@ -62,27 +62,26 @@ function NewAssistantPage() {
     0,
     WIZARD_STEPS.findIndex((s) => s.id === stepId)
   )
-  const wizard = (
-    <ConnectedWizard
-      guard={(slot) => <GuardProfileField {...slot} />}
-      codeExecAvailable={me.features?.code_exec ?? true}
-      browserAvailable={me.features?.browser ?? false}
-      webSearchAvailable={me.features?.web_search ?? false}
-      presentationsAvailable={me.features?.presentations ?? false}
-      canManagePresentations={can(me, "docgen.templates.manage")}
-      browserNoDomains={networkClosed}
-      initialTemplate={template}
-      onChangeStart={() => start({})}
-      step={stepIndex}
-      onStep={(i) => navigate({ search: (s) => ({ ...s, step: WIZARD_STEPS[i].id }), replace: false })}
-      canManage
-    />
-  )
-  if (!template || stepIndex > 0) return wizard
+  // Sihirbaz her adımda aynı yerde durur: panel gelip gidince yeniden kurulup form hatasını ve avatarı yitirmesin
   return (
     <div className="flex flex-col gap-4">
-      <TemplateReadinessPanel slug={template} env={env} />
-      {wizard}
+      {template && stepIndex === 0 && <TemplateReadinessPanel slug={template} env={env} />}
+      <ConnectedWizard
+        guard={(slot) => <GuardProfileField {...slot} />}
+        codeExecAvailable={me.features?.code_exec ?? true}
+        browserAvailable={me.features?.browser ?? false}
+        webSearchAvailable={me.features?.web_search ?? false}
+        presentationsAvailable={me.features?.presentations ?? false}
+        canManagePresentations={can(me, "docgen.templates.manage")}
+        browserNoDomains={networkClosed}
+        initialTemplate={template}
+        onChangeStart={() => start({})}
+        step={stepIndex}
+        onStep={(i, o) =>
+          navigate({ search: (s) => ({ ...s, step: WIZARD_STEPS[i].id }), replace: false, resetScroll: !o?.keepScroll })
+        }
+        canManage
+      />
     </div>
   )
 }

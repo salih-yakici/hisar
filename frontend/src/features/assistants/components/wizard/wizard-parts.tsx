@@ -79,6 +79,7 @@ export function CapabilitySection({
   defaultOpen = false,
   error,
   invalid = false,
+  attention = false,
   children,
 }: {
   id: string
@@ -94,13 +95,16 @@ export function CapabilitySection({
   error?: string
   /** İçeride hatalı alan var ama başlık altına yazılacak tek metin yok (ör. ses kanalının alanları): bölüm açılır */
   invalid?: boolean
+  /** Form hatası olmayan uyarı (ör. artık bulunmayan seçim): bölüm açılır ve işaretlenir, hata odağı almaz */
+  attention?: boolean
   children: ReactNode
 }) {
   const { t } = useTranslation()
-  const flagged = !!error || invalid
+  const failed = !!error || invalid
+  const flagged = failed || attention
   const [open, setOpen] = useState(defaultOpen || flagged)
   // Türetilmiş durum: yeni hata katı açar (bir kez); hata kalkınca açıklık korunur
-  const errorKey = error ?? (invalid ? INVALID : undefined)
+  const errorKey = error ?? (invalid || attention ? INVALID : undefined)
   const [seenError, setSeenError] = useState(errorKey)
   if (errorKey !== seenError) {
     setSeenError(errorKey)
@@ -114,7 +118,7 @@ export function CapabilitySection({
         id={`${id}-title`}
         aria-expanded={expanded}
         aria-controls={id}
-        data-invalid={flagged || undefined} // kayıt hatasında odak hedefi (`useErrorFocus`)
+        data-invalid={failed || undefined} // hatada odak hedefi (`useErrorFocus`)
         onClick={() => setOpen(!expanded)}
         className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
