@@ -372,7 +372,8 @@ services:
       KC_PROXY_TRUSTED_ADDRESSES: 172.30.240.250
       KC_HEALTH_ENABLED: "true"
       # CVE-2026-114938 (Java4Shell) ara önlemi, ADR-035 eki: Java'nın hatalı Base64 hızlandırıcısı kapalı. Java
-      # 21.0.13.1.2 ve sonrasını taşıyan Keycloak imajına geçince satır ve testi kaldırılır; en geç 2027-01-31'de TL'ye
+      # 21.0.13.1.2 ve sonrasını taşıyan Keycloak imajına geçince satır ve testi kaldırılır; en geç 2027-01-31'de
+      # TL'ye sorulur.
       JAVA_OPTS_APPEND: "-XX:-UseBASE64Intrinsics"
       # Loglar JSON (Loki ayrıştırır); kullanıcı/yönetim olayları bilgi seviyesinde (alarm: docs/08)
       KC_LOG_CONSOLE_OUTPUT: json
