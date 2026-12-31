@@ -111,11 +111,12 @@ class KeycloakRealmUserOps:
         await self._admin(realm, "POST", f"/realms/{realm}/users/{subject}/logout", ok=(204, 404))
 
     async def send_setup_email(self, slug: str, subject: str) -> None:
-        """Parola belirleme (ve e-posta doğrulama) bağlantısı, kurum realm'inin teması ve SMTP'siyle."""
+        """E-posta doğrulama ve parola belirleme bağlantısı, kurum realm'inin teması ve SMTP'siyle. Keycloak 26.8
+        adresi yalnızca `VERIFY_EMAIL` eylemiyle doğrulanmış sayar; yoksa kişiye ikinci bir e-posta gider."""
         realm = realm_of(slug)
         await self._admin(realm, "PUT", f"/realms/{realm}/users/{subject}/execute-actions-email",
                           params={"client_id": PORTAL_CLIENT, "redirect_uri": f"{self._portal}/api/auth/login",
-                                  "lifespan": str(SETUP_LIFESPAN_S)}, json=["UPDATE_PASSWORD"])
+                                  "lifespan": str(SETUP_LIFESPAN_S)}, json=["VERIFY_EMAIL", "UPDATE_PASSWORD"])
 
     async def system_roles(self, slug: str, roles: tuple[str, ...]) -> dict[str, str]:
         """Kurum realm'inde sistem rolü olan hesaplar: `sub` → rol (`owner`, ...). Birden fazlaysa listede önce gelen

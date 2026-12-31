@@ -14,7 +14,7 @@ from modules.platform.domain.sso import GROUP_CLAIM_KEY, Protocol
 # --- SSO grup eşlemesi (YT2 K7): Keycloak'ın kendi IdP eşleyicisi ------------------------------------------------
 #
 # OIDC "Advanced Claim to Group" (`oidc-advanced-group-idp-mapper`), SAML "Advanced Attribute to Group"
-# (`saml-advanced-group-idp-mapper`); Keycloak 26.7.5 kaynağında doğrulandı (services/.../broker/oidc/mappers/
+# (`saml-advanced-group-idp-mapper`); Keycloak 26.8.3 kaynağında doğrulandı (services/.../broker/oidc/mappers/
 # AdvancedClaimToGroupMapper.java, .../saml/mappers/AdvancedAttributeToGroupMapper.java, AbstractClaimToGroupMapper):
 # - talep / öznitelik dizi ise öğelerden biri eşleşirse uyar (`AbstractClaimMapper.valueEquals` List dalı);
 # - grup yolu `group` ayarında (`ConfigConstants.GROUP`), `findGroupByPath` ile çözülür;
@@ -25,7 +25,9 @@ from modules.platform.domain.sso import GROUP_CLAIM_KEY, Protocol
 # - OIDC talep adında `.` iç içe talebi gösterir (`address.locality`), düz nokta `\.`; SAML öznitelik adı ya da
 #   kolay adıyla eşleşir;
 # - senkron kipi sağlayıcıdan (FORCE): her girişte uyan gruba girer, uymayan eşleyicinin grubundan çıkar — SSO
-#   eşlemesi olan grubun SSO'lu üyeliğini sağlayıcı yönetir.
+#   eşlemesi olan grubun SSO'lu üyeliğini sağlayıcı yönetir;
+# - 26.8'den beri temsildeki `identityProviderAlias` yoldaki sağlayıcıyla aynı olmalı ve hedef grup Keycloak yönetim
+#   rolü taşıyamaz (`IdentityProviderResource.validateMapperAdminRoleMapping`); gruplarımız yalnızca portal rolü taşır.
 #
 # YT3 K5: grubun eşlemesi kural listesidir; kural = eşleyici (koşullar VE), kurallar VEYA. Koşul öznitelik adı +
 # değer; değerde `*` joker (kuralın eşleyicisi düzenli ifadeye geçer, değer kaçışlanır). YT2'nin değer listesi

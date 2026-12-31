@@ -35,7 +35,7 @@ ADMIN_CLIENT = "hisar-realm-admin"
 # - manage-clients (YT2): kurum rolü = hisar-portal'da bileşik istemci rolü; istemci rolü açma / düzenleme / silme ve
 #   bileşik içeriği Keycloak'ta istemci yönetimi yetkisi ister (rol yönetimi istemcinin yapılandırmasıdır). Daha dar
 #   bir yerleşik rol yok; yetki yalnızca bu realm'de, kimlik kasada imzalı JWT, kurallar (YT2 K4) portal katmanında.
-# - manage-identity-providers (YT2 K7): SSO grup eşlemesi = kurum sağlayıcısında IdP eşleyicisi. Keycloak 26.7.5'te
+# - manage-identity-providers (YT2 K7): SSO grup eşlemesi = kurum sağlayıcısında IdP eşleyicisi. Keycloak 26.8.3'te
 #   eşleyici ekleme / güncelleme / silme `requireManageIdentityProviders` (IdentityProviderResource), okuma
 #   `requireViewIdentityProviders`; manage rolü view'i kapsar (fgap/RealmPermissions.canViewIdentityProvidersDefault).
 #   Eşleyiciye yazan daha dar bir yerleşik rol yok; ince taneli yetki (FGAP v2) kaynak türleri kullanıcı, grup,
@@ -44,6 +44,9 @@ ADMIN_CLIENT = "hisar-realm-admin"
 #   (`KeycloakRealmGroupOps.set_group_sso_values`).
 ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients", "manage-clients",
                       "manage-identity-providers")
+# Keycloak 26.8'den beri yönetim API'si belirteçte bu yerleşik kapsamı ister (yoksa 401). Rol vermez, yalnızca hedef
+# kitleyi ekler. İstemci düzeyinde yalnızca `ADMIN_CLIENT`'a: realm'in varsayılan listesine konursa her istemci alır.
+ADMIN_API_SCOPE = "kc-admin-api"
 OPTIONAL_PROFILE = ("firstName", "lastName")
 
 
@@ -267,10 +270,25 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
         path = f"/realms/{realm}/users/{sa}/role-mappings/clients/{rm}"
         have: set[str] = {r["name"] for r in (await self._call("GET", path)).json()}
         add = [available[n] for n in ADMIN_CLIENT_ROLES if n not in have and n in available]
+        changes: list[str] = []
         if add:
             await self._call("POST", path, json=add)
-            return [f"yönetim istemcisi: +{len(add)}"]
-        return []
+            changes.append(f"yönetim istemcisi: +{len(add)}")
+        return changes + await self._sync_admin_scope(realm, cid)
+
+    async def _sync_admin_scope(self, realm: str, cid: str) -> list[str]:
+        """Kapsam ayrı uçla atanır: istemci `PUT`'u `defaultClientScopes` alanını uygulamaz, oluşturmada ise verilen
+        liste yerleşik kapsamların yerine geçer (bu yüzden şablonda da yok)."""
+        path = f"/realms/{realm}/clients/{cid}/default-client-scopes"
+        assigned: list[dict[str, Any]] = (await self._call("GET", path)).json()
+        if any(s["name"] == ADMIN_API_SCOPE for s in assigned):
+            return []
+        scopes: list[dict[str, Any]] = (await self._call("GET", f"/realms/{realm}/client-scopes")).json()
+        scope_id = next((s["id"] for s in scopes if s["name"] == ADMIN_API_SCOPE), None)
+        if scope_id is None:
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE, f"{realm}: Keycloak kapsamı yok: {ADMIN_API_SCOPE}")
+        await self._call("PUT", f"{path}/{scope_id}")
+        return [f"yönetim istemcisi: kapsam {ADMIN_API_SCOPE}"]
 
     async def delete(self, slug: str) -> None:
         await self._call("DELETE", f"/realms/{realm_of(slug)}", ok=(204, 404))

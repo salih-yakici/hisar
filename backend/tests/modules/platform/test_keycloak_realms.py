@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from hisar_core.config import INFRA_DIR
+from hisar_core.errors import AppError
 from hisar_core.permissions import CATALOG, permissions_for_role
 from modules.platform.adapters.keycloak_realms import KeycloakRealms, realm_of, render, system_roles
 
@@ -104,6 +105,8 @@ async def test_sync_gives_realm_admin_client_role_management():
         path = request.url.path
         if path.endswith("/token"):
             return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
+        if path.endswith("/default-client-scopes"):
+            return httpx.Response(200, json=[{"id": "s-admin", "name": "kc-admin-api"}])
         if path.endswith("/clients"):
             return httpx.Response(200, json=[{"id": request.url.params["clientId"] + "-id"}])
         if path.endswith("/service-account-user"):
@@ -211,3 +214,71 @@ async def test_sync_keeps_realm_attributes_not_in_template():
     with pytest.raises(RuntimeError):                    # PUT'tan sonrası bu testin konusu değil
         await realms._sync(realms.desired("acme", tid, "Acme"))
     assert puts[0]["attributes"] == {"hisar.default_roles": "1", "hisar.tenant_id": str(tid)}
+
+
+BUILT_IN_SCOPES = [{"id": f"s-{n}", "name": n} for n in ("basic", "roles", "service_account")]
+ADMIN_API_SCOPE = {"id": "s-admin", "name": "kc-admin-api"}
+
+
+def _scope_server(assigned, realm_scopes):
+    """Yönetim istemcisinin rolleri tam; istemci ve realm kapsamları verilen gibi. Yazılan çağrılar `writes`'ta."""
+    from modules.platform.adapters.keycloak_realms import ADMIN_CLIENT_ROLES
+    writes = []
+
+    def handler(request):
+        path = request.url.path
+        if path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
+        if request.method != "GET":
+            writes.append((request.method, path))
+            return httpx.Response(204)
+        if path.endswith("/default-client-scopes"):
+            return httpx.Response(200, json=assigned)
+        if path.endswith("/client-scopes"):
+            return httpx.Response(200, json=realm_scopes)
+        if path.endswith("/clients"):
+            return httpx.Response(200, json=[{"id": request.url.params["clientId"] + "-id"}])
+        if path.endswith("/service-account-user"):
+            return httpx.Response(200, json={"id": "sa-1"})
+        return httpx.Response(200, json=[{"id": f"r-{n}", "name": n} for n in ADMIN_CLIENT_ROLES])
+    return handler, writes
+
+
+async def test_sync_adds_missing_admin_api_scope_to_realm_admin_only():
+    """DIS-1: Keycloak 26.8 yönetim API'si belirteçte `kc-admin-api` ister; yalnız `hisar-realm-admin`'e, istemci
+    düzeyinde ve ayrı uçla eklenir (istemci PUT'u kapsamı uygulamaz)."""
+    handler, writes = _scope_server(BUILT_IN_SCOPES, [*BUILT_IN_SCOPES, ADMIN_API_SCOPE])
+    assert await _realms_with(handler)._sync_admin_client("t-acme") == ["yönetim istemcisi: kapsam kc-admin-api"]
+    assert writes == [("PUT", "/admin/realms/t-acme/clients/hisar-realm-admin-id/default-client-scopes/s-admin")]
+
+
+async def test_sync_is_silent_when_admin_api_scope_is_assigned():
+    handler, writes = _scope_server([*BUILT_IN_SCOPES, ADMIN_API_SCOPE], [*BUILT_IN_SCOPES, ADMIN_API_SCOPE])
+    assert await _realms_with(handler)._sync_admin_client("t-acme") == [] and writes == []
+
+
+async def test_sync_fails_when_realm_has_no_admin_api_scope():
+    handler, writes = _scope_server(BUILT_IN_SCOPES, BUILT_IN_SCOPES)
+    with pytest.raises(AppError) as e:
+        await _realms_with(handler)._sync_admin_client("t-acme")
+    assert e.value.code == "identity_unavailable" and "kc-admin-api" in e.value.message and writes == []
+
+
+def test_template_does_not_list_client_scopes():
+    """Oluşturmada verilen liste yerleşik kapsamların yerine geçer, realm listesi bütün istemcilere yayılır."""
+    text = TEMPLATE.read_text(encoding="utf-8")
+    assert "ClientScopes" not in text and "kc-admin-api" not in text
+
+
+async def test_setup_email_verifies_address_and_sets_password():
+    """DIS-1: Keycloak 26.8 adresi yalnız `VERIFY_EMAIL` eylemiyle doğrular; tek e-posta iki eylemi taşır."""
+    sent = []
+
+    def handler(request):
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
+        sent.append((request.method, request.url.path, json.loads(request.content)))
+        return httpx.Response(204)
+    await _realms_with(handler).send_setup_email("acme", "kc-1")
+    assert sent == [("PUT", "/admin/realms/t-acme/users/kc-1/execute-actions-email",
+                     ["VERIFY_EMAIL", "UPDATE_PASSWORD"])]
