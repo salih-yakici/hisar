@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -45,23 +45,32 @@ describe("sihirbaz › Değerlendir adımı (SAS)", () => {
   })
 })
 
+const template = (slug: string, name: string) => ({
+  category: "Genel",
+  document_types: [],
+  evaluation: null,
+  example_questions: [],
+  task_prompt: "",
+  version: 1,
+  slug,
+  name,
+  description: "Sorular.",
+  verified: false,
+  definition: { model: "strong", system_prompt: "Yardım et.", tools: [] },
+})
+
 describe("sihirbaz › yeni asistanda sunucu hatası (TPD)", () => {
+  it("adreste şablon değişince form yeni şablonla kurulur", async () => {
+    stubApi({ "/catalog/assistants": [template("ik", "İK asistanı"), template("bt", "BT asistanı")] })
+    const { router } = await renderRoute("/assistants/new?template=ik", ADMIN)
+    expect(await screen.findByRole("textbox", { name: "Asistanın adı" })).toHaveValue("İK asistanı")
+    await act(() => router.navigate({ to: "/assistants/new", search: { template: "bt" } }))
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Asistanın adı" })).toHaveValue("BT asistanı"))
+  })
+
   it("son adımda ada bağlı hata ilk adımı açar; şablon paneli gelse de hata kalır ve ad odaklanır", async () => {
-    const template = {
-      category: "Genel",
-      document_types: [],
-      evaluation: null,
-      example_questions: [],
-      task_prompt: "",
-      version: 1,
-      slug: "ik",
-      name: "İK asistanı",
-      description: "İK soruları.",
-      verified: false,
-      definition: { model: "strong", system_prompt: "Yardım et.", tools: [] },
-    }
     const fetch = stubApi({
-      "/catalog/assistants": [template],
+      "/catalog/assistants": [template("ik", "İK asistanı")],
       "/assistants": () => {
         const init = (fetch.mock.lastCall as unknown as [string, RequestInit?])[1]
         return init?.method === "POST" ? apiError(409, "assistant_limit_reached") : []
@@ -72,6 +81,7 @@ describe("sihirbaz › yeni asistanda sunucu hatası (TPD)", () => {
     const name = await screen.findByRole("textbox", { name: "Asistanın adı" })
     await waitFor(() => expect(name).toHaveFocus())
     expect(name).toHaveAttribute("aria-invalid", "true")
+    expect(name).toHaveValue("İK asistanı")
   })
 })
 

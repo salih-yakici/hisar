@@ -54,6 +54,7 @@ export function useErrorFocus({ form, step, onStep, pending }: Options) {
   /** `from` adımından başlayarak ilk hatalı alana götürür; hata yoksa bir şey yapmaz. Hata açık adımdaysa adres
    * değişmez. */
   function showErrors(from = 0) {
+    if (!fieldsRef.current) return // kayıt sürerken sayfadan çıkıldı: adres değişmez
     const index = WIZARD_STEPS.findIndex((s, i) => i >= from && s.fields.some((f) => form.getFieldState(f).invalid))
     if (index < 0) return
     if (index !== stepRef.current) onStep(index, { keepScroll: true })

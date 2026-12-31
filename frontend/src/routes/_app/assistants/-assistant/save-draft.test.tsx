@@ -1,5 +1,5 @@
 /** Asistan düzenleme › taslağı kaydetme (TPD): kayıttan sonra form temizlenir ve Yayınla açılır. */
-import { fireEvent, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -239,6 +239,22 @@ describe("kayıtta sunucu hatası: alan kayıt bitince odaklanır", () => {
     respond()
     await waitFor(() => expect(screen.getByRole("textbox", { name: /Talimat/ })).toHaveFocus())
   })
+})
+
+it("kayıt sürerken sayfadan çıkılırsa gelen alan hatası adresi değiştirmez", async () => {
+  const { prompt, router, respond } = await open({ refuse: VALIDATION })
+  write(prompt, "Yeni")
+  await pressSave()
+  await saving()
+  await openStep("Yetenekler") // hata başka adımda: sayfa açık olsa o adıma gidilirdi
+  await act(() => router.navigate({ to: "/assistants" }))
+  await waitFor(() => expect(prompt).not.toBeInTheDocument())
+  const navigated = vi.fn()
+  router.subscribe("onBeforeNavigate", navigated)
+  respond()
+  await act(() => new Promise((resolve) => setTimeout(resolve))) // yanıt işlensin
+  expect(navigated).not.toHaveBeenCalled()
+  expect(router.state.location.pathname).toBe("/assistants")
 })
 
 describe("istemci doğrulaması: istek gitmez, hata odaklanır", () => {

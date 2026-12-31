@@ -67,6 +67,7 @@ function NewAssistantPage() {
     <div className="flex flex-col gap-4">
       {template && stepIndex === 0 && <TemplateReadinessPanel slug={template} env={env} />}
       <ConnectedWizard
+        key={template ?? "blank"} // şablon değişince form yeni şablonla kurulur
         guard={(slot) => <GuardProfileField {...slot} />}
         codeExecAvailable={me.features?.code_exec ?? true}
         browserAvailable={me.features?.browser ?? false}
