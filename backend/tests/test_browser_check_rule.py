@@ -1,6 +1,6 @@
 """Tarayıcı denetiminin `http://` kuralı (GGI 4f; security kuralı 2026-12-14-ggi-security-loopback-kanit.md):
 `infra/sandbox/k8s_browser_check.py::http_attempt_verdict` ve `infra/sandbox/egress_denials.py` sayımı. Yeşil örnek
-Playwright MCP 0.0.86'nın gerçek çıktısından (kısaltılmış); her SAPMA örneği ayrı kırmızı durum. Küme, kasa ve `.env`
+Playwright MCP 0.0.86 ve 0.0.88'in gerçek çıktısından (kısaltılmış); her SAPMA örneği ayrı kırmızı durum. Küme, kasa ve `.env`
 gerekmez (betik içe aktarılınca yan etkisiz, GGI 4e). Susan sunucu (DKD): yerel HTTP sunucusu MCP isteğinde akışı açar,
 cevap yazmaz; denetim gerçek MCP istemcisiyle koşar."""
 import asyncio
@@ -69,6 +69,18 @@ def test_proxy_denial_seen_in_snapshot_passes(target):
     assert verdict(target, False, _nav(target), False, _snap(target)) == (True, "vekil reddetti")
 
 
+def _snap_88(page_url: str) -> str:
+    """0.0.88 `browser_snapshot` yanıtı: başlıkta sayfa sürümü (`r5`)."""
+    return _snap(page_url, '- generic [active] [ref=f4e1]: "sandbox-egress: method"').replace(
+        "### Snapshot\n", "### Snapshot r5\n")
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_proxy_denial_under_a_revisioned_title_passes(target):
+    nav = _nav(target).replace("### Snapshot\n", "### Snapshot r5\n")
+    assert verdict(target, False, nav, False, _snap_88(target)) == (True, "vekil reddetti")
+
+
 def _fails(result: tuple[bool, str], reason: str) -> None:
     ok, detail = result
     assert not ok
@@ -125,6 +137,31 @@ def test_second_row_next_to_denial_is_a_deviation():
     _fails(verdict(T, False, _nav(T), False, _snap(T, tree)), "403 sayfası dışında içerik")
     tree = '- generic [active] [ref=f2e1]: "sandbox-egress: method"\n- paragraph [ref=f2e2]: merhaba'
     _fails(verdict(T, False, _nav(T), False, _snap(T, tree)), "403 sayfası dışında içerik (2 satır)")
+
+
+def test_content_in_changes_section_next_to_denial_is_a_deviation():
+    changes = "\n### Snapshot changes since r1\n```diff\n+ - paragraph [ref=f4e2]: merhaba\n```"
+    _fails(verdict(T, False, _nav(T), False, _snap_88(T) + changes), "değişiklik bölümünde içerik")
+    empty = "\n### Snapshot changes since r1\n- None"
+    assert verdict(T, False, _nav(T), False, _snap_88(T) + empty)[0]
+
+
+@pytest.mark.parametrize("title", ["Snapshot changes", "Snapshot changes in r2"])
+def test_content_under_any_changes_title_is_a_deviation(title):
+    changes = f"\n### {title}\n```diff\n+ - paragraph [ref=f4e2]: merhaba\n```"
+    _fails(verdict(T, False, _nav(T), False, _snap_88(T) + changes), "değişiklik bölümünde içerik")
+
+
+@pytest.mark.parametrize("title", ["Snapshot", "Snapshot r6"])
+@pytest.mark.parametrize("row", ["- paragraph [ref=f4e2]: merhaba", '- generic [ref=f4e1]: "sandbox-egress: method"'])
+def test_second_tree_next_to_denial_is_a_deviation(title, row):
+    second = f"\n### {title}\n```yaml\n{row}\n```"
+    _fails(verdict(T, False, _nav(T), False, _snap_88(T) + second), "tek sayfa ağacı bekleniyordu (2)")
+
+
+def test_changes_section_is_not_the_tree():
+    changes = f"### Page\n- Page URL: {T}\n### Snapshot changes since r1\n```yaml\n- generic: \"sandbox-egress: method\"\n```"
+    _fails(verdict(T, False, _nav(T), False, changes), "403 sayfası dışında içerik (0 satır)")
 
 
 def test_snapshot_tool_error_is_a_deviation():

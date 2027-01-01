@@ -2,6 +2,8 @@
 satır kırmızı. CI işi ve scan.sh aynı betiği (infra/security/pip-audit.sh) üç kilitle çağırır."""
 import datetime as dt
 import importlib.util
+import json
+import subprocess
 import sys
 
 import pytest
@@ -13,6 +15,9 @@ spec = importlib.util.spec_from_file_location("pip_audit_ignore", INFRA_DIR / "s
 ignore = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = ignore              # dataclass modülünü sys.modules'ta arar
 spec.loader.exec_module(ignore)
+age_spec = importlib.util.spec_from_file_location("browser_base_age", INFRA_DIR / "security" / "browser_base_age.py")
+base_age = importlib.util.module_from_spec(age_spec)
+age_spec.loader.exec_module(base_age)
 
 
 def test_no_exemption_is_past_its_end_date():
@@ -55,8 +60,68 @@ def test_nightly_trivy_covers_images_locks_and_own_builds():
     for lock in ("backend/uv.lock", "infra/voice-agent/uv.lock", "infra/watermark/uv.lock",
                  "frontend/package-lock.json", "tools/pyright/package-lock.json"):
         assert lock in text, lock
-    for image in ("hisar-watermark:3", "hisar-sandbox:4", "hisar-sandbox-browser:2"):
+    for image in ("hisar-watermark:3", "hisar-sandbox:4", "hisar-sandbox-browser:3"):
         assert image in text, image
+
+
+# --- Tarayıcı tabanının yaşı (ADR-078 ek 2, TAR) ---
+BASE = "mcr.microsoft.com/playwright/mcp:v0.0.88@sha256:" + "0" * 64
+
+
+def test_nightly_checks_browser_base_age_even_when_trivy_is_red():
+    flow = yaml.safe_load((INFRA_DIR.parent / ".github" / "workflows" / "security-nightly.yml").read_text(encoding="utf-8"))
+    steps = flow["jobs"]["own-images"]["steps"]
+    age = next(s for s in steps if "browser_base_age.py" in s.get("run", ""))
+    assert age["if"] == "${{ !cancelled() }}"
+    assert not any(s.get("continue-on-error") for s in steps)
+
+
+def test_browser_base_age_limit_is_forty_five_days():
+    created = dt.date(2026, 12, 17)
+    for days, passes in ((44, True), (45, True), (46, False)):
+        ok, line = base_age.verdict(created, created + dt.timedelta(days=days))
+        assert ok is passes, line
+        assert f"{days} günlük" in line and ("plan açılmalı" in line) is not passes
+
+
+def test_browser_base_date_in_the_future_is_unreadable(monkeypatch, capsys):
+    created = dt.date(2026, 12, 17)
+    assert base_age.verdict(created, created)[0]
+    with pytest.raises(base_age.UnreadableError, match="gelecekte"):
+        base_age.verdict(created, created - dt.timedelta(days=1))
+    monkeypatch.setattr(base_age, "inspect", lambda _image: '{"linux/amd64": {"created": "2999-01-01T00:00:00Z"}}')
+    assert base_age.main() == 1
+    assert "SAPMA  tarayıcı tabanının yaşı bilinmiyor" in capsys.readouterr().out
+
+
+def test_browser_base_is_read_from_the_dockerfile():
+    assert "playwright/mcp:v" in base_age.base_image(base_age.DOCKERFILE.read_text(encoding="utf-8"))
+    for bad in ("FROM playwright/mcp:v0.0.88\n", "", f"FROM {BASE}\nFROM {BASE}\n",
+                f"FROM {BASE}\nFROM ubuntu:24.04\n", f"FROM {BASE} AS taban\nfrom taban\n"):
+        with pytest.raises(base_age.UnreadableError):
+            base_age.base_image(bad)
+
+
+def test_browser_base_date_is_the_oldest_platform():
+    images = {"linux/amd64": {"created": "2026-12-17T23:36:51.896156825Z"}, "linux/arm64": {"created": "2026-12-16T01:00:00Z"}}
+    assert base_age.created_on(json.dumps(images)) == dt.date(2026, 12, 16)
+
+
+@pytest.mark.parametrize("inspected", ["", "{}", "null", '{"linux/amd64": {}}', '{"linux/amd64": {"created": "dün"}}',
+                                       '{"created": "2026-12-17T00:00:00Z"}'])
+def test_unreadable_browser_base_date_is_red(inspected, monkeypatch, capsys):
+    monkeypatch.setattr(base_age, "inspect", lambda _image: inspected)
+    assert base_age.main() == 1
+    assert "SAPMA  tarayıcı tabanının yaşı bilinmiyor" in capsys.readouterr().out
+
+
+def test_unreachable_registry_is_red(monkeypatch, capsys):
+    def fail(cmd, **_):
+        raise subprocess.CalledProcessError(1, cmd, stderr="ERROR: not found")
+
+    monkeypatch.setattr(subprocess, "run", fail)
+    assert base_age.main() == 1
+    assert "not found" in capsys.readouterr().out
 
 
 # --- Trivy istisna dosyası (ADR-079 ek 1, GGI 5b) ---

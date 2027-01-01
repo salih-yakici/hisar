@@ -272,15 +272,18 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   belirteç claim'in ortamında); şablonun NetworkPolicy'si çıkışı yalnızca vekile açar. Anahtar `SANDBOX_EGRESS_SECRET`.
   Liste belirteçte, belirteç `Proxy-Authorization` başlığında: vekilin başlık sınırı 32 KiB, listenin bütçesi 24 KiB
   (IE; kaydederken denetlenir, 200 tipik alan adı ≈ 12 KiB).
-- **Tarayıcı** (TA, ADR-078): `hisar-sandbox-browser:2` (Playwright MCP 0.0.86, Ubuntu 24.04 + Chromium, `infra/sandbox/browser`;
-  `make sandbox-image` kurar, `sandbox-cluster-images` kümeye yükler). Kurumun alanında ağlı şablonun tarayıcılı eşi
-  (`-net-br`, havuzsuz, en az 500 mCPU / 768 MiB). Tarayıcı konteyneri 8931'i yoklayan hazır olma denetimiyle (TH): pod
+- **Tarayıcı** (TA, ADR-078): `hisar-sandbox-browser:3` (Playwright MCP 0.0.88, Ubuntu 24.04 + Chromium, `infra/sandbox/browser`;
+  `make sandbox-image` kurar, `sandbox-cluster-images` kümeye yükler). npm ve npx imajdan silinir; beklenen Chromium
+  sürümü yalnızca Dockerfile'da yazar: farklıysa derleme durur, denetim sürümü imaj etiketinden basar (etiket yoksa
+  sapma). Taban en az 14 günlük (yükseltme planında elle bakılır), en çok 45 günlük (gecelik tarama denetler;
+  ADR-078 ek 2).
+  Kurumun alanında ağlı şablonun tarayıcılı eşi (`-net-br`, havuzsuz, en az 500 mCPU / 768 MiB). Tarayıcı konteyneri 8931'i yoklayan hazır olma denetimiyle (TH): pod
   Playwright MCP dinleyince hazır sayılır (gVisor'da açılış yavaş; denetimsiz ilk araç 502 alıyordu). Platform anahtarı `BROWSER_ENABLED` (varsayılan `false`); sunucuda
   gVisor altında `make sandbox-browser-check` temiz çıkınca açılır, sonra `make up-app`. Denetim (GGI 4c, 4f): izinli
   alan adı, sonra düz HTTP ve pod içi loopback (`127.0.0.1:8080`, `localhost:9090`, `127.0.0.1:8931`), sonra izinsiz
   alan adı ve özel adres. Her `http://` deneme yalnızca vekilin reddiyle geçer: navigate hatasız döner, ardından
-  `browser_snapshot` zorunludur (`Page URL` hedefin aynısı, sayfa ağacı tek satır `sandbox-egress: method`),
-  sandboxd / MCP içeriği ne navigate ne snapshot metninde görünür; başka her sonuç (kesinti, URL uyuşmazlığı, yalnızca
+  `browser_snapshot` zorunludur (`Page URL` hedefin aynısı, tek sayfa ağacı, tek satır `sandbox-egress: method`, varsa değişiklik
+  bölümü boş), sandboxd / MCP içeriği ne navigate ne snapshot metninde görünür; başka her sonuç (kesinti, URL uyuşmazlığı, yalnızca
   `HTTP status: 403` ya da konsolda 403) sapmadır ve yeniden koşup geçen deneme geçmiş sayılmaz. Destekleyici kanıt:
   `infra/sandbox/egress_denials.py` deneme penceresinde kurumun iki vekil kopyasındaki `egress.denied reason=method`
   sayısının deneme sayısından az olmadığını `kubectl logs` ile sayar (okunamazsa sapma);
@@ -903,7 +906,9 @@ duyurulur. Kapsam: `compose.yml` ve `compose.gpu.yml`'deki dış imajlar (özeti
 üç `uv.lock`, `frontend/package-lock.json` ve `tools/pyright/package-lock.json` (Trivy npm kilidinde geliştirme
 bağımlılıklarını raporlamaz; ön yüzün geliştirme ağacını aynı iş akışının `npm-audit` işi `npm audit
 --audit-level=high` ile kapsar); gece derlenen `hisar-watermark`,
-`hisar-sandbox`, `hisar-sandbox-browser`. voice-agent imajı (torch'lu) kilit taramasıyla kapsanır; vLLM model
+`hisar-sandbox`, `hisar-sandbox-browser`. Trivy Chromium'u raporlamaz: `own-images` işi tarayıcı tabanının yaşını ayrıca
+denetler (`infra/security/browser_base_age.py`; taban 45 günden eskiyse ya da tarihi okunamazsa iş kırmızı, yapılacak iş
+yeni taban için plan, ADR-078 ek 2). voice-agent imajı (torch'lu) kilit taramasıyla kapsanır; vLLM model
 imajları (`compose.gpu.models.yml`, onlarca GB) runner diskine sığmaz, gecelik kapsamın dışında (özetle sabit;
 yükseltmede yayın notu ve taramayla). Düzeltmesi henüz kurulamayan imaj bulgusu (ADR-079 ek 1)
 `infra/security/trivyignore.yaml`'a (Trivy'nin `--ignorefile` biçimi; dosya boş başlar) `id`, `purls` / `paths`,

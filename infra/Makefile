@@ -129,7 +129,7 @@ sandbox-cluster-up: check-env ## Sandbox kümesi (M1): k3s + agent-sandbox + tem
 
 sandbox-cluster-images: sandbox-image ## Sandbox ve sandboxd imajlarını kümenin containerd'sine yükler
 	$(COMPOSE) --profile build build sandboxd-image
-	@for img in $${SANDBOX_IMAGE:-hisar-sandbox:4} $${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2} hisar-sandboxd:v1.0.6; do \
+	@for img in $${SANDBOX_IMAGE:-hisar-sandbox:4} $${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:3} hisar-sandboxd:v1.0.6; do \
 		echo ">> $$img → sandbox-k8s"; \
 		docker save $$img | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null || exit 1; \
 	done
@@ -164,11 +164,14 @@ sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kü
 
 sandbox-browser-check: ## Tarayıcılı sandbox denemeleri (TA, ADR-078): izinli / izinsiz alan adı, düz HTTP ve loopback (snapshot + vekil günlüğü sayımı), şemalar, sürme; sunucuda gVisor ile
 	@# GGI 4c: imaj ortamında Playwright'ın loopback'i vekile zorlamasını kapatan ayar olmamalı (betik agent-service'te koşar)
-	@img=$${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}; \
+	@img=$${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:3}; \
 	env=$$(docker image inspect --format '{{json .Config.Env}}' $$img) || exit 1; \
 	case "$$env" in *PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK*) \
 		echo "SAPMA  $$img ortamında PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK var"; exit 1;; esac; \
-	echo "tamam  imaj ortamında loopback atlatma ayarı yok        $$img"
+	echo "tamam  imaj ortamında loopback atlatma ayarı yok        $$img"; \
+	chromium=$$(docker image inspect --format '{{index .Config.Labels "hisar-sandbox-browser.chromium"}}' $$img) || exit 1; \
+	[ -n "$$chromium" ] || { echo "SAPMA  $$img etiketinde Chromium sürümü yok"; exit 1; }; \
+	echo "tamam  Chromium sürümü (imaj etiketi)     $$chromium"
 	@# GGI 4f: betiğin çıktısı dosyaya (boru yok, çıkış kodu korunur), sonra stdout'a; vekil günlüğü sayımı (destekleyici
 	@# kanıt) ana makinede kubectl ile. Biri bile SAPMA ise çıkış 0 değil.
 	@N=$$(python3 -c 'import uuid;print(uuid.uuid4())'); out=$$(mktemp); \
