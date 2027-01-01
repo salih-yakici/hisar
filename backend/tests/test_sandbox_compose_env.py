@@ -200,3 +200,19 @@ def test_makefile_cluster_calls_are_bounded(target) -> None:
     for before, after in pairwise(calls):
         assert re.search(r"\$\(call bounded,\d+\)$", before)
         assert re.search(r"--(request-)?timeout=\d+s </dev/null", after)
+
+
+@pytest.mark.parametrize(("label", "code", "line"), [
+    ("1.2.3.4", 0, "tamam  Chromium sürümü (imaj etiketi)     1.2.3.4"),
+    ("", 1, "SAPMA  deneme:1 etiketinde Chromium sürümü yok")], ids=["etiketli", "etiketsiz"])
+def test_browser_check_requires_the_chromium_label(label, code, line, tmp_path) -> None:
+    """`sandbox-browser-check`'in imaj adımı kabukta koşar; `docker` yerine sahte betik (make ve `.env` gerekmez)."""
+    recipe = (INFRA_DIR / "Makefile").read_text().split("\nsandbox-browser-check: ##")[1].split("\n\n")[0]
+    step = next(s for s in recipe.replace("\\\n", " ").splitlines() if s.startswith("\t@img="))
+    docker = tmp_path / "docker"
+    docker.write_text(f'#!/bin/sh\ncase "$*" in *Labels*chromium*) echo "{label}";; *) echo "[]";; esac\n')
+    docker.chmod(0o755)
+    done = subprocess.run(["sh", "-c", step.removeprefix("\t@").replace("$$", "$")], capture_output=True, text=True,
+                          timeout=30, env={"PATH": f"{tmp_path}:/usr/bin:/bin", "SANDBOX_BROWSER_IMAGE": "deneme:1"})
+    assert done.returncode == code
+    assert done.stdout.splitlines()[-1] == line

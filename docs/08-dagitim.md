@@ -272,7 +272,7 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   belirteç claim'in ortamında); şablonun NetworkPolicy'si çıkışı yalnızca vekile açar. Anahtar `SANDBOX_EGRESS_SECRET`.
   Liste belirteçte, belirteç `Proxy-Authorization` başlığında: vekilin başlık sınırı 32 KiB, listenin bütçesi 24 KiB
   (IE; kaydederken denetlenir, 200 tipik alan adı ≈ 12 KiB).
-- **Tarayıcı** (TA, ADR-078): `hisar-sandbox-browser:3` (Playwright MCP 0.0.88, Ubuntu 24.04 + Chromium, `infra/sandbox/browser`;
+- **Tarayıcı** (TA, ADR-078): `hisar-sandbox-browser:3` (Playwright MCP, sürüm Dockerfile'da; Ubuntu 24.04 + Chromium, `infra/sandbox/browser`;
   `make sandbox-image` kurar, `sandbox-cluster-images` kümeye yükler). npm ve npx imajdan silinir; beklenen Chromium
   sürümü yalnızca Dockerfile'da yazar: farklıysa derleme durur, denetim sürümü imaj etiketinden basar (etiket yoksa
   sapma). Taban en az 14 günlük (yükseltme planında elle bakılır), en çok 45 günlük (gecelik tarama denetler;

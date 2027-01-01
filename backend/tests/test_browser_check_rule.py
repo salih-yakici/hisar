@@ -159,6 +159,21 @@ def test_second_tree_next_to_denial_is_a_deviation(title, row):
     _fails(verdict(T, False, _nav(T), False, _snap_88(T) + second), "tek sayfa ağacı bekleniyordu (2)")
 
 
+@pytest.mark.parametrize("section", [
+    "### Snapshot r2 (partial)\n```yaml\n- paragraph [ref=f4e2]: merhaba\n```",
+    "### Snapshot of frame\n```yaml\n- paragraph [ref=f4e2]: merhaba\n```",
+    "### Snapshot r2\n- [Snapshot](mcp/page-2026.yml)",
+    "### Snapshot r2\n```yml\n- paragraph [ref=f4e2]: merhaba\n```",
+], ids=["kısmi", "çerçeve", "yalnız bağlantı", "yml bloğu"])
+def test_any_other_snapshot_section_next_to_denial_is_a_deviation(section):
+    _fails(verdict(T, False, _nav(T), False, f"{_snap_88(T)}\n{section}"),
+           f"tanınmayan bölüm: {section.splitlines()[0]}")
+
+
+def test_text_after_the_tree_in_its_section_is_a_deviation():
+    _fails(verdict(T, False, _nav(T), False, _snap_88(T) + "\nmerhaba"), "tanınmayan bölüm: ### Snapshot r5")
+
+
 def test_changes_section_is_not_the_tree():
     changes = f"### Page\n- Page URL: {T}\n### Snapshot changes since r1\n```yaml\n- generic: \"sandbox-egress: method\"\n```"
     _fails(verdict(T, False, _nav(T), False, changes), "403 sayfası dışında içerik (0 satır)")

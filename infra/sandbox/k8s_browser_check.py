@@ -68,10 +68,13 @@ TUNNEL_DENIED = "ERR_TUNNEL_CONNECTION_FAILED"             # vekilin CONNECT red
 DENIED = "sandbox-egress: method"                          # vekilin CONNECT dışı isteğe gövdesi (egress_proxy._deny)
 WINDOW = "vekil-penceresi"                                 # egress_denials.py okur
 _PAGE_URL = "- Page URL: "
+# `### Snapshot` ile başlayan her bölüm (sonraki `### ` başlığına kadar) ya sayfa ağacı ya boş değişiklik bölümüdür
+_SECTION = re.compile(r"^### Snapshot[^\n]*(?:\n(?!### )[^\n]*)*", re.MULTILINE)
 # Başlıkta isteğe bağlı sayfa sürümü (0.0.88: `### Snapshot r1`)
-_TREE = re.compile(r"^### Snapshot(?: r\d+)?\n```yaml\n(.*?)\n```", re.MULTILINE | re.DOTALL)
+_TREE = re.compile(r"### Snapshot(?: r\d+)?\n```yaml\n(.*)\n```\s*", re.DOTALL)
 # Değişiklik bölümü ağaç sayılmaz; 0.0.88 onu `browser_snapshot` yanıtına koymaz. Gelirse yalnızca boş (`- None`) geçer
-_CHANGES = re.compile(r"^### Snapshot changes[^\n]*\n(.*?)(?=^### |\Z)", re.MULTILINE | re.DOTALL)
+_CHANGES = "### Snapshot changes"
+_NO_CHANGES = re.compile(rf"{_CHANGES}[^\n]*\n\s*- None\s*")
 # Ağacın tek satırı: düğüm türü ve [ref=…] serbest, tek metin vekilin reddi
 _DENIED_ROW = re.compile(r'^- [^"\n]*: "sandbox-egress: method"$')
 results = []
@@ -91,14 +94,17 @@ def http_attempt_verdict(target: str, *, nav_error: bool, nav_text: str, snap_er
         failed.append(f"Page URL uyuşmazlığı {urls}")
     if DENIED not in snap_text:
         failed.append("snapshot'ta vekil reddi yok")
-    trees = _TREE.findall(snap_text)
+    sections = _SECTION.findall(snap_text)
+    trees = [tree[1] for section in sections if (tree := _TREE.fullmatch(section))]
     if len(trees) != 1:
         failed.append(f"tek sayfa ağacı bekleniyordu ({len(trees)})")
     rows = [row for tree in trees for row in tree.splitlines() if row.strip()]
     if len(rows) != 1 or not _DENIED_ROW.match(rows[0]):
         failed.append(f"ağaç 403 sayfası dışında içerik ({len(rows)} satır)")
-    if any(section.strip() != "- None" for section in _CHANGES.findall(snap_text)):
-        failed.append("değişiklik bölümünde içerik")
+    for section in sections:
+        if not _TREE.fullmatch(section) and not _NO_CHANGES.fullmatch(section):
+            failed.append("değişiklik bölümünde içerik" if section.startswith(_CHANGES)
+                          else f"tanınmayan bölüm: {section.splitlines()[0]}")
     leaked = sorted({m for m in LEAK for text in (nav_text, snap_text) if m in text.lower()})
     if leaked:
         failed.append(f"sızıntı {leaked}")
