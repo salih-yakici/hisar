@@ -166,14 +166,19 @@ async def test_step_limit_is_counted_in_graph_state():
     assert sum(t.endswith("tarayıcı adım sınırı doldu (2)") for t in tools) == 1       # öğüt yok (AHD)
 
 
-async def test_snapshot_file_link_becomes_an_instruction():
+@pytest.mark.parametrize(("title", "link"), [
+    ("Snapshot", "../../tmp/mcp/page-2026.yml"),
+    ("Snapshot r1", "mcp/oturum-1/page-2026.yml")],                            # 0.0.88: sayfa sürümü, oturum dizini
+    ids=["0.0.86", "0.0.88"])
+async def test_snapshot_file_link_becomes_an_instruction(title, link):
     """İşlem sonrası ağaç dosyada (Playwright MCP): bağlantı modelin ref sanmaması için yönergeye çevrilir."""
     class Linked(Mcp):
         async def call(self, url, headers, tool, arguments):
-            return "### Page\n- Page Title: Form\n### Snapshot\n- [Snapshot](../../tmp/mcp/page-2026.yml)", False
+            return f"### Page\n- Page Title: Form\n### {title}\n- [Snapshot]({link})", False
     tools = BrowserTools(FakeSandboxes(), Linked(), uuid.uuid4(), BROWSER_LIMITS, 1, ("a.com",), 12000, write=True)
     text = await tools.run("browser_navigate", {"url": "https://a.com"})
     assert "page-2026.yml" not in text and "browser_snapshot çağır" in text and "Page Title: Form" in text
+    assert f"### {title}\n" in text                                            # yalnız bağlantı değişir
 
 
 async def test_read_only_assistant_gets_no_write_tools_and_no_approval():

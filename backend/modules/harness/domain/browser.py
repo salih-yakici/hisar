@@ -1,9 +1,9 @@
 """Tarayıcı ajanı (TA, ADR-078): Playwright MCP araçlarının izin listesi ve okuma / yazma sınıfı. Saf; IO yok.
 
-Şemalar sabitlenen sürümden (Playwright MCP 0.0.86) alındı: model araçları koşunun başında görür, tarayıcı pod'u ilk
-araç çağrısında açılır. Sürüm yükselirse küme denetimi (`infra/sandbox/k8s_browser_check.py`) şemaları sunucuyla
-karşılaştırır. Dışarıda: keyfi kod (`browser_evaluate`, `browser_run_code_unsafe`), dosya yükleme, sürükleme,
-ekran görüntüsü / görsel, ağ ve depolama araçları.
+Şemalar sabitlenen sürümle (`infra/sandbox/browser/Dockerfile`) aynıdır: model araçları koşunun başında görür,
+tarayıcı pod'u ilk araç çağrısında açılır. Sürüm yükselirse küme denetimi (`infra/sandbox/k8s_browser_check.py`)
+şemaları sunucuyla karşılaştırır. Dışarıda: keyfi kod (`browser_evaluate`, `browser_run_code_unsafe`), dosya yükleme,
+sürükleme, ekran görüntüsü / görsel, ağ ve depolama araçları.
 """
 from __future__ import annotations
 
