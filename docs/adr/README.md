@@ -3962,6 +3962,8 @@ sunucudan okundu.
 
 **Ek 1 — taban 0.0.86 (GGI, 2026-12-04; Ubuntu 24.04; yayın notları 0.0.84–0.0.86 okundu); geri dönüş koşulu aynı.**
 
+**ADR-078 ek 2 — taban 0.0.88, npm'siz imaj, yükseltme takvimi (TAR, 2026-12-31).** **Karar:** (1) Taban 0.0.88 (2026-12-17; yayın notları 0.0.87 ve 0.0.88 okundu), Chromium 160.0.8195.19. (2) npm ve npx imajdan silinir: çalışma anında kullanılmıyor, bulguları istisna gerektiriyordu. (3) Beklenen Chromium sürümü imaj tanımındadır; derleme denetler, `sandbox-browser-check` yazar. (4) Tarayıcı tabanı zafiyet taramasına göre değil takvimle yükseltilir: Trivy Chromium'u raporlamaz. Taban 45 günden eskiyse gecelik iş kırmızı olur; yeni taban en az iki haftalık olur (§7.14). Sürüm §8'de değil imaj tanımında yazar; yükseltme tek sayfa planla yapılır, araç şemaları ve yayın notları her seferinde karşılaştırılır. **Reddedilen:** istisnaları uzatmak (Chromium eski kalır); yaş denetimini push testine koymak (ilgisiz dalları kırar); Renovate / Dependabot (yeni araç). **Sınır:** Chromium düzeltmesi Playwright MCP yayınlanınca ve iki hafta dolunca gelir; acil açıkta TL tarayıcıyı kapatır ya da erken sürüme izin verir. **Geri dönüş koşulu:** ADR-078'inki aynı; üç ay üst üste uygun yaşta taban bulunamazsa süre TL'ye yeniden sorulur.
+
 ## ADR-079 — Güvenlik tarama araçları (GT, 2026-10-25)
 
 > **Değişti → gecelik tarama** (gecelik Trivy taraması CI'a bağlandı (`security-nightly.yml`); ADR eki yok).
